@@ -4,8 +4,9 @@ import { EventBus } from '../core/EventBus';
 import { GameEvents } from '../constants/client-constants';
 import { GAME } from '../../server/constants/gameConstants';
 import { NAME_EVENT, playerName } from '../core/PlayerName';
+import { linkedArenaUnavailable } from '../network/arenaLink';
 
-export type OnlineSession = { kind: 'play'; spectator?: boolean } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
+export type OnlineSession = { kind: 'play'; spectator?: boolean; roomId?: string } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
 
 export class MultiplayerManager {
     private generation = 0;
@@ -61,7 +62,7 @@ export class MultiplayerManager {
             this.client = client;
             const join = this.session.kind === 'practice'
                 ? (this.reconnectionToken ? client.reconnect(this.reconnectionToken) : client.create('tutorial_room', { name: this.getPlayerName(), token: this.session.token, lesson: this.session.lesson, sequence: this.session.sequence }))
-                : client.joinOrCreate(GAME.ROOM_NAME, this.session.spectator ? { spectator: true } : { name: this.getPlayerName() });
+                : this.openPublicArena(client, generation);
             const accepted = join.then(room => {
                 if (generation !== this.generation || this.disposed) { void room.leave(); throw new Error('Obsolete connection'); }
                 return room;
@@ -85,6 +86,26 @@ export class MultiplayerManager {
         } finally {
             if (timeout) clearTimeout(timeout);
         }
+    }
+
+    /** Owner alerts link to the actual public arena; stale links fall back once. */
+    private async openPublicArena(client: Client, generation: number): Promise<Room> {
+        if (this.session.kind !== 'play') throw new Error('Expected a public arena session');
+        const options = this.session.spectator ? { spectator: true } : { name: this.getPlayerName() };
+        const roomId = this.session.roomId;
+        if (roomId) {
+            try {
+                const room = await client.joinById(roomId, options);
+                if (room.name === GAME.ROOM_NAME) return room;
+                await room.leave();
+            } catch {
+                if (generation !== this.generation || this.disposed) throw new Error('Obsolete connection');
+            }
+            if (generation !== this.generation || this.disposed) throw new Error('Obsolete connection');
+            this.session.roomId = undefined;
+            linkedArenaUnavailable();
+        }
+        return client.joinOrCreate(GAME.ROOM_NAME, options);
     }
 
     /** Spawn in the room already being watched, and wait for the server's player record. */

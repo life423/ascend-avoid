@@ -2,6 +2,7 @@ import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
 import { isGeneratedPlayerName, playerName, setPlayerName } from '../core/PlayerName';
 import { sound } from '../core/Sound';
 import { recoverAndroidFullscreen } from './androidFullscreen';
+import { ARENA_LINK_EVENT, arenaLinkNotice } from '../network/arenaLink';
 import './join.css';
 
 export type JoinDestination = 'play' | 'tutorial';
@@ -74,6 +75,9 @@ export class JoinUI {
         this.play = element('.join-play');
         this.tutorial = element('.join-tutorial');
         this.status = element('.join-status');
+        window.addEventListener(ARENA_LINK_EVENT, () => {
+            if (!this.busy) this.status.textContent = arenaLinkNotice();
+        });
 
         this.form.addEventListener('submit', event => {
             event.preventDefault();
@@ -114,7 +118,7 @@ export class JoinUI {
         this.keyboard.checked = !this.mouse.checked;
         this.play.textContent = returning ? 'Play' : 'Play now';
         this.tutorial.hidden = returning;
-        this.status.textContent = '';
+        this.status.textContent = arenaLinkNotice();
         this.fitViewport();
         this.dialog.showModal();
         (window.visualViewport ?? window).addEventListener('resize', this.fitViewport);

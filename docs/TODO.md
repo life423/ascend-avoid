@@ -1,11 +1,45 @@
 # Ascend Avoid — current work and next-session handoff
 
-Updated November 25, 2026. Domain configuration and release record is below. The prior
+Updated December 1, 2026. Domain configuration and release record is below. The prior
 November 9 gameplay checkpoint identified release `eea3b81` (PR #93), including
 the relic comet, true-scale minimap body outlines, and the
 90-second black-hole lifetime with safe relocation retries. The complete earlier
 request inventory is preserved in [TODO_HISTORY.md](TODO_HISTORY.md).
 Historical sections below record earlier checkpoints.
+
+## December 1 private player monitor and owner-only alerts
+
+The user requests human arrival/departure tracking and notifications so they can
+join. They explicitly restrict alerts to their own authorized devices, not all
+players or installed apps. The candidate separates actual Play from spectator
+previews and bots, private tutorials from joinable public arenas, and the owner
+from other players. It adds a separate private owner page, retained session
+history and an authenticated Web Push device registry. See
+[PLAYER_MONITOR.md](PLAYER_MONITOR.md) for design, privacy and setup.
+
+- [x] Actual browser HTTP/WebSocket Play, owner joining, rename and departure:
+  twelve cases pass across desktop Chromium, Firefox and phone/tablet-sized Chromium.
+  Bots, previews and public notification prompts are excluded. Tutorial lifecycle,
+  restart/history recovery and duration are covered by the owner unit suites.
+- [x] Owner authentication and same-origin mutations pass browser/unit checks;
+  private registry, endpoint/key validation, expired device removal, storage
+  failures and throttled delivery pass unit tests. Real push delivery is pending.
+- [x] Rendered phone, tablet and desktop owner layouts were inspected; fixture
+  checks cover keyboard/error/permission states, safe names, revocation and
+  overflow. Actual direct public-room joining and stale-room fallback pass.
+- [x] Existing gameplay suite, all 19 multiplayer scenarios, type checks, synced
+  schema and production packaging pass. Public game smoke passes on Firefox and
+  phone-sized Chromium; 16 applicable entry/menu cases pass (six device-specific
+  cases skip). Full lint reports no errors and existing warnings.
+- [x] With the owner's explicit charge approval, configure dedicated private
+  Azure storage, container-scoped managed identity and private owner/push keys.
+  Setup and settings verification succeeded; no devices have been enrolled.
+  See [OWNER_MONITOR_AZURE.md](OWNER_MONITOR_AZURE.md).
+- [ ] Merge after the final commit's CI passes, deploy and verify live durable
+  sessions. Enroll the owner's devices and confirm real notification delivery;
+  do not claim physical-device success from browser fixtures.
+- [ ] Keep the proposed promotional post unpublished until the user's approval;
+  community eligibility and the ban appeal remain separate from this feature.
 
 ## November 25 off-screen bullet audit — counterplay remains unresolved
 

@@ -1,5 +1,16 @@
 # Ascend Avoid
 
+## December 1 private player tracking and owner alerts
+
+The user requests arrival/departure history for actual players and private alerts
+so they can join those players. Only the owner's explicitly authorized devices
+receive push notifications. Ordinary game clients and Android app installations
+must not request permission or subscribe to these alerts. Count actual Play,
+exclude bots and entry previews, distinguish private tutorials, and keep the
+public arena free of new persistent analytics/owner UI. See
+[the monitor design and release checklist](PLAYER_MONITOR.md); implementation,
+production configuration and a real phone-delivery check are separate evidence.
+
 ## November 25 living cannonballs and incoming warnings
 
 The game uses a contextual coral cue beside the threatened creature

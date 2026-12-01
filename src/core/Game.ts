@@ -60,6 +60,7 @@ import { PracticeUI } from '../practice/PracticeUI'
 import type { PracticeLesson } from '../../server/practice/definitions'
 import { GameMode, MultiplayerMode, SinglePlayerMode } from './GameModes'
 import { JoinUI } from '../ui/JoinUI'
+import { requestedArenaRoom } from '../network/arenaLink'
 
 // Removed unused interfaces
 
@@ -347,7 +348,7 @@ export default class Game {
                     this.currentGameMode = new MultiplayerMode(this)
                     break
                 case 'spectator':
-                    this.currentGameMode = new MultiplayerMode(this, { kind: 'play', spectator: true })
+                    this.currentGameMode = new MultiplayerMode(this, { kind: 'play', spectator: true, roomId: requestedArenaRoom() })
                     break
 
                 case 'singlePlayer':

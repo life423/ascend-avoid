@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#0b1726">
+  <title>Player watch | Ascend Avoid</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/owner/manifest.webmanifest">
+  <link rel="stylesheet" href="/owner/owner.css">
+  <script src="/owner/owner.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to player watch</a>
+  <div class="page-shell">
+    <header class="page-header">
+      <a class="brand" href="/" target="_blank" rel="noopener">Ascend Avoid</a>
+      <span class="owner-label">Owner access</span>
+      <button id="logout" class="quiet-button" type="button" hidden>Sign out</button>
+    </header>
+
+    <main id="main">
+      <section id="login-panel" class="login-panel" aria-labelledby="login-title">
+        <p class="eyebrow">Private player watch</p>
+        <h1 id="login-title">Be there when players arrive.</h1>
+        <p class="intro">See who is playing, join their arena and enable alerts on your own devices.</p>
+        <form id="login-form">
+          <label for="owner-key">Owner access key</label>
+          <input id="owner-key" name="key" type="password" autocomplete="current-password" required maxlength="512" aria-describedby="key-help login-message">
+          <p id="key-help" class="field-help">Use your private owner key. Players do not need an account or this key.</p>
+          <button id="login-button" type="submit" class="primary-button">Open player watch</button>
+          <p id="login-message" class="message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <div id="dashboard" hidden>
+        <div class="title-row">
+          <div><p class="eyebrow">Private player watch</p><h1>Players, in real time.</h1></div>
+          <div class="connection"><p id="connection-status" role="status" aria-live="polite">Connecting…</p><p id="updated-at" class="small-text"></p></div>
+        </div>
+        <p id="history-warning" class="notice" role="status" hidden>History is temporarily unavailable. Current online counts are still live.</p>
+        <p id="history-cap-warning" class="notice" role="status" hidden></p>
+
+        <section class="presence-summary" aria-labelledby="presence-title">
+          <div class="live-count"><h2 id="presence-title">Playing now</h2><p id="arena-count" class="count">—</p><p class="muted">Other players in public arenas</p><a id="join-first" class="primary-button" href="/" target="_blank" rel="noopener" hidden>Join their arena</a></div>
+          <div class="session-stats">
+            <div class="practice-count"><span>Practicing now</span><strong id="practice-count">—</strong><span class="small-text">Private tutorials</span></div>
+            <dl class="history-stats">
+              <div><dt id="joins-label">Player sessions in the last 30 days</dt><dd id="joins-count">—</dd></div>
+              <div><dt>Departures</dt><dd id="leaves-count">—</dd></div>
+              <div><dt>Average completed session</dt><dd id="average-session">—</dd></div>
+            </dl>
+          </div>
+        </section>
+        <p class="count-explainer">Counts browser sessions after Play, across the arena and practice. Bots and arena previews are excluded. Reloading starts a new session; your signed-in owner sessions are shown separately and excluded from totals.</p>
+
+        <section class="content-section alerts-section" aria-labelledby="alerts-title">
+          <div><p class="eyebrow">Only your approved devices</p><h2 id="alerts-title">A player arrives. You get an alert.</h2><p class="muted">Tap the notification to join their public arena. Tutorial sessions do not trigger alerts.</p></div>
+          <div class="device-controls">
+            <label for="device-label">Name this device</label>
+            <input id="device-label" type="text" maxlength="40" autocomplete="off" placeholder="For example, Drew’s phone">
+            <div class="button-row">
+              <button id="enable-alerts" class="primary-button" type="button">Enable alerts on this device</button>
+              <button id="test-alert" class="secondary-button" type="button" hidden>Send test alert</button>
+              <button id="disable-alerts" class="quiet-button" type="button" hidden>Turn off on this device</button>
+            </div>
+            <p id="push-message" class="message" role="status" aria-live="polite"></p>
+            <p class="field-help">The public game never requests these alerts. Approved devices keep receiving them until removed, even after you sign out. Browser and device notification settings can affect delivery.</p>
+          </div>
+          <h3>Authorized devices</h3>
+          <p id="devices-empty" class="empty-state">No devices are authorized yet.</p>
+          <ul id="device-list" class="device-list" aria-label="Devices authorized for player alerts"></ul>
+        </section>
+
+        <section class="content-section" aria-labelledby="active-title">
+          <div class="section-heading"><h2 id="active-title">Online players</h2><span id="owner-count" class="small-text"></span></div>
+          <p id="active-empty" class="empty-state">No other players are here yet. Enable alerts above so you can join when someone arrives.</p>
+          <div id="active-wrap" class="table-wrap" hidden>
+            <table><caption class="visually-hidden">Current browser sessions</caption><thead><tr><th scope="col">Player</th><th scope="col">Where</th><th scope="col">Arrived</th><th scope="col">Time playing</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead><tbody id="active-rows"></tbody></table>
+          </div>
+        </section>
+
+        <section class="content-section" aria-labelledby="recent-title">
+          <div class="section-heading"><h2 id="recent-title">Recent sessions</h2><p id="retention-note" class="small-text">Stored for 30 days</p></div>
+          <p id="recent-empty" class="empty-state">Joins and departures will appear here.</p>
+          <div id="recent-wrap" class="table-wrap" hidden>
+            <table><caption class="visually-hidden">Recent browser sessions and departures</caption><thead><tr><th scope="col">Player</th><th scope="col">Where</th><th scope="col">Arrived</th><th scope="col">Duration</th><th scope="col">Status</th></tr></thead><tbody id="recent-rows"></tbody></table>
+          </div>
+        </section>
+      </div>
+      <noscript><p class="notice">Player watch needs JavaScript to show live sessions and register your device for alerts.</p></noscript>
+    </main>
+    <footer><a href="/privacy-policy.html">Privacy Policy</a><span>Owner controls stay separate from the game.</span></footer>
+  </div>
+</body>
+</html>

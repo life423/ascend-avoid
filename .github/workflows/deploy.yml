@@ -49,6 +49,9 @@ jobs:
     - name: Physics and gameplay regressions
       run: npm run test:unit
 
+    - name: Private player monitoring checks
+      run: npm run test:owner
+
     - name: Isolated multiplayer scenarios
       run: node scripts/multiplayer-smoke.mjs
     
