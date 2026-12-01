@@ -254,7 +254,9 @@ try {
         $privateConfig['privateKey'] -cnotmatch '^[A-Za-z0-9_-]{43}$') {
         Stop-Setup 'Private config format is invalid. Use the original generator output; do not replace an existing VAPID pair.'
     }
-    $az = Get-Command az -CommandType Application -ErrorAction SilentlyContinue
+    # With multiple Azure CLI installs, Get-Command can return several matches.
+    # The invocation operator needs one executable, in normal PATH precedence.
+    $az = Get-Command az -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $az) { Stop-Setup 'Azure CLI is required for Apply. Sign in with az login separately.' }
     # Only a token request goes through CLI. Secret bodies never enter CLI args,
     # command history or az --debug logs; all ARM payloads stay inside HttpClient.

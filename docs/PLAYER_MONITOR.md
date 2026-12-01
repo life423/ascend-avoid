@@ -115,9 +115,27 @@ the owner approves the new usage.
   Type checks, production packaging and synced schema checks pass. Full lint has
   no errors and retains existing warnings; public owner JavaScript has separate
   syntax checks because it is outside the TypeScript lint configuration.
-- No production resources, credentials, identity roles or push devices have
-  been configured for this candidate. Real Azure persistence, real Web Push and
-  physical-device delivery remain release checks, not completed tests.
+- Local validation above preceded production provisioning. It does not establish
+  real Azure persistence, real Web Push or physical-device delivery.
+
+## Approved production configuration — December 1, 2026
+
+The owner explicitly approved the new storage charge and merge/deployment after
+CI passes. Setup created `ascendavoidwatchdc3874fb` in `ascend-avoid-rg`, East US,
+using private Hot/LRS storage, disabled anonymous/shared-key access and TLS 1.2.
+The app's system identity has the container-scoped grant, and its six owner
+settings reference three private app secrets plus the canonical origin/contact
+and blob URL. Credentials remain outside Git in the owner's private profile.
+
+The actual setup found multiple Azure CLI installations; selecting the first
+resolved executable fixed preflight without exposing credentials. The app's
+settings verification succeeded. The released feature image, live persistence,
+device enrollment and delivery still require the rollout checks below.
+
+The final UI pass also checks five narrow/enlarged-text fixture profiles without
+horizontal overflow, visible keyboard focus and eight sampled text contrast
+pairs above 10.5:1. The 200-row fixture refresh measured 13.4ms locally; this is
+not production performance or a physical device measurement.
 
 Internal UI review: hierarchy, consistency, responsiveness and feedback 9/10;
 accessibility and performance 8/10. Follow up with assistive-technology testing

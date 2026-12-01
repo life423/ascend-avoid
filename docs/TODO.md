@@ -31,10 +31,13 @@ history and an authenticated Web Push device registry. See
   schema and production packaging pass. Public game smoke passes on Firefox and
   phone-sized Chromium; 16 applicable entry/menu cases pass (six device-specific
   cases skip). Full lint reports no errors and existing warnings.
-- [ ] Configure dedicated durable production storage, owner credentials and push
-  keys; require a real authorized-device delivery check before claiming alerts live.
-  The offline setup/preview and preservation/conflict fixtures pass; no Azure
-  mutations have been applied. See [OWNER_MONITOR_AZURE.md](OWNER_MONITOR_AZURE.md).
+- [x] With the owner's explicit charge approval, configure dedicated private
+  Azure storage, container-scoped managed identity and private owner/push keys.
+  Setup and settings verification succeeded; no devices have been enrolled.
+  See [OWNER_MONITOR_AZURE.md](OWNER_MONITOR_AZURE.md).
+- [ ] Merge after the final commit's CI passes, deploy and verify live durable
+  sessions. Enroll the owner's devices and confirm real notification delivery;
+  do not claim physical-device success from browser fixtures.
 - [ ] Keep the proposed promotional post unpublished until the user's approval;
   community eligibility and the ban appeal remain separate from this feature.
 
