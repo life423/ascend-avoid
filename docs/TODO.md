@@ -18,7 +18,7 @@ history and an authenticated Web Push device registry. See
 [PLAYER_MONITOR.md](PLAYER_MONITOR.md) for design, privacy and setup.
 
 - [x] Actual browser HTTP/WebSocket Play, owner joining, rename and departure:
-  nine cases pass across desktop Chromium, Firefox and phone-sized Chromium.
+  twelve cases pass across desktop Chromium, Firefox and phone/tablet-sized Chromium.
   Bots, previews and public notification prompts are excluded. Tutorial lifecycle,
   restart/history recovery and duration are covered by the owner unit suites.
 - [x] Owner authentication and same-origin mutations pass browser/unit checks;
@@ -33,6 +33,8 @@ history and an authenticated Web Push device registry. See
   cases skip). Full lint reports no errors and existing warnings.
 - [ ] Configure dedicated durable production storage, owner credentials and push
   keys; require a real authorized-device delivery check before claiming alerts live.
+  The offline setup/preview and preservation/conflict fixtures pass; no Azure
+  mutations have been applied. See [OWNER_MONITOR_AZURE.md](OWNER_MONITOR_AZURE.md).
 - [ ] Keep the proposed promotional post unpublished until the user's approval;
   community eligibility and the ban appeal remain separate from this feature.
 

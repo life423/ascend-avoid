@@ -93,6 +93,9 @@ and [conditional Blob writes](https://learn.microsoft.com/en-us/rest/api/storage
 Blob storage is usage-based; final provisioning and live-device enrollment are
 separate release steps. Local test results and production/device verification
 must be recorded before claiming the feature live.
+The [reviewed Azure setup](OWNER_MONITOR_AZURE.md) includes an offline preview,
+resource scope and usage estimate; it requires an explicit apply action after
+the owner approves the new usage.
 
 ## Local verification — December 1, 2026
 
@@ -100,8 +103,8 @@ must be recorded before claiming the feature live.
   enrollment/delivery filtering/failures and actual room lifecycle hooks. Failures
   injected by tests are expected and do not block play. Idle-write cadence and
   shared-ingress login availability have explicit regressions.
-- Nine browser cases pass across desktop Chromium, desktop Firefox and an
-  Android-sized Chromium browser. They use actual Play, room joining, name edits
+- Twelve browser cases pass across desktop Chromium, desktop Firefox, and
+  Android phone/tablet-sized Chromium browsers. They use actual Play, room joining, name edits
   and disconnects; they verify signed owner identity, no public notification
   prompt/worker, bots excluded, recorded departure and stale-room fallback.
 - Phone, tablet and desktop layouts were rendered and inspected. A separate UI

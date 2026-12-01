@@ -103,7 +103,10 @@
     const td = document.createElement('td');
     td.dataset.label = label;
     if (content instanceof Node) td.append(content);
-    else td.textContent = String(content);
+    else {
+      const value = document.createElement('span');
+      value.className = 'cell-value'; value.textContent = String(content); td.append(value);
+    }
     row.append(td);
     return td;
   }
