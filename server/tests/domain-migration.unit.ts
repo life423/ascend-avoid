@@ -34,12 +34,12 @@ async function get(port: number, host: string, path = '/', method = 'GET', heade
 async function main() {
   await serve(undefined, async port => {
     for (const host of ['ascend.drewclark.io', 'www.ascendavoid.com', 'ASCEND.DREWCLARK.IO:443']) {
-      for (const path of ['/', '/index.html', '/privacy-policy.html']) {
+      for (const path of ['/', '/index.html', '/privacy-policy.html', '/owner', '/owner/', '/owner/index.html']) {
         for (const method of ['GET', 'HEAD']) {
           const query = '?next=https%3A%2F%2Felsewhere.example&raw=a%2Fb&repeat=1&repeat=2';
           const response = await get(port, host, path + query, method);
           assert.equal(response.status, 308, `${host} ${method} ${path} permanently redirects`);
-          const destination = path === '/index.html' ? '/' : path;
+          const destination = path === '/index.html' ? '/' : path === '/owner' || path === '/owner/index.html' ? '/owner/' : path;
           assert.equal(response.location, PUBLIC_ORIGIN + destination + query, 'query is retained on the fixed origin');
         }
       }
@@ -53,7 +53,7 @@ async function main() {
     }
     for (const host of ['ascend.drewclark.io', 'www.ascendavoid.com']) {
       for (const path of ['/health', '/assets/main.js', '/manifest.webmanifest', '/favicon.ico',
-        '/.well-known/assetlinks.json', '/matchmake/joinOrCreate/game_room', '//elsewhere.example/']) {
+        '/.well-known/assetlinks.json', '/matchmake/joinOrCreate/game_room', '/owner/api/snapshot', '/owner/api/login', '//elsewhere.example/']) {
         const response = await get(port, host, path);
         assert.equal(response.status, 204, `${host}${path} keeps its original handler`);
         assert.equal(response.location, undefined);

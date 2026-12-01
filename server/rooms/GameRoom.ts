@@ -9,6 +9,10 @@ import { spawnWeapon, deployWeapon, initializeWeaponSets } from "../systems/weap
 import { balanceBots } from "../systems/bots";
 import { allWeapons, weaponKinds } from '../game/weaponKit';
 import { enableRelic, fireRelicComet, placeRelicForTest } from '../systems/relic.js';
+import type { IncomingMessage } from 'node:http';
+import { isOwnerRequest } from '../owner/auth';
+import { playerMonitor, type PlayerMonitor } from '../owner/monitor';
+import type { SessionMode } from '../owner/types';
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
@@ -288,7 +292,10 @@ export class GameRoom extends Room<GameState> {
     this.onMessage("updateName", (client, data: any) => {
       const player = this.state.players.get(client.sessionId);
       const name = sanitizeName(data?.name);
-      if (player && name) player.name = name;
+      if (player && name) {
+        player.name = name;
+        this.presenceMonitor.rename(this.roomId, client.sessionId, name);
+      }
     });
 
     this.onMessage("joinArena", (client, data: { name?: unknown }) => {
@@ -309,6 +316,8 @@ export class GameRoom extends Room<GameState> {
   protected get testHooksEnabled(): boolean { return true; }
   /** Private lessons can wait for reading; normal rooms always accept gameplay input. */
   protected get gameplayReady(): boolean { return true; }
+  protected get presenceMode(): SessionMode { return 'arena'; }
+  protected get presenceMonitor(): PlayerMonitor { return playerMonitor; }
   protected async configureArena(options: any): Promise<void> {
     // The automated test can start a world with no loose gems, so its gem counts stay exact
     const fieldGems = !IS_PRODUCTION && Number.isInteger(options.testFieldGems) ? options.testFieldGems : undefined;
@@ -369,6 +378,11 @@ export class GameRoom extends Room<GameState> {
     return false;
   }
 
+  onAuth(_client: Client, _options: Record<string, unknown>, request?: IncomingMessage): boolean | { owner: boolean } {
+    // Only the authenticated private owner cookie can exclude an owner's own sessions.
+    return { owner: isOwnerRequest(request) };
+  }
+
   onJoin(client: Client, options: JoinOptions = {}): void {
     if (options.spectator === true) {
       this.spectators.add(client.sessionId);
@@ -381,6 +395,10 @@ export class GameRoom extends Room<GameState> {
 
   private enterArena(client: Client, name: string | null): void {
     const player = this.state.addPlayer(client.sessionId, name);
+    if (!player.isBot) this.presenceMonitor.start({
+      roomId: this.roomId, sessionId: client.sessionId, name: player.name,
+      mode: this.presenceMode, owner: client.auth?.owner === true,
+    });
     this.broadcast("playerJoined", { id: client.sessionId, name: player.name });
     logger.info(`${player.name} joined room ${this.roomId} (${this.state.players.size} players)`);
   }
@@ -392,6 +410,7 @@ export class GameRoom extends Room<GameState> {
       balanceBots(this.state, Date.now());
       return;
     }
+    this.presenceMonitor.end(this.roomId, client.sessionId);
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
     this.state.removePlayer(client.sessionId);
@@ -400,6 +419,7 @@ export class GameRoom extends Room<GameState> {
   }
 
   onDispose(): void {
+    this.presenceMonitor.closeRoom(this.roomId);
     logger.info(`Room ${this.roomId} closed`);
   }
 }

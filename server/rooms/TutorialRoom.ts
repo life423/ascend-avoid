@@ -4,6 +4,7 @@ import { GameRoom } from './GameRoom.js';
 import { createPracticeArena } from '../practice/arena.js';
 import { PracticeController } from '../practice/PracticeController.js';
 import { isPracticeLesson, type PracticeLesson } from '../practice/definitions.js';
+import type { IncomingMessage } from 'node:http';
 
 /** Explicitly created capability-protected room. Never part of public matchmaking. */
 export class TutorialRoom extends GameRoom {
@@ -15,6 +16,7 @@ export class TutorialRoom extends GameRoom {
   private controller!: PracticeController;
   protected get testHooksEnabled(): boolean { return false; }
   protected get gameplayReady(): boolean { return this.state.practice.phase !== 'ready'; }
+  protected get presenceMode(): 'practice' { return 'practice'; }
 
   protected async configureArena(options: Record<string, unknown>): Promise<void> {
     if (typeof options.token !== 'string' || !/^[a-f0-9]{64}$/.test(options.token)) throw new Error('Practice requires a private capability');
@@ -43,12 +45,12 @@ export class TutorialRoom extends GameRoom {
       if (this.allowMessage(client) && client.sessionId === this.owner) this.controller.ready(data?.attempt, Date.now());
     });
   }
-  onAuth(client: Client, options: Record<string, unknown>): boolean {
+  onAuth(client: Client, options: Record<string, unknown>, request?: IncomingMessage): boolean | { owner: boolean } {
     const token = typeof options.token === 'string' ? options.token : '';
     if (!/^[a-f0-9]{64}$/.test(token) || token.length !== this.capability.length || !timingSafeEqual(Buffer.from(token), Buffer.from(this.capability))) return false;
     if (this.owner && this.owner !== client.sessionId) return false;
     this.owner = client.sessionId;
-    return true;
+    return super.onAuth(client, options, request);
   }
   onJoin(client: Client, options: { name?: unknown } = {}): void {
     super.onJoin(client, { ...options, spectator: false });

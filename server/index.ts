@@ -35,6 +35,8 @@ import { GAME_CONSTANTS } from "./constants/serverConstants";
 import config from "./config";
 import logger from "./utils/logger";
 import { publicCorsOrigins, redirectPublicDocuments } from "./http/publicDomain";
+import { createOwnerRouter } from './owner/routes';
+import { playerMonitor } from './owner/monitor';
 
 // Create an Express application
 const app = express();
@@ -75,6 +77,7 @@ app.use(redirectPublicDocuments);
 
 // Parse JSON bodies for any REST endpoints you might add later
 app.use(express.json());
+app.use('/owner', createOwnerRouter(distPath));
 
 // Serve static files from the client build directory
 // Express ignores dot-directories by default. Expose only this public verification file.
@@ -148,6 +151,7 @@ if (process.env.NODE_ENV === "production") {
 // Graceful shutdown handling
 process.on("SIGTERM", () => {
   logger.info("SIGTERM signal received: closing HTTP server");
+  void playerMonitor.dispose().catch(() => logger.warn('Owner history could not finish saving during shutdown'));
   httpServer.close(() => {
     logger.info("HTTP server closed");
   });
@@ -155,6 +159,7 @@ process.on("SIGTERM", () => {
 
 process.on("SIGINT", () => {
   logger.info("SIGINT signal received: closing HTTP server");
+  void playerMonitor.dispose().catch(() => logger.warn('Owner history could not finish saving during shutdown'));
   httpServer.close(() => {
     logger.info("HTTP server closed");
   });
