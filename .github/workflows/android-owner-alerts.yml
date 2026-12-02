@@ -47,7 +47,7 @@ jobs:
           sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0'
       - name: Build, lint, and test without release credentials
         working-directory: android
-        run: bash gradlew --no-daemon -PascendTarget=${{ matrix.target }} :app:assembleRelease :app:bundleRelease :app:lintRelease :app:testReleaseUnitTest :app:assembleDebugAndroidTest
+        run: bash gradlew --no-daemon --max-workers=2 -PascendTarget=${{ matrix.target }} :app:assembleRelease :app:bundleRelease :app:lintRelease :app:testReleaseUnitTest :app:assembleDebugAndroidTest
       - name: Verify merged manifest keeps messaging opt-in
         run: |
           python3 - <<'PY'

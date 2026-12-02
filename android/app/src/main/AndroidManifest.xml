@@ -2,6 +2,7 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application android:name=".OwnerAlertApplication" android:allowBackup="true" android:supportsRtl="true"
         android:fullBackupContent="@xml/owner_backup_rules" android:dataExtractionRules="@xml/owner_data_extraction_rules"
         android:icon="${ascendLauncherIcon}" android:roundIcon="${ascendLauncherRoundIcon}"
@@ -19,6 +20,7 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <service android:name=".OwnerTokenRefreshJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <activity android:name="io.drewclark.ascendavoid.LauncherActivity" android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout"

@@ -49,6 +49,7 @@ public final class OwnerAlertService extends FirebaseMessagingService {
         String body = OwnerAlertPolicy.text(data.get("body"), 240);
         if (title.isEmpty()) title = "Ascend Avoid player watch";
         if (body.isEmpty()) body = "test".equals(type) ? "Your private game-app alerts are working." : "A player joined. Tap to open their arena.";
+        if (OwnerAlertStorage.read(this) == null) return;
         manager.notify(destination.hashCode(), builder.setSmallIcon(R.drawable.ic_owner_alert).setContentTitle(title).setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(intent).setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_SOCIAL).setVisibility(Notification.VISIBILITY_PRIVATE).build());

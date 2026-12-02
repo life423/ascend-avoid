@@ -2,8 +2,8 @@
 
 The December 1 request is to receive private player alerts in the installed
 Android game as well as the browser. The production 1.0.3 / version-code 4 build
-is a candidate; the highest unused Play version code must be confirmed before
-upload. The package, upload signing material, icons, fullscreen WebView and game
+is a candidate. Play Console showed code 3 / 1.0.2 as the existing release on
+December 1, so code 4 was confirmed unused before upload. The package, upload signing material, icons, fullscreen WebView and game
 rules stay unchanged. Staging remains a separate package/origin and cannot enroll
 for these production native alerts.
 
@@ -35,6 +35,13 @@ iframes and external pages are refused. It does not use `addJavascriptInterface`
 event, with `{requestId,ok,result,error?}`. Result contains safe device metadata,
 permission and enabled/configured flags. Messaging tokens, device secrets,
 HttpOnly cookies and Firebase options never enter JavaScript or logs.
+
+Token refresh runs in an enrolled-owner-only persisted Android JobScheduler job.
+It holds no credentials in job extras, requires a network, bounds each SDK/HTTP
+attempt and retries transient failures with OS-managed exponential backoff.
+It survives process death/reboot and is canceled when enrollment is revoked.
+The worker rechecks the current encrypted enrollment before SDK/network work;
+ordinary installations and removed registrations cannot queue this worker.
 
 ## Native state and delivery
 
@@ -80,12 +87,19 @@ The sender/provider setup is recorded separately in [NATIVE_OWNER_SETUP.md](NATI
 
 ## Verification and distribution
 
-Local December 1 checks: the signed production APK/AAB and release lint pass;
+Local December 1 checks: signed production and isolated staging APK/AAB builds,
+release lint, signature/bundle/website/native-trust/theme verification pass;
 all three native policy tests pass; the fresh-install instrumentation APK
 compiles. The merged release manifest contains no Firebase init provider and all
 three automatic initialization/collection flags are false. Newly introduced lint
 warnings were corrected; existing WebView/launcher artwork warnings remain.
-Actual emulator/runtime checks are still in progress at this checkpoint.
+The fresh-install instrumentation APK compiles both the no-initialization/no-job
+guard and an actual-WebView trusted-owner-page versus game-page bridge check.
+Runtime execution remains unverified: the local API 35 image and emulator
+37.3.10 are available, but headless WHPX starts never reached console/ADB ports.
+The emulator reported WHPX usable; software CPU fallback was refused by default,
+and the explicit software attempt also failed to provide an ADB device. No app
+was installed during these attempts and no Firebase enrollment was fabricated.
 
 Native policy unit tests exercise trusted origin/frame/path restrictions, room
 destination validation and bounded plain text. A compiled fresh-install

@@ -14,7 +14,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /** Private owner enrollment; the wrapping key never leaves AndroidKeyStore. */
-@android.annotation.SuppressLint("ApplySharedPref") // Enrollment must reach disk before alerts are enabled; writes run off the UI thread.
+@android.annotation.SuppressLint("ApplySharedPref") // Privacy state must reach disk before acknowledging enable/disable.
 final class OwnerAlertStorage {
     private static final String ALIAS = "ascend-owner-alerts-v1";
     private static final String PREFS = "owner-alert-secure";
@@ -37,6 +37,7 @@ final class OwnerAlertStorage {
 
     static synchronized JSONObject read(Context context) {
         try {
+            if (prefs(context).getBoolean("blocked", false)) return null;
             String value = prefs(context).getString("enrollment", null);
             if (value == null || value.length() > 32768) return null;
             JSONObject envelope = new JSONObject(value);
@@ -59,7 +60,7 @@ final class OwnerAlertStorage {
         byte[] encrypted = cipher.doFinal(data.toString().getBytes(StandardCharsets.UTF_8));
         JSONObject envelope = new JSONObject().put("iv", Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
                 .put("data", Base64.encodeToString(encrypted, Base64.NO_WRAP));
-        if (!prefs(context).edit().putString("enrollment", envelope.toString()).commit()) throw new Exception("Could not save private device enrollment.");
+        if (!prefs(context).edit().putString("enrollment", envelope.toString()).putBoolean("blocked", false).commit()) throw new Exception("Could not save private device enrollment.");
     }
 
     static synchronized void clear(Context context) {
@@ -68,6 +69,11 @@ final class OwnerAlertStorage {
         // could not reach disk or an old backup is restored later.
         try { KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null); store.deleteEntry(ALIAS); }
         catch (Exception ignored) { /* Clearing the in-memory/private preference remains immediate. */ }
+    }
+
+    /** One small, durable privacy write precedes any queued/network cleanup. */
+    static synchronized void blockLocally(Context context) {
+        prefs(context).edit().putBoolean("blocked", true).commit();
     }
 
     static boolean permissionRequested(Context context) { return prefs(context).getBoolean("permissionRequested", false); }

@@ -97,8 +97,8 @@ final class OwnerAlertEngine {
         try {
             FirebaseMessaging messaging = initialize(context, state.getJSONObject("options"));
             messaging.setAutoInitEnabled(true);
-            // Recover a token update that could not reach our server offline.
-            messaging.getToken().addOnSuccessListener(token -> refreshToken(context, token));
+            // Recover any token update that could not reach the server offline.
+            OwnerTokenRefreshJob.schedule(context, false);
         }
         catch (Exception ignored) { /* Keep the game playable; no credentials in diagnostics. */ }
     }
@@ -159,18 +159,16 @@ final class OwnerAlertEngine {
     }
 
     static void refreshToken(Context context, String token) {
-        JSONObject state = available(context) ? OwnerAlertStorage.read(context) : null;
-        if (state == null) return;
-        WORK.execute(() -> {
-            try { OwnerAlertHttp.request(context, "refresh", credentials(state).put("token", token), null); }
-            catch (Exception error) {
-                if (error instanceof OwnerAlertHttp.Failure && ((OwnerAlertHttp.Failure) error).status == 401) stopLocal(context);
-            }
-        });
+        // The job reads the newest token itself; no credentials enter JobInfo.
+        OwnerTokenRefreshJob.schedule(context, true);
     }
 
     static void disable(Context context, Runnable done, java.util.function.Consumer<String> failure) {
         JSONObject state = OwnerAlertStorage.read(context);
+        OwnerAlertStorage.blockLocally(context);
+        OwnerTokenRefreshJob.cancel(context);
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) manager.cancelAll();
         WORK.execute(() -> {
             boolean removed = true;
             try { if (state != null) OwnerAlertHttp.request(context, "revoke", credentials(state), null); }
@@ -184,8 +182,9 @@ final class OwnerAlertEngine {
         });
     }
 
-    private static void stopLocal(Context context) {
+    static void stopLocal(Context context) {
         OwnerAlertStorage.clear(context); // Service checks this before showing anything.
+        OwnerTokenRefreshJob.cancel(context);
         lastSessionId = ""; lastSessionRefresh = 0;
         try {
             if (!FirebaseApp.getApps(context).isEmpty()) {
