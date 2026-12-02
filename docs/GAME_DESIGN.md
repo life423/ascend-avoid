@@ -14,8 +14,11 @@ production configuration and a real phone-delivery check are separate evidence.
 The Web Push monitor shipped in PR #115, main `85702e3`, through deployment run
 `46769549476` to revision `0000152`. Live actual-Play/owner joins, rename,
 departure and durable Azure Blob reread passed, and the owner physically
-confirmed receiving the Chrome phone alert. Native Android receipt remains
-unverified.
+confirmed receiving the Chrome phone alert. Native support subsequently shipped
+in PR #116/main `1542488`, and the owner's updated Android app enrolled. A targeted
+test was accepted and Android reports an active app notification; the user's
+notification-shade confirmation and actual player-arrival/tap checks remain
+pending. See [the native verification record](ANDROID_OWNER_ALERTS.md).
 
 The native Android follow-up keeps this setup on the same private owner page.
 After owner sign-in, an explicit app-specific Enable action uses the restricted

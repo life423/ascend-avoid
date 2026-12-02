@@ -79,8 +79,11 @@ See [ANDROID_OWNER_ALERTS.md](ANDROID_OWNER_ALERTS.md) and
   Android 16/API 36 runtime tests with zero failures/errors/skips. An ordinary
   install has no Firebase instance/job; the owner WebView status bridge works
   while the public game-page request is rejected.
-- [ ] Enroll the actual app and verify a visible native test and an actual player-arrival alert on the
-  owner's phone, background/cold-open behavior and joining the correct arena.
+- [x] Enroll the actual Android app and allow notifications. A targeted native
+  test was accepted and the physical phone reports an active unsuppressed HIGH
+  notification from the app; the user reported "nothing appeared."
+- [ ] Confirm the notification in the shade and verify an actual player-arrival
+  alert, background/cold-open behavior and joining the correct arena on the phone.
   Keep the working browser registration until that native receipt is confirmed.
   HTTP success from the provider and browser fixtures are insufficient evidence.
 
@@ -92,7 +95,7 @@ was updated to signed 1.0.3/code 4 after its installed certificate matched.
 The private-page app-opening control and server are now deployed. Native
 enrollment and permission succeeded. A targeted native test was accepted and
 the physical phone reports an active unsuppressed HIGH app notification; the
-user did not notice a new banner and the notification-shade check is pending.
+user reported "nothing appeared" and the notification-shade check is pending.
 Repeated tests update the same entry. Chrome stays enrolled for that check.
 
 ## November 25 off-screen bullet audit — counterplay remains unresolved

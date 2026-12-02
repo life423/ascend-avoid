@@ -24,7 +24,7 @@ deployment `46781212343`; ready revision `ascend-avoid--0000153` runs the exact
 merge image. The live private status reports native alerts configured. Native
 enrollment then completed on the owner's updated app. A targeted native test was
 accepted, and package-scoped Android metadata verifies an active unsuppressed
-app notification. The user reported no new banner and is checking the shade;
+app notification. The user reported "nothing appeared" and is checking the shade;
 Chrome remains enrolled during that final visibility check.
 
 FCM itself has no usage charge under the current [Firebase pricing](https://firebase.google.com/pricing).
