@@ -13,6 +13,12 @@ and tutorial progress. The previous data stays in Chrome.
 See [Android build and release](../docs/ANDROID_RELEASE.md) for setup, signed APK/AAB
 builds, website verification, signing-key handling and remaining Play Console work.
 
+The 1.0.3/code 4 candidate adds native alerts only for devices explicitly enrolled
+by the authenticated owner. Ordinary launches never initialize Firebase or ask
+for notification permission. The production signed APK/AAB builds and policy
+unit tests pass; Play availability and real-device delivery remain release checks.
+See [native owner alerts](../docs/ANDROID_OWNER_ALERTS.md).
+
 The selected V12 bundles are saved under `branding/ascend-android-main-v12/` and
 `branding/ascend-android-test-v12/`; earlier V10 sources remain archived there too.
 Each target selects its own unchanged supplied adaptive foreground/background,

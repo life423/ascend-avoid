@@ -11,6 +11,26 @@ public arena free of new persistent analytics/owner UI. See
 [the monitor design and release checklist](PLAYER_MONITOR.md); implementation,
 production configuration and a real phone-delivery check are separate evidence.
 
+The Web Push monitor shipped in PR #115, main `85702e3`, through deployment run
+`46769549476` to revision `0000152`. Live actual-Play/owner joins, rename,
+departure and durable Azure Blob reread passed, and the owner physically
+confirmed receiving the Chrome phone alert. Native Android receipt remains
+unverified.
+
+The native Android follow-up keeps this setup on the same private owner page.
+After owner sign-in, an explicit app-specific Enable action uses the restricted
+Android bridge to request permission and enroll that app. Its status, test,
+turn-off, Android notification settings and Check again controls stay separate
+from browser Web Push. Ordinary game launches and other players remain
+unenrolled, without a public owner-menu link or notification prompt. The native
+path does not register a web service worker or put native tokens, enrollment
+secrets, Firebase options or the owner key in browser storage. Existing approved
+browser devices remain active until real native phone receipt is confirmed.
+See [the Android behavior](ANDROID_OWNER_ALERTS.md) and
+[the native setup checkpoint](NATIVE_OWNER_SETUP.md). Local UI/backend checks,
+sender configuration, an installed app update and actual phone receipt are
+distinct release steps; a provider accepting a send does not prove receipt.
+
 ## November 25 living cannonballs and incoming warnings
 
 The game uses a contextual coral cue beside the threatened creature

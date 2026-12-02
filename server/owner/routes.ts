@@ -1,16 +1,31 @@
 import express, { type RequestHandler } from 'express';
 import path from 'node:path';
 import { OwnerAuth } from './auth';
-import { playerMonitor, ownerMonitorStore } from './monitor';
+import { playerMonitor, ownerMonitorStore, type PlayerMonitor } from './monitor';
 import { OwnerPush } from './push';
+import { NativeOwnerPush, NativeCredentialError } from './native';
+import type { MonitorStore } from './types';
 import logger from '../utils/logger';
 
+interface RouterOptions {
+  auth?: OwnerAuth;
+  store?: MonitorStore | null;
+  monitor?: PlayerMonitor;
+  push?: OwnerPush;
+  native?: NativeOwnerPush;
+}
+
 /** A separate owner surface; the public game never subscribes to owner notifications. */
-export function createOwnerRouter(distPath: string): express.Router {
+export function createOwnerRouter(distPath: string, options: RouterOptions = {}): express.Router {
   const router = express.Router();
-  const auth = new OwnerAuth();
-  const push = ownerMonitorStore ? new OwnerPush(ownerMonitorStore) : null;
-  if (push) playerMonitor.onArenaJoin = (session, online) => push.notifyJoin(session, online).then(() => {});
+  const auth = options.auth || new OwnerAuth();
+  const store = options.store === undefined ? ownerMonitorStore : options.store;
+  const monitor = options.monitor || playerMonitor;
+  const push = options.push || new OwnerPush(store);
+  const native = options.native || new NativeOwnerPush(store);
+  if (store) monitor.onArenaJoin = (session, online) => Promise.allSettled([
+    push.notifyJoin(session, online), native.notifyJoin(session, online),
+  ]).then(() => {});
   router.use((_request, response, next) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -19,7 +34,7 @@ export function createOwnerRouter(distPath: string): express.Router {
     next();
   });
   router.use('/api', (request, response, next) => {
-    if (!auth.configured || !ownerMonitorStore) {
+    if (!auth.configured || !store) {
       response.status(404).json({ error: 'The private owner monitor has not been configured.' }); return;
     }
     if (!['GET', 'HEAD'].includes(request.method) && !auth.sameOrigin(request)) {
@@ -28,15 +43,44 @@ export function createOwnerRouter(distPath: string): express.Router {
     next();
   });
   router.post('/api/login', (request, response) => auth.login(request, response));
+  // Native credentials grant self-service only. These routes intentionally precede
+  // the admin gate; neither a game marker nor a device secret grants dashboard access.
+  const nativeFailure = (response: express.Response, error: unknown): void => {
+    if (error instanceof NativeCredentialError) { response.status(401).json({ error: 'Native owner device credentials were not accepted.' }); return; }
+    response.status(503).json({ error: 'The Android device could not be updated. Please retry.' });
+  };
+  router.post('/api/native/refresh', (request, response) => {
+    void native.refresh(request.body, request.body?.token).then(() => response.json({ ok: true })).catch(error => nativeFailure(response, error));
+  });
+  router.post('/api/native/session', (request, response) => {
+    void native.authenticate(request.body).then(() => {
+      auth.nativeSession(response);
+      response.json({ ok: true });
+    }).catch(error => nativeFailure(response, error));
+  });
+  router.post('/api/native/revoke', (request, response) => {
+    void native.revoke(request.body).then(() => {
+      auth.clearNativeSession(response);
+      response.json({ ok: true });
+    }).catch(error => nativeFailure(response, error));
+  });
   const requireOwner: RequestHandler = (request, response, next) => {
     if (!auth.isOwner(request)) { response.status(401).json({ error: 'Owner login required.' }); return; }
     next();
   };
   router.use('/api', requireOwner);
   router.post('/api/logout', (_request, response) => auth.logout(response));
+  router.get('/api/native/config', (_request, response) => { response.json(native.config()); });
+  router.post('/api/native/register', (request, response) => {
+    if (!native.available) { response.status(503).json({ error: 'Android owner alerts have not been configured.' }); return; }
+    void native.register(request.body?.token, request.body?.label).then(device => response.json(device)).catch(() => {
+      response.status(400).json({ error: 'This Android device could not be registered. Remove an old device or retry.' });
+    });
+  });
   router.get('/api/snapshot', (_request, response) => {
-    void Promise.all([playerMonitor.snapshot(), push?.status()]).then(([snapshot, status]) => {
-      response.json({ ...snapshot, push: status || { configured: false, publicKey: null, devices: [] } });
+    void Promise.all([monitor.snapshot(), push.status(), native.status()]).then(([snapshot, status, android]) => {
+      response.json({ ...snapshot, push: { ...status, devices: [...status.devices, ...android.devices],
+        native: { configured: android.configured, ...(android.reason ? { reason: android.reason } : {}) } } });
     }).catch(() => response.status(503).json({ error: 'Player history is temporarily unavailable. Live game play is unaffected.' }));
   });
   router.post('/api/push', (request, response) => {
@@ -48,18 +92,22 @@ export function createOwnerRouter(distPath: string): express.Router {
   });
   router.delete('/api/push/:id', (request, response) => {
     const id = String(request.params.id);
-    if (!/^[a-f0-9]{64}$/.test(id) || !push) { response.status(400).json({ error: 'Choose an authorized device.' }); return; }
-    void push.remove(id).then(() => response.json({ ok: true })).catch(() => response.status(503).json({ error: 'Could not remove that device. Please retry.' }));
+    if (!/^[a-f0-9]{64}$/.test(id) || !store) { response.status(400).json({ error: 'Choose an authorized device.' }); return; }
+    void store.update(data => { delete data.subscriptions[id]; delete data.nativeSubscriptions?.[id]; }).then(() => response.json({ ok: true })).catch(() => response.status(503).json({ error: 'Could not remove that device. Please retry.' }));
   });
   const tests = new Map<string, number>();
   router.post('/api/push/test', (request, response) => {
     const id = typeof request.body?.id === 'string' ? request.body.id : '';
-    if (!/^[a-f0-9]{64}$/.test(id) || !push?.available) { response.status(400).json({ error: 'Choose an authorized device.' }); return; }
+    if (!/^[a-f0-9]{64}$/.test(id) || !store) { response.status(400).json({ error: 'Choose an authorized device.' }); return; }
     const now = Date.now();
     for (const [key, at] of tests) if (now - at >= 20_000) tests.delete(key);
     if (tests.has(id)) { response.status(429).json({ error: 'Please wait 20 seconds before another test alert.' }); return; }
     tests.set(id, now);
-    void push.test(id).then(result => {
+    void store.read().then(data => {
+      if (data.nativeSubscriptions?.[id]) return native.test(id);
+      if (data.subscriptions[id]) return push.test(id);
+      throw new Error('Choose an authorized device.');
+    }).then(result => {
       if (result.delivered < 1) {
         response.status(result.removed ? 410 : 503).json({ error: result.removed ? 'That device registration has expired. Enable alerts on this device again.' : 'The push provider did not accept the test alert. Please retry.' }); return;
       }

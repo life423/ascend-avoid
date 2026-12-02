@@ -4,27 +4,30 @@ import type { Request, Response } from 'express';
 
 const COOKIE = 'ascend_owner';
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
+const GAME_COOKIE = 'ascend_owner_game';
+const GAME_SESSION_SECONDS = 24 * 60 * 60;
 
 function digest(value: string): Buffer { return createHash('sha256').update(value).digest(); }
 function signingKey(): string { return process.env.OWNER_ACCESS_KEY || ''; }
 function validKey(key: string): boolean { return key.length >= 32 && key.length <= 512; }
 
-function authenticated(request: IncomingMessage | undefined, key: string, now = Date.now()): boolean {
+function authenticated(request: IncomingMessage | undefined, key: string, now = Date.now(), gameOnly = false): boolean {
   if (!request || !validKey(key)) return false;
-  const cookie = request.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith(COOKIE + '='));
-  const token = cookie?.slice(COOKIE.length + 1) || '';
+  const name = gameOnly ? GAME_COOKIE : COOKIE;
+  const cookie = request.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith(name + '='));
+  const token = cookie?.slice(name.length + 1) || '';
   if (token.length > 256) return false;
   const [expiry, nonce, signature, extra] = token.split('.');
   if (extra !== undefined || !/^\d{10,13}$/.test(expiry || '') || !/^[a-f0-9]{32}$/.test(nonce || '') || !/^[a-f0-9]{64}$/.test(signature || '')) return false;
   const expires = Number(expiry);
-  if (expires <= now || expires > now + SESSION_SECONDS * 1000 + 60_000) return false;
-  const expected = createHmac('sha256', key).update(`${expiry}.${nonce}`).digest('hex');
+  if (expires <= now || expires > now + (gameOnly ? GAME_SESSION_SECONDS : SESSION_SECONDS) * 1000 + 60_000) return false;
+  const expected = createHmac('sha256', key).update(`${gameOnly ? 'native-game|' : ''}${expiry}.${nonce}`).digest('hex');
   return timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
 }
 
 /** Only a server-verified HttpOnly owner session can label a game connection as the owner. */
 export function isOwnerRequest(request: IncomingMessage | undefined): boolean {
-  return authenticated(request, signingKey());
+  return authenticated(request, signingKey()) || authenticated(request, signingKey(), Date.now(), true);
 }
 
 export class OwnerAuth {
@@ -32,6 +35,18 @@ export class OwnerAuth {
   constructor(private key = signingKey(), private now: () => number = Date.now) {}
   get configured(): boolean { return validKey(this.key); }
   isOwner(request: IncomingMessage): boolean { return authenticated(request, this.key, this.now()); }
+
+  /** Native credentials can mint only a gameplay marker, never an admin session. */
+  nativeSession(response: Response): void {
+    if (!this.configured) throw new Error('Owner session is not configured.');
+    const body = `${this.now() + GAME_SESSION_SECONDS * 1000}.${randomBytes(16).toString('hex')}`;
+    const token = `${body}.${createHmac('sha256', this.key).update(`native-game|${body}`).digest('hex')}`;
+    response.setHeader('Set-Cookie', `${GAME_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${GAME_SESSION_SECONDS}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+  }
+
+  clearNativeSession(response: Response): void {
+    response.setHeader('Set-Cookie', `${GAME_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+  }
 
   sameOrigin(request: Request): boolean {
     const expected = process.env.NODE_ENV === 'production'

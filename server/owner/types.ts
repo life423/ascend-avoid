@@ -23,11 +23,22 @@ export interface OwnerSubscription {
   lastSuccessAt?: number;
 }
 
+/** Private native device credentials. Never return tokens or hashes in dashboard data. */
+export interface NativeOwnerSubscription {
+  id: string;
+  label: string;
+  token: string;
+  deviceSecretHash: string;
+  createdAt: number;
+  lastSuccessAt?: number;
+}
+
 export interface MonitorData {
   version: 1;
   historyTruncated?: boolean;
   sessions: Record<string, PlayerSession>;
   subscriptions: Record<string, OwnerSubscription>;
+  nativeSubscriptions?: Record<string, NativeOwnerSubscription>;
 }
 
 export interface MonitorStore {

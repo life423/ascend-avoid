@@ -9,6 +9,7 @@
     'average-session', 'owner-count', 'active-empty', 'active-wrap', 'active-rows',
     'recent-empty', 'recent-wrap', 'recent-rows', 'retention-note', 'device-label',
     'enable-alerts', 'test-alert', 'disable-alerts', 'join-first', 'devices-empty',
+    'device-label-label', 'push-help', 'app-settings', 'check-app-alerts',
   ].map(id => [id, byId(id)]));
   const deviceList = byId('device-list');
   const alertMessage = byId('push-message');
@@ -22,14 +23,86 @@
   let deviceBusy = false;
   let currentDeviceId = '';
   let browserSubscription = null;
+  const nativeBridge = window.AscendOwnerNative;
+  const inNativeApp = typeof nativeBridge?.postMessage === 'function';
+  const ua = navigator.userAgent;
+  const brands = navigator.userAgentData?.brands;
+  const androidChrome = /Android/i.test(ua) && /Chrome\/[\d.]+/.test(ua)
+    && !/\bwv\b|Version\/4\.0|EdgA|OPR|SamsungBrowser|DuckDuckGo|UCBrowser|Vivaldi|YaBrowser/i.test(ua)
+    && (!Array.isArray(brands) || brands.some(item => item.brand === 'Google Chrome'));
+  if (androidChrome && !nativeBridge) {
+    const fallback = 'https://ascendavoid.com/owner/?openApp=help';
+    byId('open-owner-app').href = 'intent://ascendavoid.com/owner/#Intent;scheme=https;package=io.drewclark.ascendavoid;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+    byId('app-launch').hidden = false;
+    if (new URLSearchParams(location.search).get('openApp') === 'help') {
+      byId('app-launch-help').textContent = 'The app did not open. Install or update Ascend Avoid, open it once, then try this button again. Browser controls are available below.';
+    }
+  }
+  let nativeState = null;
+  let nativeStatusError = '';
+  let nativeChecking = false;
+  let nativeRequestId = 0;
+  const nativeRequests = new Map();
   let lastUpdated = 0;
   let pushFeedback = null;
   const savedDeviceKey = 'ascend.ownerDeviceId';
   const dateTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 
-  try { currentDeviceId = localStorage.getItem(savedDeviceKey) || ''; } catch { /* Storage is optional. */ }
-  ui['device-label'].value = navigator.maxTouchPoints > 0 ? 'My phone or tablet' : 'My computer';
+  if (!inNativeApp) {
+    try { currentDeviceId = localStorage.getItem(savedDeviceKey) || ''; } catch { /* Storage is optional. */ }
+  }
+  ui['device-label'].value = inNativeApp ? 'My Ascend Avoid app' : navigator.maxTouchPoints > 0 ? 'My phone or tablet' : 'My computer';
+  if (inNativeApp) {
+    ui['device-label-label'].textContent = 'Name this app device';
+    ui['push-help'].textContent = 'App alerts go only to your approved devices. Other players are not enrolled. Approved devices keep receiving alerts after sign out until removed. Android notification settings can affect delivery.';
+  }
+
+  function nativeCall(action, label) {
+    if (!inNativeApp || !authenticated) return Promise.reject(new Error('Open the private owner page in the Ascend Avoid app and sign in to continue.'));
+    return new Promise((resolve, reject) => {
+      const id = String(++nativeRequestId);
+      const timer = setTimeout(() => {
+        nativeRequests.delete(id);
+        reject(new Error('The Ascend Avoid app did not respond. Tap Check again, or reopen this owner page.'));
+      }, action === 'enable' ? 90_000 : 15_000);
+      nativeRequests.set(id, { resolve, reject, timer });
+      try { nativeBridge.postMessage(JSON.stringify({ requestId: id, type: action, ...(label ? { label } : {}) })); }
+      catch {
+        clearTimeout(timer); nativeRequests.delete(id);
+        reject(new Error('The Ascend Avoid app could not complete that action. Reopen this owner page and try again.'));
+      }
+    });
+  }
+
+  if (inNativeApp) nativeBridge.onmessage = event => {
+    let reply;
+    try { reply = JSON.parse(event.data); } catch { return; }
+    if (!reply || typeof reply !== 'object' || typeof reply.requestId !== 'string') return;
+    const pending = nativeRequests.get(reply.requestId);
+    if (!pending) return;
+    nativeRequests.delete(reply.requestId); clearTimeout(pending.timer);
+    if (reply.ok === true) pending.resolve(reply.result && typeof reply.result === 'object' ? reply.result : {});
+    else pending.reject(new Error(typeof reply.error === 'string' ? reply.error : 'The Ascend Avoid app could not update alerts. Please try again.'));
+  };
+
+  function applyNativeState(result) {
+    if (result.supported !== false && !['granted', 'denied', 'default'].includes(result.permission)) {
+      throw new Error('The Ascend Avoid app could not confirm notification permission. Tap Check again.');
+    }
+    if (result.enabled === true && (typeof result.id !== 'string' || !result.id || result.id.length > 128)) {
+      throw new Error('The Ascend Avoid app could not identify its alert registration. Tap Check again.');
+    }
+    nativeState = {
+      enabled: result.enabled === true,
+      id: typeof result.id === 'string' ? result.id : '',
+      permission: ['granted', 'denied', 'default'].includes(result.permission) ? result.permission : 'unknown',
+      supported: result.supported !== false,
+      reason: typeof result.reason === 'string' ? result.reason : '',
+    };
+    currentDeviceId = nativeState.enabled ? nativeState.id : '';
+    nativeStatusError = '';
+  }
 
   function message(target, text, tone = '') {
     target.textContent = text;
@@ -76,6 +149,15 @@
       snapshot = null;
       lastUpdated = 0;
       pushFeedback = null;
+      nativeState = null;
+      nativeStatusError = '';
+      nativeChecking = false;
+      if (inNativeApp) currentDeviceId = '';
+      for (const pending of nativeRequests.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(new Error('Your owner session ended. Sign in again to continue.'));
+      }
+      nativeRequests.clear();
       ui['active-rows'].replaceChildren();
       ui['recent-rows'].replaceChildren();
       deviceList.replaceChildren();
@@ -149,6 +231,7 @@
   }
 
   function pushSupport() {
+    if (inNativeApp) return nativeState?.supported === false ? nativeState.reason || 'This version of the Ascend Avoid app does not support owner alerts. Update the app and try again.' : '';
     if (!window.isSecureContext) return 'Alerts require HTTPS or localhost. Open the secure owner page to enable them.';
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
@@ -162,24 +245,37 @@
   function renderPushControls() {
     const push = snapshot?.push || {};
     const devices = Array.isArray(push.devices) ? push.devices : [];
-    const known = !!browserSubscription && devices.some(device => device.id === currentDeviceId);
+    const subscribed = inNativeApp ? nativeState?.enabled === true : !!browserSubscription;
+    const known = subscribed && devices.some(device => device.id === currentDeviceId && (!inNativeApp || device.platform === 'android'));
+    const configured = inNativeApp ? push.native?.configured === true : push.configured === true;
     const unsupported = pushSupport();
-    const blocked = typeof Notification !== 'undefined' && Notification.permission === 'denied';
-    ui['enable-alerts'].hidden = known;
+    const blocked = inNativeApp ? nativeState?.permission === 'denied' : typeof Notification !== 'undefined' && Notification.permission === 'denied';
+    const permissionGranted = !inNativeApp || nativeState?.permission === 'granted';
+    ui['enable-alerts'].textContent = inNativeApp ? 'Enable alerts in Ascend Avoid app' : 'Enable alerts on this device';
+    ui['device-label-label'].textContent = inNativeApp ? 'Name this app device' : 'Name this device';
+    ui['test-alert'].textContent = inNativeApp ? 'Send test to this app' : 'Send test alert';
+    ui['disable-alerts'].textContent = inNativeApp ? 'Turn off alerts in this app' : 'Turn off on this device';
+    ui['enable-alerts'].hidden = (known && permissionGranted) || (inNativeApp && blocked);
     ui['test-alert'].hidden = !known;
-    ui['disable-alerts'].hidden = !known && !browserSubscription;
-    ui['enable-alerts'].disabled = deviceBusy || !push.configured || !!unsupported || blocked;
-    ui['test-alert'].disabled = deviceBusy || !push.configured || !!unsupported || blocked;
+    ui['disable-alerts'].hidden = !known && !subscribed;
+    ui['app-settings'].hidden = !inNativeApp || !blocked;
+    ui['check-app-alerts'].hidden = !inNativeApp || (!blocked && !nativeStatusError);
+    ui['enable-alerts'].disabled = deviceBusy || nativeChecking || !configured || !!unsupported || blocked || (inNativeApp && !!nativeStatusError);
+    ui['test-alert'].disabled = deviceBusy || nativeChecking || !configured || !!unsupported || blocked || !permissionGranted;
     ui['disable-alerts'].disabled = deviceBusy;
-    ui['device-label'].disabled = deviceBusy || known;
+    ui['app-settings'].disabled = deviceBusy || nativeChecking;
+    ui['check-app-alerts'].disabled = deviceBusy || nativeChecking;
+    ui['device-label'].disabled = deviceBusy || known || nativeChecking;
     for (const button of deviceList.querySelectorAll('button')) button.disabled = deviceBusy;
     if (deviceBusy) return;
+    if (nativeChecking) { message(alertMessage, 'Checking alerts in the Ascend Avoid app…'); return; }
     if (pushFeedback) { message(alertMessage, pushFeedback.text, pushFeedback.tone); return; }
-    if (!push.configured) message(alertMessage, push.reason || 'Owner push alerts have not been configured on the server yet.', 'warning');
+    if (!configured) message(alertMessage, inNativeApp ? push.native?.reason || 'Ascend Avoid app alerts have not been configured on the server yet.' : push.reason || 'Owner push alerts have not been configured on the server yet.', 'warning');
+    else if (inNativeApp && nativeStatusError) message(alertMessage, nativeStatusError, 'error');
     else if (unsupported) message(alertMessage, unsupported, 'warning');
-    else if (blocked) message(alertMessage, 'Notifications are blocked. Allow them in this site’s browser settings, then reload this page.', 'warning');
-    else if (known) message(alertMessage, 'Alerts are enabled on this device. Use Send test alert to check delivery.', 'success');
-    else message(alertMessage, 'Enable this device to receive private owner alerts, including when the dashboard is closed. Delivery depends on your browser and device notification settings.');
+    else if (blocked) message(alertMessage, inNativeApp ? 'Android has blocked notifications for Ascend Avoid. Open app notification settings, allow alerts, then tap Check again.' : 'Notifications are blocked. Allow them in this site’s browser settings, then reload this page.', 'warning');
+    else if (known) message(alertMessage, inNativeApp ? 'Alerts are enabled in this Ascend Avoid app. Send a test to check this device’s notifications.' : 'Alerts are enabled on this device. Use Send test alert to check delivery.', 'success');
+    else message(alertMessage, inNativeApp ? 'Enable this Ascend Avoid app to receive private player alerts when the game is closed. Only your approved devices receive them.' : 'Enable this device to receive private owner alerts, including when the dashboard is closed. Delivery depends on your browser and device notification settings.');
   }
 
   function renderDevices(devices) {
@@ -190,9 +286,10 @@
       const item = document.createElement('li');
       const description = document.createElement('div');
       const name = document.createElement('p'); name.className = 'device-name';
-      name.textContent = (typeof device.label === 'string' ? device.label : 'Owner device') + (browserSubscription && device.id === currentDeviceId ? ' · This device' : '');
+      const current = (inNativeApp ? nativeState?.enabled : browserSubscription) && device.id === currentDeviceId;
+      name.textContent = (typeof device.label === 'string' ? device.label : 'Owner device') + (current ? inNativeApp ? ' · This app' : ' · This device' : '');
       const details = document.createElement('p'); details.className = 'small-text';
-      details.textContent = `Authorized ${niceDate(device.createdAt)}` + (Number.isFinite(device.lastSuccessAt) ? ` · Last sent ${niceDate(device.lastSuccessAt)}` : '');
+      details.textContent = `${device.platform === 'android' ? 'Ascend Avoid app · ' : ''}Authorized ${niceDate(device.createdAt)}` + (Number.isFinite(device.lastSuccessAt) ? ` · Last sent ${niceDate(device.lastSuccessAt)}` : '');
       description.append(name, details);
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'quiet-button'; remove.textContent = 'Remove device';
       remove.setAttribute('aria-label', `Remove ${typeof device.label === 'string' ? device.label : 'owner device'} from alerts`);
@@ -237,6 +334,26 @@
   }
 
   async function inspectCurrentDevice() {
+    const expected = generation;
+    if (inNativeApp) {
+      nativeChecking = true;
+      renderPushControls();
+      try {
+        const result = await nativeCall('status');
+        if (expected !== generation || !authenticated) return;
+        applyNativeState(result);
+      } catch (error) {
+        if (expected !== generation || !authenticated) return;
+        nativeStatusError = error.message || 'Alerts could not be checked in the Ascend Avoid app. Tap Check again.';
+      } finally {
+        if (expected === generation && authenticated) {
+          nativeChecking = false;
+          if (snapshot) renderDevices(Array.isArray(snapshot.push?.devices) ? snapshot.push.devices : []);
+          renderPushControls();
+        }
+      }
+      return;
+    }
     if (!('serviceWorker' in navigator)) return;
     try {
       const registration = await navigator.serviceWorker.getRegistration('/owner/');
@@ -265,9 +382,12 @@
       if (expected !== generation) return;
       if (!authenticated) {
         setAuthenticated(true);
-        const loginGeneration = generation;
-        await inspectCurrentDevice();
-        if (!authenticated || loginGeneration !== generation) return;
+        if (inNativeApp) void inspectCurrentDevice();
+        else {
+          const loginGeneration = generation;
+          await inspectCurrentDevice();
+          if (!authenticated || loginGeneration !== generation) return;
+        }
       }
       render(data);
     } catch (error) {
@@ -307,10 +427,25 @@
   }
 
   async function enableAlerts() {
-    if (deviceBusy || !authenticated || !snapshot?.push?.configured) return;
+    if (deviceBusy || nativeChecking || !authenticated || !(inNativeApp ? snapshot?.push?.native?.configured : snapshot?.push?.configured)) return;
     const unsupported = pushSupport();
     if (unsupported) { message(alertMessage, unsupported, 'warning'); return; }
     setDeviceBusy(true);
+    if (inNativeApp) {
+      message(alertMessage, 'Allow notifications in the Ascend Avoid app prompt, then wait while this app is registered.');
+      const expected = generation;
+      try {
+        const result = await nativeCall('enable', ui['device-label'].value.trim() || 'My Ascend Avoid app');
+        if (!authenticated || expected !== generation) return;
+        applyNativeState(result);
+        if (!nativeState.enabled || nativeState.permission !== 'granted') {
+          pushFeedback = { text: nativeState.permission === 'denied' ? 'Android has blocked Ascend Avoid notifications. Open app notification settings, allow alerts, then tap Check again.' : 'App alerts were not enabled. You can try again whenever you’re ready.', tone: 'warning' };
+        }
+        await refresh();
+      } catch (error) { if (authenticated && expected === generation) actionError(error); }
+      finally { setDeviceBusy(false); }
+      return;
+    }
     message(alertMessage, 'Allow notifications in the browser prompt, then wait while this device is registered.');
     try {
       const permission = await Notification.requestPermission();
@@ -336,16 +471,21 @@
 
   async function removeDevice(id) {
     if (deviceBusy || !authenticated || typeof id !== 'string') return;
+    const expected = generation;
     setDeviceBusy(true);
     try {
-      await api('push/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (inNativeApp && id === currentDeviceId) {
+        const result = await nativeCall('disable');
+        if (!authenticated || expected !== generation) return;
+        applyNativeState(result);
+      } else await api('push/' + encodeURIComponent(id), { method: 'DELETE' });
       if (id === currentDeviceId) {
         if (browserSubscription) {
           try { await browserSubscription.unsubscribe(); } catch { /* Server revocation already stopped delivery. */ }
         }
         browserSubscription = null;
         currentDeviceId = '';
-        try { localStorage.removeItem(savedDeviceKey); } catch { /* Storage is optional. */ }
+        if (!inNativeApp) try { localStorage.removeItem(savedDeviceKey); } catch { /* Storage is optional. */ }
       }
       await refresh();
     } catch (error) { actionError(error); }
@@ -363,7 +503,8 @@
     try {
       await api('login', { method: 'POST', body: JSON.stringify({ key }) });
       setAuthenticated(true);
-      await inspectCurrentDevice();
+      if (inNativeApp) void inspectCurrentDevice();
+      else await inspectCurrentDevice();
       await refresh();
     } catch (error) {
       message(ui['login-message'], error.name === 'AbortError' ? 'The server took too long to respond. Please try again.' : error.message, 'error');
@@ -382,6 +523,22 @@
   });
 
   ui['enable-alerts'].addEventListener('click', enableAlerts);
+  ui['check-app-alerts'].addEventListener('click', () => {
+    if (!inNativeApp || deviceBusy || nativeChecking || !authenticated) return;
+    pushFeedback = null;
+    void inspectCurrentDevice();
+  });
+  ui['app-settings'].addEventListener('click', async () => {
+    if (!inNativeApp || deviceBusy || !authenticated) return;
+    const expected = generation;
+    setDeviceBusy(true);
+    try {
+      await nativeCall('settings');
+      if (!authenticated || expected !== generation) return;
+      pushFeedback = { text: 'Allow Ascend Avoid notifications in Android settings, then return here and tap Check again.', tone: 'warning' };
+    } catch (error) { if (authenticated && expected === generation) actionError(error); }
+    finally { setDeviceBusy(false); }
+  });
   ui['disable-alerts'].addEventListener('click', async () => {
     if (currentDeviceId) return removeDevice(currentDeviceId);
     if (!browserSubscription || deviceBusy) return;
@@ -395,7 +552,7 @@
     setDeviceBusy(true);
     try {
       await api('push/test', { method: 'POST', body: JSON.stringify({ id: currentDeviceId }) });
-      pushFeedback = { text: 'Test alert sent. Check this device’s notifications.', tone: 'success' };
+      pushFeedback = { text: inNativeApp ? 'Test request accepted. Check Ascend Avoid in this device’s notifications.' : 'Test request accepted. Check this device’s notifications.', tone: 'success' };
       message(alertMessage, pushFeedback.text, pushFeedback.tone);
     }
     catch (error) { actionError(error); }
@@ -403,7 +560,18 @@
       setDeviceBusy(false);
     }
   });
-  document.addEventListener('visibilitychange', () => { if (authenticated) { clearTimeout(pollTimer); if (!document.hidden) void refresh(); else schedule(); } });
-  window.addEventListener('pageshow', () => { if (authenticated) void refresh(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!authenticated) return;
+    clearTimeout(pollTimer);
+    if (!document.hidden) {
+      if (inNativeApp && !deviceBusy && !nativeChecking) { pushFeedback = null; void inspectCurrentDevice(); }
+      void refresh();
+    } else schedule();
+  });
+  window.addEventListener('pageshow', () => {
+    if (!authenticated) return;
+    if (inNativeApp && !deviceBusy && !nativeChecking) void inspectCurrentDevice();
+    void refresh();
+  });
   void refresh();
 })();
