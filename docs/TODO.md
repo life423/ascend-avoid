@@ -77,6 +77,14 @@ See [ANDROID_OWNER_ALERTS.md](ANDROID_OWNER_ALERTS.md) and
   Keep the working browser registration until that native receipt is confirmed.
   HTTP success from the provider and browser fixtures are insufficient evidence.
 
+December 1 setup progress: the owner approved the private Google sender. The
+dedicated service account has only project-scoped FCM send permission; actual
+OAuth validation and the native Azure secret merge succeeded while retaining
+browser keys/history and the existing image. The owner's physical Android app
+was updated to signed 1.0.3/code 4 after its installed certificate matched.
+Private-page app-opening controls, the server release, native enrollment and
+visible phone delivery still require completion; Chrome remains enrolled.
+
 ## November 25 off-screen bullet audit — counterplay remains unresolved
 
 The user authorized merging and publishing the smaller, slower cannonballs,

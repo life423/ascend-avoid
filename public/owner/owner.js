@@ -25,6 +25,19 @@
   let browserSubscription = null;
   const nativeBridge = window.AscendOwnerNative;
   const inNativeApp = typeof nativeBridge?.postMessage === 'function';
+  const ua = navigator.userAgent;
+  const brands = navigator.userAgentData?.brands;
+  const androidChrome = /Android/i.test(ua) && /Chrome\/[\d.]+/.test(ua)
+    && !/\bwv\b|Version\/4\.0|EdgA|OPR|SamsungBrowser|DuckDuckGo|UCBrowser|Vivaldi|YaBrowser/i.test(ua)
+    && (!Array.isArray(brands) || brands.some(item => item.brand === 'Google Chrome'));
+  if (androidChrome && !nativeBridge) {
+    const fallback = 'https://ascendavoid.com/owner/?openApp=help';
+    byId('open-owner-app').href = 'intent://ascendavoid.com/owner/#Intent;scheme=https;package=io.drewclark.ascendavoid;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+    byId('app-launch').hidden = false;
+    if (new URLSearchParams(location.search).get('openApp') === 'help') {
+      byId('app-launch-help').textContent = 'The app did not open. Install or update Ascend Avoid, open it once, then try this button again. Browser controls are available below.';
+    }
+  }
   let nativeState = null;
   let nativeStatusError = '';
   let nativeChecking = false;

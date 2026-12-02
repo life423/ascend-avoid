@@ -114,7 +114,21 @@ same isolated Gradle home if the user's global Gradle cache is unwritable.
 Signature/bundle/manifest verification uses the existing `android:verify` script.
 The test target must retain its isolated origin and unavailable native-alert flag.
 
-No app is installed or published by these checks. Physical Android validation is
+On December 1 the owner's existing physical phone connected over wireless ADB.
+Its installed 1.0.2/code 3 APK had the exact same signing certificate as the
+candidate. The production 1.0.3/code 4 update installed successfully with `-r`,
+without uninstalling the app; package metadata confirmed the new version. This
+establishes installation, not owner enrollment or visible notification receipt.
+No Google Play release has been published for this candidate.
+
+The private owner page offers an explicit **Open in Ascend Avoid** action in
+Android Chrome, so the owner does not need an address bar inside the game app.
+Its fixed package-targeted intent opens canonical HTTPS `/owner/` without
+carrying any owner key, cookie or token. It is hidden inside the native app and
+other WebViews; fallback help never launches automatically. This navigation
+control is confined to the private page, outside the public game/menu.
+
+Physical Android validation is
 still required: ordinary fresh launch with no notification/FCM traffic; owner
 permission denial and grant; native test and real-player notifications while the
 app is foreground/background/closed; notification tap into the correct arena;

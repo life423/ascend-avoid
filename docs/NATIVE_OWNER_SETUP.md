@@ -9,10 +9,19 @@ been received on the owner's phone; a successful send response is insufficient.
 ## Preparation checkpoint
 
 The dedicated Firebase project is `ascend-avoid-owner-alerts`, on the no-cost
-Spark plan, with Android package `io.drewclark.ascendavoid` registered. Sender
-credentials, Azure native settings, the native release and physical native
-receipt still require their own recorded evidence. Chrome delivery has been
-physically confirmed. This document does not establish native delivery.
+Spark plan, with Android package `io.drewclark.ascendavoid` registered and HTTP
+v1 messaging enabled. On December 1, after explicit owner approval, the dedicated
+`ascend-avoid-alert-sender` service account received the project custom role
+`ascendAvoidNotificationSender`, containing only `cloudmessaging.messages.create`.
+Its uploaded RSA-2048 public certificate matches the private local sender file;
+the actual Google OAuth exchange returned 200 without exposing a token.
+
+The reviewed Azure merge succeeded as revision
+`ascend-avoid--monitor-20261202003431-e81474`. Both native secret references were
+verified; existing access/VAPID keys, image and history destination were preserved.
+Production server release, native enrollment and visible phone receipt remain
+separate steps. Chrome receipt is physically confirmed; this setup checkpoint
+does not establish native delivery.
 
 FCM itself has no usage charge under the current [Firebase pricing](https://firebase.google.com/pricing).
 Keep Spark; this implementation does not require a billing account, Cloud

@@ -283,7 +283,16 @@ function New-AppPatch {
             if ($name -cne $expected['name']) {
                 Stop-Setup 'An owner environment name has noncanonical letter case. Review it before setup; the Linux application requires the exact uppercase names.'
             }
-            if ($entry['secretRef'] -cne $expected['secretRef'] -or $entry['value'] -cne $expected['value']) {
+            # Azure may return an empty placeholder for the unused value/ref
+            # alongside an otherwise identical setting. Treat only null/empty
+            # as absent; never accept a second nonempty credential/value.
+            $referenceMatches = if ($expected.Contains('secretRef')) {
+                $entry['secretRef'] -ceq $expected['secretRef']
+            } else { $null -eq $entry['secretRef'] -or $entry['secretRef'] -ceq '' }
+            $valueMatches = if ($expected.Contains('value')) {
+                $entry['value'] -ceq $expected['value']
+            } else { $null -eq $entry['value'] -or $entry['value'] -ceq '' }
+            if (-not $referenceMatches -or -not $valueMatches) {
                 Stop-Setup 'An existing OWNER_ setting differs from this plan. Refusing to redirect history or overwrite owner configuration.'
             }
         }
