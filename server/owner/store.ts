@@ -23,7 +23,10 @@ export function emptyMonitorData(): MonitorData {
 export function validateMonitorData(value: unknown): MonitorData {
   if (!record(value) || value.version !== 1 || !record(value.sessions) || !record(value.subscriptions)
     || (own(value, 'historyTruncated') && typeof value.historyTruncated !== 'boolean')) return invalid();
-  if (Object.keys(value.sessions).length > MAX_SESSIONS || Object.keys(value.subscriptions).length > MAX_DEVICES) return invalid();
+  if (own(value, 'nativeSubscriptions') && !record(value.nativeSubscriptions)) return invalid();
+  const nativeSubscriptions = (value.nativeSubscriptions || {}) as Record<string, unknown>;
+  if (Object.keys(value.sessions).length > MAX_SESSIONS
+    || Object.keys(value.subscriptions).length + Object.keys(nativeSubscriptions).length > MAX_DEVICES) return invalid();
   const result = emptyMonitorData();
   if (own(value, 'historyTruncated')) result.historyTruncated = value.historyTruncated as boolean;
   for (const [id, item] of Object.entries(value.sessions)) {
@@ -51,6 +54,20 @@ export function validateMonitorData(value: unknown): MonitorData {
     result.subscriptions[id] = { id, label: item.label, endpoint: item.endpoint,
       keys: { p256dh: item.keys.p256dh, auth: item.keys.auth }, createdAt: item.createdAt,
       ...(own(item, 'lastSuccessAt') ? { lastSuccessAt: item.lastSuccessAt as number } : {}) };
+  }
+  if (own(value, 'nativeSubscriptions')) result.nativeSubscriptions = {};
+  const tokens = new Set<string>();
+  for (const [id, item] of Object.entries(nativeSubscriptions)) {
+    if (!/^[a-f0-9]{64}$/.test(id) || own(value.subscriptions, id) || !record(item) || item.id !== id
+      || !text(item.label, 60, true) || !text(item.token, 4096) || !/^[A-Za-z0-9_:-]{20,4096}$/.test(item.token)
+      || !text(item.deviceSecretHash, 64) || !/^[a-f0-9]{64}$/.test(item.deviceSecretHash)
+      || !time(item.createdAt) || (own(item, 'lastSuccessAt') && !time(item.lastSuccessAt))
+      || tokens.has(item.token)) return invalid();
+    tokens.add(item.token);
+    (result.nativeSubscriptions as NonNullable<MonitorData['nativeSubscriptions']>)[id] = {
+      id, label: item.label, token: item.token, deviceSecretHash: item.deviceSecretHash, createdAt: item.createdAt,
+      ...(own(item, 'lastSuccessAt') ? { lastSuccessAt: item.lastSuccessAt as number } : {}),
+    };
   }
   if (Buffer.byteLength(JSON.stringify(result)) > MAX_MONITOR_BYTES) return invalid();
   return result;

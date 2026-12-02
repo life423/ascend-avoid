@@ -51,6 +51,7 @@ android {
         applicationId target.packageId
         minSdkVersion 24
         targetSdkVersion 36
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         versionCode(target.versionCode as int)
         versionName target.versionName
         manifestPlaceholders = [
@@ -60,6 +61,8 @@ android {
 
         resValue "string", "appName", target.name
         resValue "string", "launchUrl", target.origin + '/'
+        resValue "string", "ownerMonitorOrigin", target.origin
+        resValue "bool", "ownerNativeAlertsAvailable", targetName == 'production' ? 'true' : 'false'
         resValue "string", "hostName", new URI(target.origin).host
         resValue "string", "webManifestUrl", target.origin + '/manifest.webmanifest'
         resValue "string", "assetStatements", JsonOutput.toJson(trustedOrigins.collect { origin ->
@@ -87,4 +90,16 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.18.0'
+    implementation 'com.google.firebase:firebase-messaging:26.0.2'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }

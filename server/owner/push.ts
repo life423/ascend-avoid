@@ -10,7 +10,8 @@ export interface PushResult { delivered: number; removed: number; failed: number
 export interface PushStatus {
   configured: boolean;
   publicKey: string | null;
-  devices: Array<{ id: string; label: string; createdAt: number; lastSuccessAt?: number }>;
+  devices: Array<{ id: string; label: string; platform: 'web' | 'android'; createdAt: number; lastSuccessAt?: number }>;
+  android?: { configured: boolean; reason?: string };
   reason?: string;
 }
 export type PushSender = (subscription: PushSubscription, payload: string, options: RequestOptions) => Promise<unknown>;
@@ -103,11 +104,12 @@ export class OwnerPush {
     this.publicKey = this.available ? publicKey : null;
   }
   async status(): Promise<PushStatus> {
-    if (!this.available || !this.store) return { configured: false, publicKey: null, devices: [], reason: 'Private storage and push keys are required for player alerts.' };
+    if (!this.store) return { configured: false, publicKey: null, devices: [], reason: 'Private storage and push keys are required for player alerts.' };
     try {
       const data = await this.store.read();
-      return { configured: true, publicKey: this.publicKey,
-        devices: Object.values(data.subscriptions).map(({ id, label, createdAt, lastSuccessAt }) => ({ id, label, createdAt, ...(lastSuccessAt === undefined ? {} : { lastSuccessAt }) })) };
+      return { configured: this.available, publicKey: this.publicKey,
+        ...(!this.available ? { reason: 'Browser push keys have not been configured.' } : {}),
+        devices: Object.values(data.subscriptions).map(({ id, label, createdAt, lastSuccessAt }) => ({ id, label, platform: 'web', createdAt, ...(lastSuccessAt === undefined ? {} : { lastSuccessAt }) })) };
     } catch { return { configured: false, publicKey: this.publicKey, devices: [], reason: 'Private player storage is temporarily unavailable.' }; }
   }
   async subscribe(raw: unknown, label?: unknown): Promise<{ id: string; label: string }> {
@@ -117,7 +119,7 @@ export class OwnerPush {
     const deviceLabel = cleanLabel(label);
     await this.store.update(data => {
       const existing = data.subscriptions[id];
-      if (!existing && Object.keys(data.subscriptions).length >= MAX_DEVICES) throw new Error('Remove an old alert device before adding another.');
+      if (!existing && Object.keys(data.subscriptions).length + Object.keys(data.nativeSubscriptions || {}).length >= MAX_DEVICES) throw new Error('Remove an old alert device before adding another.');
       const unchangedKeys = existing?.keys.p256dh === candidate.keys.p256dh && existing.keys.auth === candidate.keys.auth;
       data.subscriptions[id] = { id, label: deviceLabel, endpoint: candidate.endpoint, keys: candidate.keys,
         createdAt: existing?.createdAt ?? this.now(), ...(!unchangedKeys || existing.lastSuccessAt === undefined ? {} : { lastSuccessAt: existing.lastSuccessAt }) };

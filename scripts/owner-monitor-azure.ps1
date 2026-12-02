@@ -14,7 +14,9 @@ param(
     [ValidatePattern('^$|^[a-z0-9]{3,24}$')]
     [string] $StorageAccountName = '',
     [string] $ContainerName = '',
-    [string] $ConfigPath = (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ascend-avoid/owner-config.json')
+    [string] $ConfigPath = (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ascend-avoid/owner-config.json'),
+    [string] $AndroidConfigPath = '',
+    [string] $FcmServiceAccountPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -36,6 +38,10 @@ Write-Output "Dedicated StorageV2 account ${accountLabel}: Standard_LRS, Hot, HT
 Write-Output "Private container $blobContainer; app-created blob $blobName; no existing history is initialized or overwritten."
 Write-Output "Existing app ${appName}: system identity; Blob Data Contributor at this container only; require Single revision and maxReplicas=1."
 Write-Output 'Merge three owner secrets and six OWNER_ environment settings; preserve other secrets, containers, images, ingress and scale.'
+if ($AndroidConfigPath -or $FcmServiceAccountPath) {
+    Write-Output 'Optional native Android plan: validate both private files, then merge two FCM secrets and two environment references; retain browser devices and player history.'
+    Write-Output 'Both -AndroidConfigPath and -FcmServiceAccountPath are required on Apply. No Google project, key, role, billing plan or device registration is changed by this script.'
+}
 Write-Output 'Configuration stays in memory; no credentials in process arguments, temporary payloads or script output.'
 
 # This early return is deliberate: preview must work without az, login or keys.
@@ -139,14 +145,87 @@ function Assert-Storage([System.Collections.IDictionary] $Account) {
     if ($properties['provisioningState'] -ine 'Succeeded') { Stop-Setup 'Wait for storage provisioning to finish, then rerun the same setup.' }
 }
 
+function Read-NativeConfiguration {
+    param([string] $AndroidPath, [string] $ServiceAccountPath)
+    if (-not $AndroidPath -or -not $ServiceAccountPath) {
+        Stop-Setup 'Supply both AndroidConfigPath and FcmServiceAccountPath, or neither. No partial FCM setup is allowed.'
+    }
+    try {
+        $androidFile = Get-Item -LiteralPath $AndroidPath
+        $serviceFile = Get-Item -LiteralPath $ServiceAccountPath
+        if ($androidFile.PSIsContainer -or $androidFile.Length -gt 4096 -or
+            $serviceFile.PSIsContainer -or $serviceFile.Length -gt 20000) { throw 'Invalid private file size.' }
+        $android = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($androidFile.FullName)) -AsHashtable
+        $service = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($serviceFile.FullName)) -AsHashtable
+        if ($android -isnot [Collections.IDictionary] -or $service -isnot [Collections.IDictionary]) { throw 'Expected JSON objects.' }
+    }
+    catch { Stop-Setup 'Could not read the two small private Firebase JSON files. Details suppressed; do not paste their contents into the command.' }
+    if ($android['projectId'] -isnot [string] -or $android['projectId'] -cnotmatch '^[a-z][a-z0-9-]{4,28}[a-z0-9]$' -or
+        $android['gcmSenderId'] -isnot [string] -or $android['gcmSenderId'] -cnotmatch '^\d{6,20}$' -or
+        $android['applicationId'] -isnot [string] -or $android['applicationId'] -cnotmatch ('^1:' + [regex]::Escape($android['gcmSenderId']) + ':android:[a-f0-9]{8,64}$') -or
+        $android['apiKey'] -isnot [string] -or $android['apiKey'] -cnotmatch '^[A-Za-z0-9_-]{30,100}$' -or
+        ($android.Contains('packageName') -and $android['packageName'] -cne 'io.drewclark.ascendavoid')) {
+        Stop-Setup 'Android options must match the flat Firebase configuration for io.drewclark.ascendavoid, including consistent applicationId and gcmSenderId.'
+    }
+    $emailPattern = '^[a-z0-9-]+@' + [regex]::Escape($android['projectId']) + '\.iam\.gserviceaccount\.com$'
+    if ($service['type'] -cne 'service_account' -or $service['project_id'] -cne $android['projectId'] -or
+        $service['client_email'] -isnot [string] -or $service['client_email'] -cnotmatch $emailPattern -or
+        ($service.Contains('token_uri') -and $service['token_uri'] -cne 'https://oauth2.googleapis.com/token') -or
+        $service['private_key'] -isnot [string] -or $service['private_key'].Length -gt 12000 -or
+        ($service.Contains('private_key_id') -and ($service['private_key_id'] -isnot [string] -or $service['private_key_id'] -cnotmatch '^[a-f0-9]{20,100}$'))) {
+        Stop-Setup 'FCM sender credentials must belong to the same Firebase project and use the fixed Google OAuth endpoint. Details suppressed.'
+    }
+    # Compile a fixed, credential-free helper in memory. PowerShell 7.2 cannot
+    # invoke the ReadOnlySpan overload directly, so the helper validates the real
+    # RSA private key without a subprocess, arguments, temporary file or output.
+    if (-not ('AscendAvoid.OwnerMonitorNativeKeyValidation' -as [type])) {
+        Add-Type -TypeDefinition @'
+namespace AscendAvoid {
+    public static class OwnerMonitorNativeKeyValidation {
+        public static bool Valid(string pem) {
+            try {
+                using (var rsa = System.Security.Cryptography.RSA.Create()) {
+                    rsa.ImportFromPem(pem);
+                    if (rsa.KeySize < 2048) return false;
+                    return rsa.SignData(new byte[] { 1 }, System.Security.Cryptography.HashAlgorithmName.SHA256,
+                        System.Security.Cryptography.RSASignaturePadding.Pkcs1).Length >= 256;
+                }
+            } catch { return false; }
+        }
+    }
+}
+'@
+    }
+    if (-not [AscendAvoid.OwnerMonitorNativeKeyValidation]::Valid($service['private_key'])) {
+        Stop-Setup 'FCM private key must be a usable RSA private key of at least 2048 bits. No credential contents were printed.'
+    }
+    # Canonical field order makes formatting-only reruns stable. Keep only sender
+    # fields actually consumed by FcmSender; client options never contain the key.
+    $androidValue = [ordered]@{
+        projectId = $android['projectId']; applicationId = $android['applicationId']; apiKey = $android['apiKey']
+        gcmSenderId = $android['gcmSenderId']; packageName = 'io.drewclark.ascendavoid'
+    }
+    $serviceValue = [ordered]@{
+        type = 'service_account'; project_id = $service['project_id']; client_email = $service['client_email']
+        private_key = $service['private_key']; token_uri = 'https://oauth2.googleapis.com/token'
+    }
+    if ($service.Contains('private_key_id')) { $serviceValue['private_key_id'] = $service['private_key_id'] }
+    return @{ androidJson = (ConvertTo-Json -InputObject $androidValue -Compress -Depth 4); serviceAccountJson = (ConvertTo-Json -InputObject $serviceValue -Compress -Depth 4) }
+}
+
 function New-AppPatch {
-    param([System.Collections.IDictionary] $App, [object[]] $ExistingSecrets, [System.Collections.IDictionary] $PrivateConfig)
+    param([System.Collections.IDictionary] $App, [object[]] $ExistingSecrets, [System.Collections.IDictionary] $PrivateConfig,
+        [System.Collections.IDictionary] $NativeConfig = $null)
     # ARM PATCH is JSON Merge Patch. Preserve all secret/container array entries;
     # omit other configuration/template properties so they remain untouched.
     $desiredSecrets = [ordered]@{
         'owner-monitor-access-key' = $PrivateConfig['accessKey']
         'owner-monitor-vapid-public-key' = $PrivateConfig['publicKey']
         'owner-monitor-vapid-private-key' = $PrivateConfig['privateKey']
+    }
+    if ($null -ne $NativeConfig) {
+        $desiredSecrets['owner-monitor-fcm-android-config'] = $NativeConfig['androidJson']
+        $desiredSecrets['owner-monitor-fcm-service-account'] = $NativeConfig['serviceAccountJson']
     }
     $secretMap = [ordered]@{}
     foreach ($secret in $ExistingSecrets) {
@@ -186,6 +265,10 @@ function New-AppPatch {
         OWNER_PUBLIC_ORIGIN = @{ name = 'OWNER_PUBLIC_ORIGIN'; value = 'https://ascendavoid.com' }
         OWNER_PUSH_SUBJECT = @{ name = 'OWNER_PUSH_SUBJECT'; value = 'https://ascendavoid.com/privacy-policy.html' }
         OWNER_BLOB_URL = @{ name = 'OWNER_BLOB_URL'; value = $script:blobUrl }
+    }
+    if ($null -ne $NativeConfig) {
+        $desiredEnv['OWNER_FCM_ANDROID_CONFIG_JSON'] = @{ name = 'OWNER_FCM_ANDROID_CONFIG_JSON'; secretRef = 'owner-monitor-fcm-android-config' }
+        $desiredEnv['OWNER_FCM_SERVICE_ACCOUNT_JSON'] = @{ name = 'OWNER_FCM_SERVICE_ACCOUNT_JSON'; secretRef = 'owner-monitor-fcm-service-account' }
     }
     $game = Get-GameContainer $App
     $environment = [Collections.Generic.List[object]]::new()
@@ -236,9 +319,13 @@ function Wait-App {
 
 $script:armClient = $null
 $privateConfig = $null
+$nativeConfig = $null
 $tokenReply = $null
 try {
     if ($SubscriptionId -eq [guid]::Empty -or -not $StorageAccountName) { Stop-Setup 'Apply requires an explicit SubscriptionId and globally unique StorageAccountName.' }
+    if ($AndroidConfigPath -or $FcmServiceAccountPath) {
+        $nativeConfig = Read-NativeConfiguration $AndroidConfigPath $FcmServiceAccountPath
+    }
     $script:appId = "/subscriptions/$SubscriptionId/resourceGroups/$resourceGroup/providers/Microsoft.App/containerApps/$appName"
     $storageId = "/subscriptions/$SubscriptionId/resourceGroups/$resourceGroup/providers/Microsoft.Storage/storageAccounts/$StorageAccountName"
     $containerId = "$storageId/blobServices/default/containers/$blobContainer"
@@ -280,7 +367,7 @@ try {
     $appReply = Get-App
     Assert-App $appReply.Data
     $existingSecrets = Get-Secrets
-    $preflightPatch = New-AppPatch $appReply.Data $existingSecrets $privateConfig
+    $preflightPatch = New-AppPatch $appReply.Data $existingSecrets $privateConfig $nativeConfig
     $preflightPatch = $null
     $existingSecrets = $null
     $storageReply = Invoke-Arm GET "$storageId`?api-version=$storageApi" 'Read proposed dedicated storage' -AllowNotFound
@@ -358,13 +445,13 @@ try {
     $appReply = Get-App
     Assert-App $appReply.Data
     $existingSecrets = Get-Secrets
-    $patch = New-AppPatch $appReply.Data $existingSecrets $privateConfig
+    $patch = New-AppPatch $appReply.Data $existingSecrets $privateConfig $nativeConfig
     if ($patch.Changed) {
         Write-Output 'Merging owner secrets and game-container settings; waiting for Azure provisioning.'
         $null = Invoke-Arm PATCH "$script:appId`?api-version=$appApi" 'Configure owner monitor privately' $patch.Body -ETag $appReply.ETag
         $appReply = Wait-App
         Assert-App $appReply.Data
-        $verification = New-AppPatch $appReply.Data (Get-Secrets) $privateConfig
+        $verification = New-AppPatch $appReply.Data (Get-Secrets) $privateConfig $nativeConfig
         if ($verification.Changed) { Stop-Setup 'Azure did not retain every owner setting. Review the app before rerunning.' }
         $verification = $null
     }
@@ -380,6 +467,7 @@ catch {
 }
 finally {
     $privateConfig = $null
+    $nativeConfig = $null
     $existingSecrets = $null
     $patch = $null
     $tokenReply = $null

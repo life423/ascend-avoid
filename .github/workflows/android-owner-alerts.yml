@@ -1,0 +1,63 @@
+name: Android owner alerts
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-owner-alerts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-build:
+    name: Android ${{ matrix.target }} build and privacy guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [production, test]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install pinned Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.1.0'
+      - name: Build, lint, and test without release credentials
+        working-directory: android
+        run: bash gradlew --no-daemon -PascendTarget=${{ matrix.target }} :app:assembleRelease :app:bundleRelease :app:lintRelease :app:testReleaseUnitTest :app:assembleDebugAndroidTest
+      - name: Verify merged manifest keeps messaging opt-in
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          files = list(Path('android/app/build/intermediates/merged_manifests').glob('release/**/AndroidManifest.xml'))
+          assert len(files) == 1, 'Expected one merged release manifest'
+          app = ET.parse(files[0]).getroot().find('application')
+          ns = '{http://schemas.android.com/apk/res/android}'
+          assert not any(p.get(ns+'name') == 'com.google.firebase.provider.FirebaseInitProvider' for p in app.findall('provider')), 'Firebase must not initialize ordinary installs'
+          metadata = {m.get(ns+'name'): m.get(ns+'value') for m in app.findall('meta-data')}
+          for flag in ('firebase_messaging_auto_init_enabled', 'firebase_analytics_collection_enabled', 'firebase_data_collection_default_enabled'):
+              assert metadata.get(flag) == 'false', flag + ' must stay disabled'
+          service = [s for s in app.findall('service') if s.get(ns+'name') == 'io.drewclark.ascendavoid.OwnerAlertService']
+          assert len(service) == 1 and service[0].get(ns+'exported') == 'false', 'Owner receiver must remain private'
+          print('Merged manifest privacy guards passed')
+          PY
+      - name: Retain lint and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-owner-checks-${{ matrix.target }}
+          path: |
+            android/app/build/reports/lint-results-release.html
+            android/app/build/reports/tests/
+            android/app/build/outputs/androidTest-results/
+          retention-days: 7

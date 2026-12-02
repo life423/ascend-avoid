@@ -24,6 +24,7 @@ public class LauncherActivity extends Activity {
     private WebView game;
     private AlertDialog connectionError;
     private OnBackInvokedCallback historyBack;
+    private OwnerAlertBridge ownerAlerts;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -36,6 +37,7 @@ public class LauncherActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setUseWideViewPort(true);
+        ownerAlerts = new OwnerAlertBridge(this, game);
         game.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -70,10 +72,29 @@ public class LauncherActivity extends Activity {
         });
         setContentView(game);
         enterImmersiveMode();
-        if (state == null || game.restoreState(state) == null) {
-            Uri url = getIntent().getData();
-            game.loadUrl(isGameUrl(url) ? url.toString() : getString(R.string.launchUrl));
-        }
+        // Only an already enrolled owner refreshes identity. Ordinary launches
+        // proceed immediately without SDK initialization or owner API requests.
+        OwnerAlertEngine.refreshSession(this, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (state == null || game.restoreState(state) == null) {
+                Uri url = getIntent().getData();
+                game.loadUrl(isGameUrl(url) ? url.toString() : getString(R.string.launchUrl));
+            }
+        });
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        Uri url = intent.getData();
+        if (isGameUrl(url)) OwnerAlertEngine.refreshSession(this, () -> {
+            if (!isFinishing() && !isDestroyed()) game.loadUrl(url.toString());
+        });
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (ownerAlerts != null) ownerAlerts.permissionResult(requestCode, grantResults);
     }
 
     private boolean isGameUrl(Uri uri) {
@@ -137,6 +158,7 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         game.onResume();
+        OwnerAlertEngine.refreshSession(this, () -> {});
     }
 
     @Override

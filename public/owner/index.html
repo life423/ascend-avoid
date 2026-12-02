@@ -58,15 +58,17 @@
         <section class="content-section alerts-section" aria-labelledby="alerts-title">
           <div><p class="eyebrow">Only your approved devices</p><h2 id="alerts-title">A player arrives. You get an alert.</h2><p class="muted">Tap the notification to join their public arena. Tutorial sessions do not trigger alerts.</p></div>
           <div class="device-controls">
-            <label for="device-label">Name this device</label>
+            <label id="device-label-label" for="device-label">Name this device</label>
             <input id="device-label" type="text" maxlength="40" autocomplete="off" placeholder="For example, Drew’s phone">
             <div class="button-row">
               <button id="enable-alerts" class="primary-button" type="button">Enable alerts on this device</button>
               <button id="test-alert" class="secondary-button" type="button" hidden>Send test alert</button>
               <button id="disable-alerts" class="quiet-button" type="button" hidden>Turn off on this device</button>
+              <button id="app-settings" class="secondary-button" type="button" hidden>Open app notification settings</button>
+              <button id="check-app-alerts" class="quiet-button" type="button" hidden>Check again</button>
             </div>
             <p id="push-message" class="message" role="status" aria-live="polite"></p>
-            <p class="field-help">The public game never requests these alerts. Approved devices keep receiving them until removed, even after you sign out. Browser and device notification settings can affect delivery.</p>
+            <p id="push-help" class="field-help">The public game never requests these alerts. Approved devices keep receiving them until removed, even after you sign out. Browser and device notification settings can affect delivery.</p>
           </div>
           <h3>Authorized devices</h3>
           <p id="devices-empty" class="empty-state">No devices are authorized yet.</p>
