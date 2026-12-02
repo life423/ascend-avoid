@@ -71,9 +71,19 @@ See [ANDROID_OWNER_ALERTS.md](ANDROID_OWNER_ALERTS.md) and
   project-built backend and isolated disposable owner data. It covers privacy,
   actual Play, owner room joining, rename/departure and expired-room fallback;
   it is separate from the mocked native bridge and physical delivery checks.
-- [ ] Finish dedicated native sender configuration and the signed app update,
-  then verify a visible native test and an actual player-arrival alert on the
-  owner's phone, background/cold-open behavior and joining the correct arena.
+- [x] Dedicated native sender configuration and the signed phone update passed.
+  The production server/private page released in PR #116/main `1542488` through
+  deployment `46781212343`, ready revision `ascend-avoid--0000153`. Live native
+  configuration and the app-opening control are present.
+- [x] Final-head native CI `46780307331` passes both build lanes and two executed
+  Android 16/API 36 runtime tests with zero failures/errors/skips. An ordinary
+  install has no Firebase instance/job; the owner WebView status bridge works
+  while the public game-page request is rejected.
+- [x] Enroll the actual Android app and allow notifications. A targeted native
+  test was accepted and the physical phone reports an active unsuppressed HIGH
+  notification from the app; the user reported "nothing appeared."
+- [ ] Confirm the notification in the shade and verify an actual player-arrival
+  alert, background/cold-open behavior and joining the correct arena on the phone.
   Keep the working browser registration until that native receipt is confirmed.
   HTTP success from the provider and browser fixtures are insufficient evidence.
 
@@ -82,8 +92,11 @@ dedicated service account has only project-scoped FCM send permission; actual
 OAuth validation and the native Azure secret merge succeeded while retaining
 browser keys/history and the existing image. The owner's physical Android app
 was updated to signed 1.0.3/code 4 after its installed certificate matched.
-Private-page app-opening controls, the server release, native enrollment and
-visible phone delivery still require completion; Chrome remains enrolled.
+The private-page app-opening control and server are now deployed. Native
+enrollment and permission succeeded. A targeted native test was accepted and
+the physical phone reports an active unsuppressed HIGH app notification; the
+user reported "nothing appeared" and the notification-shade check is pending.
+Repeated tests update the same entry. Chrome stays enrolled for that check.
 
 ## November 25 off-screen bullet audit — counterplay remains unresolved
 
