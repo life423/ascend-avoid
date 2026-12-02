@@ -13,8 +13,10 @@ permissions:
 jobs:
   native-build:
     name: Android ${{ matrix.target }} build and privacy guards
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      ANDROID_SERIAL: emulator-5554
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +67,58 @@ jobs:
           assert len(service) == 1 and service[0].get(ns+'exported') == 'false', 'Owner receiver must remain private'
           print('Merged manifest privacy guards passed')
           PY
+      - name: Install production runtime emulator
+        if: matrix.target == 'production'
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdkmanager emulator 'system-images;android-36;google_apis;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          avdmanager create avd --force --name ascend-owner-guards \
+            --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 <<< no
+      - name: Run fresh-install privacy and WebView bridge guards
+        if: matrix.target == 'production'
+        working-directory: android
+        run: |
+          logs="$RUNNER_TEMP/android-owner-runtime"
+          mkdir -p "$logs"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd ascend-owner-guards -port 5554 -accel on -gpu swiftshader \
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics >"$logs/emulator.log" 2>&1 &
+          timeout 120 adb wait-for-device
+          timeout 180 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          # The emulator is newly created and has no owner credentials or FCM
+          # enrollment. Tests use real WebView navigation and a status request;
+          # no Firebase token, owner state or notification delivery is simulated.
+          bash gradlew --no-daemon --max-workers=2 -PascendTarget=production :app:connectedDebugAndroidTest
+      - name: Require both runtime guards to execute successfully
+        if: matrix.target == 'production'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          required = {
+              'ordinaryInstallationNeverInitializesFirebase',
+              'actualOwnerPageBridgeReportsSafeStateAndGamePageCannotInvokeIt',
+          }
+          found = set()
+          reports = list(Path('android/app/build/outputs/androidTest-results/connected').rglob('TEST*.xml'))
+          assert reports, 'Connected Android test reports are missing'
+          for report in reports:
+              for case in ET.parse(report).getroot().iter('testcase'):
+                  if case.get('classname') != 'io.drewclark.ascendavoid.OwnerAlertFreshInstallTest':
+                      continue
+                  name = case.get('name')
+                  if name in required:
+                      assert all(case.find(tag) is None for tag in ('failure', 'error', 'skipped')), name + ' did not pass'
+                      found.add(name)
+          assert found == required, 'Both fresh-install and bridge guards must execute; a skipped/empty run is insufficient'
+          print('Both hosted Android privacy and bridge guards executed successfully')
+          PY
       - name: Retain lint and test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -73,5 +127,7 @@ jobs:
           path: |
             android/app/build/reports/lint-results-release.html
             android/app/build/reports/tests/
+            android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/android-owner-runtime/
           retention-days: 7

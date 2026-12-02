@@ -118,6 +118,9 @@ working keys. A partial failure leaves resources and history intact for review.
 ## Owner enrollment and physical verification
 
 Release a server and installed app that both implement the native protocol.
+Correct the existing Play data declaration using [the release mapping](PLAY_DATA_SAFETY.md)
+before publishing; its old "no data collected" answer predates retained sessions
+and optional native owner identifiers.
 Open the canonical owner page inside that app, sign in, and explicitly choose
 native alerts. Only then may the native bridge fetch authenticated app options,
 request Android notification permission and obtain an FCM token. Missing server
