@@ -11,7 +11,7 @@ Historical sections below record earlier checkpoints.
 
 The user requests human arrival/departure tracking and notifications so they can
 join. They explicitly restrict alerts to their own authorized devices, not all
-players or installed apps. The candidate separates actual Play from spectator
+players or installed apps. The released Web Push monitor separates actual Play from spectator
 previews and bots, private tutorials from joinable public arenas, and the owner
 from other players. It adds a separate private owner page, retained session
 history and an authenticated Web Push device registry. See
@@ -23,7 +23,8 @@ history and an authenticated Web Push device registry. See
   restart/history recovery and duration are covered by the owner unit suites.
 - [x] Owner authentication and same-origin mutations pass browser/unit checks;
   private registry, endpoint/key validation, expired device removal, storage
-  failures and throttled delivery pass unit tests. Real push delivery is pending.
+  failures and throttled delivery pass unit tests. The owner physically confirmed
+  receipt of the Chrome phone alert; native Android receipt remains pending below.
 - [x] Rendered phone, tablet and desktop owner layouts were inspected; fixture
   checks cover keyboard/error/permission states, safe names, revocation and
   overflow. Actual direct public-room joining and stale-room fallback pass.
@@ -33,13 +34,48 @@ history and an authenticated Web Push device registry. See
   cases skip). Full lint reports no errors and existing warnings.
 - [x] With the owner's explicit charge approval, configure dedicated private
   Azure storage, container-scoped managed identity and private owner/push keys.
-  Setup and settings verification succeeded; no devices have been enrolled.
+  Setup and settings verification succeeded; the owner's Chrome phone device is
+  enrolled, and the owner physically confirmed receiving its alert.
   See [OWNER_MONITOR_AZURE.md](OWNER_MONITOR_AZURE.md).
-- [ ] Merge after the final commit's CI passes, deploy and verify live durable
-  sessions. Enroll the owner's devices and confirm real notification delivery;
-  do not claim physical-device success from browser fixtures.
+- [x] PR #115 merged as main `85702e3` and deployed through run `46769549476`
+  to live revision `0000152`. Actual live owner/guest joining, rename, departure
+  and a durable Azure Blob reread passed. Chrome phone receipt was physically
+  confirmed by the owner; this does not establish native Android receipt.
 - [ ] Keep the proposed promotional post unpublished until the user's approval;
   community eligibility and the ban appeal remain separate from this feature.
+
+### Native Android owner-alert follow-up
+
+The monitor checklist above records the released Web Push checkpoint. The
+current native candidate adds only owner-approved app enrollment; ordinary
+players and app installations still get no notification prompt or enrollment.
+See [ANDROID_OWNER_ALERTS.md](ANDROID_OWNER_ALERTS.md) and
+[NATIVE_OWNER_SETUP.md](NATIVE_OWNER_SETUP.md) for the current setup/release state.
+
+- [x] The private page uses the confirmed AndroidX request/reply bridge for app
+  status, explicit enable, disable and Android notification settings. Backend
+  native configuration is independent of Web Push configuration; native tokens,
+  enrollment secrets and Firebase options stay outside page JavaScript/storage.
+- [x] Isolated native-bridge fixtures cover status, enable, test targeting,
+  revocation, blocked permission and Settings/Check again, unsupported and
+  unconfigured states, failures/retries, malformed/unmatched replies and logout
+  during a pending check. They verify no native-path Web Push API calls and no
+  changes to existing Chrome enrollment. These are fixtures, not Android receipt.
+- [x] Native controls were rendered and inspected at phone, tablet and desktop
+  sizes, including keyboard focus, 44px button targets and 320px reflow with
+  root text enlarged to 200%. Browser owner-page regressions pass at those three
+  screen sizes. Actual Android font scaling and TalkBack remain device checks.
+- [x] Independent current-backend CLI rerun of `tests/e2e/owner-monitor.spec.mjs`:
+  all 12 cases pass without retries across desktop Chromium, desktop Firefox,
+  phone-sized Chromium and tablet-sized Chromium (37.8 seconds). This uses the
+  project-built backend and isolated disposable owner data. It covers privacy,
+  actual Play, owner room joining, rename/departure and expired-room fallback;
+  it is separate from the mocked native bridge and physical delivery checks.
+- [ ] Finish dedicated native sender configuration and the signed app update,
+  then verify a visible native test and an actual player-arrival alert on the
+  owner's phone, background/cold-open behavior and joining the correct arena.
+  Keep the working browser registration until that native receipt is confirmed.
+  HTTP success from the provider and browser fixtures are insufficient evidence.
 
 ## November 25 off-screen bullet audit — counterplay remains unresolved
 
