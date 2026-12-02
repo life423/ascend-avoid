@@ -95,11 +95,33 @@ three automatic initialization/collection flags are false. Newly introduced lint
 warnings were corrected; existing WebView/launcher artwork warnings remain.
 The fresh-install instrumentation APK compiles both the no-initialization/no-job
 guard and an actual-WebView trusted-owner-page versus game-page bridge check.
-Runtime execution remains unverified: the local API 35 image and emulator
+Local runtime execution was unavailable: the local API 35 image and emulator
 37.3.10 are available, but headless WHPX starts never reached console/ADB ports.
 The emulator reported WHPX usable; software CPU fallback was refused by default,
 and the explicit software attempt also failed to provide an ADB device. No app
 was installed during these attempts and no Firebase enrollment was fabricated.
+
+Hosted Android 16/API 36 runtime verification passed on the final PR head
+`a79f0c6` in [run 46780307331](https://github.com/life423/ascend-avoid/actions/runs/46780307331).
+Both production and staging build/lint/unit/manifest lanes passed. The production
+connected-test XML records two executed tests, zero failures/errors and zero
+skips: an ordinary installation has no Firebase instance or scheduled retry,
+and the real canonical owner WebView can request safe status while the public
+game page cannot. This is Android runtime evidence, not physical FCM receipt.
+
+PR #116 merged as `154248868088719bd78d91eba0d6bb0aa3394565` and
+[production deployment 46781212343](https://github.com/life423/ascend-avoid/actions/runs/46781212343)
+succeeded. Azure ready revision `ascend-avoid--0000153` runs that exact image.
+The live private snapshot reports native alerts configured and the deployed page
+contains the explicit app-opening control. The owner's app subsequently enrolled
+and granted Android notification permission. A targeted native test returned
+`delivered: 1, removed: 0, failed: 0`. Package-filtered metadata on the physical
+phone confirms the native service received messages and an active, unsuppressed
+HIGH-importance notification from `io.drewclark.ascendavoid` was posted on the
+private owner channel. The user reported no new banner; a notification-shade
+check is pending. Repeated tests use the same notification ID and update the
+existing entry; that does not by itself establish why a banner was not noticed.
+The working Chrome device is retained until this final visibility check.
 
 Native policy unit tests exercise trusted origin/frame/path restrictions, room
 destination validation and bounded plain text. A compiled fresh-install

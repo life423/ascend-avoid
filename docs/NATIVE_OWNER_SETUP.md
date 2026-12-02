@@ -19,9 +19,13 @@ the actual Google OAuth exchange returned 200 without exposing a token.
 The reviewed Azure merge succeeded as revision
 `ascend-avoid--monitor-20261202003431-e81474`. Both native secret references were
 verified; existing access/VAPID keys, image and history destination were preserved.
-Production server release, native enrollment and visible phone receipt remain
-separate steps. Chrome receipt is physically confirmed; this setup checkpoint
-does not establish native delivery.
+The production server then shipped through PR #116/main `1542488` and successful
+deployment `46781212343`; ready revision `ascend-avoid--0000153` runs the exact
+merge image. The live private status reports native alerts configured. Native
+enrollment then completed on the owner's updated app. A targeted native test was
+accepted, and package-scoped Android metadata verifies an active unsuppressed
+app notification. The user reported no new banner and is checking the shade;
+Chrome remains enrolled during that final visibility check.
 
 FCM itself has no usage charge under the current [Firebase pricing](https://firebase.google.com/pricing).
 Keep Spark; this implementation does not require a billing account, Cloud
