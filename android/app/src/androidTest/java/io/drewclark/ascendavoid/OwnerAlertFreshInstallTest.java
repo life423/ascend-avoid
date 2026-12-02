@@ -58,7 +58,7 @@ public final class OwnerAlertFreshInstallTest {
             assertEquals("true", js(web, "location.pathname==='/owner/' && !!window.AscendOwnerNative"));
             js(web, "window.__nativeGuard=null;AscendOwnerNative.onmessage=e=>{window.__nativeGuard=JSON.parse(e.data)};AscendOwnerNative.postMessage(JSON.stringify({requestId:'guard',type:'status'}));true");
             String reply = "null";
-            for (int attempt=0; attempt<50 && "null".equals(reply); attempt++) { Thread.sleep(100); reply=js(web, "JSON.stringify(window.__nativeGuard)"); }
+            for (int attempt=0; attempt<50 && "null".equals(reply); attempt++) { Thread.sleep(100); reply=js(web, "window.__nativeGuard ? JSON.stringify(window.__nativeGuard) : null"); }
             JSONObject value = new JSONObject((String)new JSONTokener(reply).nextValue());
             assertEquals("guard", value.getString("requestId"));
             assertTrue(value.getBoolean("ok"));

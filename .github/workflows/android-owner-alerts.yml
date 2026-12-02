@@ -74,8 +74,19 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sdkmanager emulator 'system-images;android-36;google_apis;x86_64'
           "$ANDROID_HOME/emulator/emulator" -accel-check
+          avd_root="$RUNNER_TEMP/android-owner-avd"
+          mkdir -p "$avd_root"
+          export ANDROID_AVD_HOME="$avd_root"
+          printf 'ANDROID_AVD_HOME=%s\n' "$avd_root" >> "$GITHUB_ENV"
+          # Some system-image packages omit their optional devices.xml catalog.
+          # The guards need a real Android/WebView runtime, not a Pixel profile.
           avdmanager create avd --force --name ascend-owner-guards \
-            --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 <<< no
+            --path "$avd_root/ascend-owner-guards.avd" \
+            --package 'system-images;android-36;google_apis;x86_64' <<< no
+          # avdmanager can report an error while returning zero: verify outputs.
+          test -s "$avd_root/ascend-owner-guards.ini"
+          test -s "$avd_root/ascend-owner-guards.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx 'ascend-owner-guards'
       - name: Run fresh-install privacy and WebView bridge guards
         if: matrix.target == 'production'
         working-directory: android
@@ -85,6 +96,12 @@ jobs:
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd ascend-owner-guards -port 5554 -accel on -gpu swiftshader \
             -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics >"$logs/emulator.log" 2>&1 &
+          emulator_pid=$!
+          sleep 2
+          if ! kill -0 "$emulator_pid"; then
+            cat "$logs/emulator.log"
+            exit 1
+          fi
           timeout 120 adb wait-for-device
           timeout 180 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
           adb shell input keyevent 82
