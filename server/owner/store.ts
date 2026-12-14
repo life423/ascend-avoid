@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, open, readFile, rename, unlink, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { reportReasons, type ReportReason } from '../game/nameReports';
 import type { MonitorData, MonitorStore, OwnerSubscription, PlayerSession } from './types';
 
 export const MAX_MONITOR_BYTES = 4 * 1024 * 1024;
 const MAX_SESSIONS = 10000;
 const MAX_DEVICES = 10;
+export const MAX_NAME_REPORTS = 200;
 const CACHE_MS = 5000;
 const REQUEST_MS = 10000;
 const RETRIES = 5;
@@ -28,6 +30,16 @@ export function validateMonitorData(value: unknown): MonitorData {
   if (Object.keys(value.sessions).length > MAX_SESSIONS
     || Object.keys(value.subscriptions).length + Object.keys(nativeSubscriptions).length > MAX_DEVICES) return invalid();
   const result = emptyMonitorData();
+  if (own(value, 'nameReports')) {
+    if (!Array.isArray(value.nameReports) || value.nameReports.length > MAX_NAME_REPORTS) return invalid();
+    result.nameReports = value.nameReports.map(item => {
+      if (!record(item) || !text(item.id, 64) || !text(item.sessionId, 128) || !text(item.roomId, 128)
+        || !text(item.name, 80) || !time(item.createdAt) || typeof item.restricted !== 'boolean'
+        || !reportReasons.includes(item.reason as ReportReason)) return invalid();
+      return { id: item.id, roomId: item.roomId, sessionId: item.sessionId, name: item.name,
+        reason: item.reason as ReportReason, createdAt: item.createdAt, restricted: item.restricted };
+    });
+  }
   if (own(value, 'historyTruncated')) result.historyTruncated = value.historyTruncated as boolean;
   for (const [id, item] of Object.entries(value.sessions)) {
     if (!text(id) || ['__proto__', 'constructor', 'prototype'].includes(id) || !record(item) || item.id !== id

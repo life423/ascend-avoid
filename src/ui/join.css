@@ -67,6 +67,10 @@ body:has(.join-dialog[open]) .hamburger-button {
 
 .join-form { display: grid; gap: 16px; }
 .join-name { display: grid; gap: 6px; }
+.join-name input { min-width: 0; }
+#join-name-note { font-size: 13px; color: var(--join-muted); }
+#join-name-note.nickname-error { color: #ffb9ad; }
+.join-name input[aria-invalid="true"] { border-color: #ffb9ad; }
 .join-name label, .join-steering legend { font-weight: 700; }
 
 .join-name input, .join-actions button {
@@ -154,7 +158,15 @@ body:has(.join-dialog[open]) .hamburger-button {
 .join-actions .join-tutorial:hover:not([aria-disabled="true"]) { background: #11263a; color: var(--join-text); }
 .join-actions .join-play:hover:not([aria-disabled="true"]) { background: #b5ffe8; }
 
-.join-privacy { display: block; width: fit-content; margin: 0 auto; padding: 4px 0; color: var(--join-muted); font-size: 12px; }
+.join-links { display: flex; justify-content: center; gap: 20px; }
+.join-links > *, .join-terms button {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px;
+    background: none; border: none; font: inherit; font-size: 13px;
+    text-decoration: underline; text-underline-offset: 3px; color: var(--join-muted); cursor: pointer;
+}
+.join-terms { text-align: center; color: var(--join-muted); font-size: 12px; }
+.join-terms button { font-size: inherit; }
+.join-status:empty { display: none; }
 
 .join-dialog :is(a, button, input):focus-visible {
     outline: 2px solid var(--join-accent);
@@ -179,5 +191,16 @@ body:has(.join-dialog[open]) .hamburger-button {
 .join-dialog.join-compact { width: 23rem; padding: 16px; }
 .join-compact h2 { margin-bottom: 10px; font-size: 20px; }
 .join-compact .join-form { gap: 10px; }
+.join-compact #join-name-note { font-size: 12px; }
 .join-compact .join-touch { font-size: 13px; }
 .join-compact .join-actions { flex-direction: row; gap: 8px; }
+
+@media (pointer: coarse) and (min-width: 520px) and (max-height: 380px) {
+    .join-dialog.join-compact { width: 35rem; padding: 12px 16px; }
+    .join-compact .join-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 16px; }
+    .join-compact .join-name { grid-row: span 2; }
+    .join-compact .join-actions { align-self: start; }
+    .join-compact .join-touch { align-self: end; }
+    .join-compact .join-links, .join-compact .join-terms { display: inline-flex; align-items: center; }
+    .join-compact .join-terms { margin-left: 12px; white-space: nowrap; }
+}

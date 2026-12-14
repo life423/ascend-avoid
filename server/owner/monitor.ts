@@ -4,7 +4,7 @@ import { createMonitorStore } from './store';
 import type { MonitorData, MonitorSnapshot, MonitorStore, PlayerSession, SessionMode } from './types';
 
 const RETENTION_DAYS = 30;
-const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
+export const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
 const MAX_HISTORY_SESSIONS = 9000;
 const MAX_HISTORY_BYTES = 3 * 1024 * 1024;
 const IDLE_RETENTION_SWEEP_MS = 60 * 60 * 1000;
@@ -202,6 +202,7 @@ export class PlayerMonitor {
     const activeIds = new Set(this.active.keys()), wasTruncated = this.historyTruncated;
     try {
       const data = await this.store.update(latest => {
+        if (latest.nameReports) latest.nameReports = latest.nameReports.filter(r => r.createdAt > at - RETENTION_MS);
         // An older revision can write another heartbeat after this process starts.
         // This single-replica monitor never treats another process's rows as live.
         for (const [id, session] of Object.entries(latest.sessions)) {

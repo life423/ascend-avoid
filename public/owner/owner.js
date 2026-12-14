@@ -12,6 +12,8 @@
     'device-label-label', 'push-help', 'app-settings', 'check-app-alerts',
   ].map(id => [id, byId(id)]));
   const deviceList = byId('device-list');
+  const reportList = byId('report-list');
+  let lastReports = '';
   const alertMessage = byId('push-message');
 
   let authenticated = false;
@@ -161,6 +163,9 @@
       ui['active-rows'].replaceChildren();
       ui['recent-rows'].replaceChildren();
       deviceList.replaceChildren();
+      reportList.replaceChildren();
+      lastReports = '';
+      byId('review-result').textContent = '';
       message(ui['login-message'], text, text ? 'warning' : '');
     }
   }
@@ -298,8 +303,49 @@
     }
   }
 
+  function renderReports(reports) {
+    const key = JSON.stringify(reports ?? null);
+    if (key === lastReports) return; // preserve keyboard focus across live polling
+    lastReports = key;
+    byId('report-count').textContent = reports ? reports.filter(r => !r.restricted).length + ' pending' : 'Unavailable';
+    reportList.replaceChildren();
+    for (const report of reports ?? []) {
+      const item = document.createElement('li');
+      const info = document.createElement('div');
+      const nickname = document.createElement('strong');
+      nickname.textContent = report.name;
+      const detail = document.createElement('p');
+      detail.className = 'small-text';
+      detail.textContent = [report.restricted ? 'Restricted' : report.reason, niceDate(report.createdAt)].join(' · ');
+      info.append(nickname, detail);
+      item.append(info);
+      const action = (label, value) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'quiet-button';
+        button.textContent = label;
+        button.onclick = async () => {
+          for (const b of item.querySelectorAll('button')) b.disabled = true;
+          try {
+            await api('name-reports/' + encodeURIComponent(report.id), { method: 'POST', body: JSON.stringify({action:value}) });
+            byId('review-result').textContent = report.restricted ? 'Restriction lifted.' : value === 'restrict' ? 'Name restricted.' : 'Report dismissed.';
+            await refresh();
+          } catch (error) {
+            byId('review-result').textContent = error.message;
+            for (const b of item.querySelectorAll('button')) b.disabled = false;
+          }
+        };
+        item.append(button);
+      };
+      if (!report.restricted) action('Restrict name', 'restrict');
+      action(report.restricted ? 'Lift restriction' : 'Dismiss', 'dismiss');
+      reportList.append(item);
+    }
+  }
+
   function render(data) {
     snapshot = data;
+    renderReports(data.nameReports);
     lastUpdated = Date.now();
     ui['connection-status'].textContent = 'Live';
     ui['connection-status'].dataset.stale = 'false';

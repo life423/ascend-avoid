@@ -3,8 +3,10 @@ import { Client, Room } from 'colyseus.js';
 import { EventBus } from '../core/EventBus';
 import { GameEvents } from '../constants/client-constants';
 import { GAME } from '../../server/constants/gameConstants';
-import { NAME_EVENT, playerName } from '../core/PlayerName';
+import { NAME_EVENT, playerName, replaceRestrictedName } from '../core/PlayerName';
+import { FAMILY_CHANGED, publicName, safeNames, visibleName } from '../core/NameSafety';
 import { linkedArenaUnavailable } from '../network/arenaLink';
+import { activeArena } from '../network/activeArena';
 
 export type OnlineSession = { kind: 'play'; spectator?: boolean; roomId?: string } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
 
@@ -131,7 +133,7 @@ export class MultiplayerManager {
             const removeResult = room.onMessage('joinArenaResult', (result: { ok: boolean }) => { if (!result.ok) left(); });
             room.onStateChange(check);
             room.onLeave(left);
-            try { room.send('joinArena', { name }); } catch { left(); }
+            try { room.send('joinArena', { name: publicName(name) }); } catch { left(); }
         });
         if (joined && !this.disposed) this.session.spectator = false;
         return joined && !this.disposed;
@@ -143,14 +145,22 @@ export class MultiplayerManager {
     private setupRoomHandlers(): void {
         window.removeEventListener(NAME_EVENT, this.onNameChange);
         window.addEventListener(NAME_EVENT, this.onNameChange);
+        window.addEventListener(FAMILY_CHANGED, this.onNameChange);
         if (!this.room) {
             console.error('❌ Cannot setup room handlers - no room instance');
             return;
         }
 
         const room = this.room;
+        if (this.session.kind === 'play') activeArena.room = room;
         const current = () => this.room === room && !this.disposed;
         const onMessage = (type: string, handler: (data: any) => void) => room.onMessage(type, data => { if (current()) handler(data); });
+
+        onMessage('nameAdjusted', data => {
+            if (!safeNames()) replaceRestrictedName(data.name);
+        });
+        // Apply visibility before building any toast, knockout cause or feed text.
+        const display = (id: string, name: string) => name && this.session.kind === 'play' ? visibleName(id, name, id === room.sessionId) : name;
 
         // Handle state changes
         this.room.onStateChange((state) => {
@@ -160,8 +170,7 @@ export class MultiplayerManager {
 
         // Handle messages from server
         onMessage('playerJoined', (data) => {
-            console.log('Player joined:', data);
-            this.eventBus.emit(GameEvents.PLAYER_JOINED, data);
+            this.eventBus.emit(GameEvents.PLAYER_JOINED, { ...data, name: display(data.id, data.name) });
         });
 
         onMessage('playerLeft', (data) => {
@@ -180,9 +189,14 @@ export class MultiplayerManager {
 
         // Moments worth showing everyone: who shoved whom off the edge, who took the jackpot
         onMessage('combatReward', (data) => this.eventBus.emit('multiplayer:combatReward', data));
-        onMessage('credit', (data) => this.eventBus.emit('multiplayer:credit', data));
-        onMessage('weaponTheft', (data) => this.eventBus.emit('multiplayer:weaponTheft', data));
-        onMessage('jackpot', (data) => this.eventBus.emit('multiplayer:jackpot', data));
+        onMessage('credit', data => this.eventBus.emit('multiplayer:credit', {
+            ...data, by: display(data.byId, data.by), target: display(data.targetId, data.target),
+            struckName: display(data.struckId, data.struckName),
+        }));
+        onMessage('weaponTheft', data => this.eventBus.emit('multiplayer:weaponTheft', {
+            ...data, by: display(data.byId, data.by), from: display(data.fromId, data.from),
+        }));
+        onMessage('jackpot', data => this.eventBus.emit('multiplayer:jackpot', { ...data, by: display(data.byId, data.by) }));
         onMessage('burst', (data) => this.eventBus.emit('multiplayer:burst', data));
         onMessage('impact', (data) => this.eventBus.emit('multiplayer:impact', data));
         onMessage('launch', (data) => this.eventBus.emit('multiplayer:launch', data));
@@ -209,6 +223,7 @@ export class MultiplayerManager {
         // Handle disconnect
         this.room.onLeave((code) => {
             if (!current()) return;
+            if (activeArena.room === room) activeArena.room = null;
             this.stopPinging();
             this.room = null;
             console.log('Left room:', code);
@@ -269,6 +284,8 @@ export class MultiplayerManager {
 
     disconnect(): void {
         this.disposed = true; this.generation++;
+        if (activeArena.room === this.room) activeArena.room = null;
+        window.removeEventListener(FAMILY_CHANGED, this.onNameChange);
         window.removeEventListener(NAME_EVENT, this.onNameChange);
         this.stopPinging();
         if (this.room) {
@@ -299,7 +316,7 @@ export class MultiplayerManager {
 
     /** The name you play under (kept on this device; see PlayerName) */
     private getPlayerName(): string {
-        return playerName();
+        return publicName(playerName());
     }
 
     /** The synchronized game state from the server, or null when not connected */
@@ -314,7 +331,8 @@ export class MultiplayerManager {
 
     /** You picked a new name (in the drawer, say): everyone sees it right away */
     private onNameChange = (event: Event): void => {
-        const name = (event as CustomEvent<string>).detail;
+        const name = this.getPlayerName();
+        if (safeNames() && event.type === NAME_EVENT) return;
         if (this.room && name && this.getLocalPlayer()) this.room.send('updateName', { name });
     };
 }

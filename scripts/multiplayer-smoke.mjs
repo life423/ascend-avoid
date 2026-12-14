@@ -84,6 +84,9 @@ test('passive clients watch the same bot-filled room and enter only once', { tim
   first.send('joinArena', { name: '<>' });
   await until(() => results.length === 1, 'invalid name is rejected after passive inputs');
   assert.deepEqual(results[0], { ok: false, reason: 'invalid-name' });
+  first.send('joinArena', { name: 'pilot@example.org' });
+  await until(() => results.length === 2, 'contact information rejected at Play');
+  assert.deepEqual(results[1], { ok: false, reason: 'invalid-name' });
   assert.equal(me(first), undefined);
   assert.equal(joined.length, 0);
   assert.deepEqual(bots(second).map(bot => bot.sessionId), initialBotIds);
@@ -115,6 +118,19 @@ scenario('instant join, safe spawn, shared names, whole arena and dormant hazard
   await until(() => a.state.players.get(b.sessionId)?.name === 'Bob', 'sanitized name reaches peers');
   b.send('updateName', { name: 'New Bob' });
   await until(() => a.state.players.get(b.sessionId)?.name === 'New Bob', 'renaming reaches peers');
+});
+scenario('unsafe direct names fall back and rejected renames never reach a peer', async (a, join) => {
+  const b = await join('pilot@example.org');
+  await until(() => a.state.players.has(b.sessionId), 'direct join reaches peer');
+  assert.match(a.state.players.get(b.sessionId).name, /^Player \d+$/);
+  b.send('updateName', { name: 'life' });
+  await until(() => a.state.players.get(b.sessionId)?.name === 'life', 'lowercase nickname reaches peer');
+  b.send('updateName', { name: '202-555-0148' });
+  b.send('updateName', { name: 'discord.gg/invite' });
+  b.send('test:setGems', { count: 7 });
+  await until(() => a.state.players.get(b.sessionId)?.gems === 7, 'subsequent commands still processed');
+  assert.equal(a.state.players.get(b.sessionId).name, 'life');
+  assert.doesNotMatch(JSON.stringify(a.messages), /pilot@example|202-555|discord\.gg/);
 });
 scenario('steering is normalized; cancel stops movement and inhaling', async a => {
   a.send('test:moveTo', { x: 1500, y: 1500 });

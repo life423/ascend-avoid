@@ -1,4 +1,5 @@
 import type { MultiplayerMode } from '../core/GameModes'
+import { visibleName } from '../core/NameSafety'
 import { GEMS, PLAYER_COLORS, RELIC, SHIFT, WORLD } from '../../server/constants/gameConstants'
 import { COMPACT, FONT, GOLD, drawCrown, hudPanel, roundedRect } from './style'
 import { JOIN_NOTICE_MS, View } from './shared'
@@ -397,7 +398,8 @@ export function drawTrafficChip(mode: MultiplayerMode, ctx: CanvasRenderingConte
 export function drawLeaderboard(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, _canvas: HTMLCanvasElement, state: SyncedGameState, localId: string | null, leaderId: string | null) : void {
     const ranked: { id: string; name: string; gems: number }[] = []
     state.players.forEach((player: SyncedPlayer, id: string) => {
-        ranked.push({ id, name: String(player.name), gems: player.gems })
+        const name = mode.isPractice && id !== localId ? player.name : visibleName(id, String(player.name), id === localId)
+        ranked.push({ id, name, gems: player.gems })
     })
     ranked.sort((a, b) => b.gems - a.gems)
     const compact = COMPACT.matches

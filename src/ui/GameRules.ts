@@ -1,8 +1,14 @@
 /** Brief controls shared by Help surfaces. */
 import { EXHALE } from '../../server/constants/gameConstants';
 export const GAME_RULES = `
-<p>Gather gems, grow and fire captured rivals. Bullets share one size.</p>
-<h4>Move & aim</h4><p>Keyboard uses WASD/arrows. Mouse follows the cursor. On touch, left stick moves and right control aims.</p>
-<h4>Capture & fire</h4><p>Hold Space or INHALE. Healthy smaller rivals become ammunition. Release, aim, tap FIRE. Captives escape if held too long. Empty tap: a puff wraps behind and shoves once, costing ${Math.round(EXHALE.BREATH_COST * 100)}% of a full breath. No stun or shield.</p>
-<h4>Injury & rewards</h4><p>Cracked? Move to escape: breathing is blocked. Reaching a captor’s mouth shatters injured prey. Lethal shots and violet black holes pay the shooter directly; ordinary players pass safely around holes. Hollow gold rings warn where a hole will open next. A dark core stays dangerous until it disappears.</p>
-<h4>Build</h4><p>Collect matching parts; follow radar. Inhale carried parts to steal. E or Place weapon deploys. Satellites pause to charge. Hollow bolts fizzle; bright rival tracers hurt. Central hits beat outer grazes. A strong central hit or concentrated burst causes injury; weaker hits still cost gems. Mint shields mark your weapons and harmless fire.</p>`;
+<p>Gather gems to grow. Launch smaller rivals at opponents to knock gems loose.</p>
+<h4>Move &amp; aim</h4>
+<p>Use <kbd>WASD</kbd>, arrows or the mouse. On touch, move with the left stick and aim with the right.</p>
+<h4>Capture &amp; fire</h4>
+<p>Hold <kbd>Space</kbd> or <b>Inhale</b> to capture. Release, aim, then tap to fire. Bullets share one size.</p>
+<h4>Escape &amp; recover</h4>
+<p>Without a captive, tap to push rivals back (${Math.round(EXHALE.BREATH_COST * 100)}% breath). If injured, move until you can inhale again.</p>
+<h4>Black holes</h4>
+<p>Gold rings mark new holes. Fire a captive into a dark core to claim their gems.</p>
+<h4>Build a weapon</h4>
+<p>Collect three matching parts. Press <kbd>E</kbd> or tap <b>Place weapon</b>. Mint shields mark safe shots.</p>`;

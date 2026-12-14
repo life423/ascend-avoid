@@ -78,3 +78,47 @@ test('sound is reachable, synchronizes with settings, persists and does not inha
   await page.waitForFunction(() => !!window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer() && !document.body.classList.contains('intro-playing'));
   await expect(await soundControl(page)).toHaveText('Effects off');
 });
+
+test('menu groups stay together with a full feed, narrow windows and enlarged text', async ({page, hasTouch}) => {
+  test.skip(hasTouch, 'resize a desktop window; touch scrolling is covered in mobile-fixes');
+  await page.setViewportSize({width: 1600, height: 1000});
+  const menu = await openMenu(page);
+  const measure = () => menu.evaluate(el => {
+    const box = selector => el.querySelector(selector).getBoundingClientRect();
+    const controls = [...el.querySelectorAll('.settings-controls button')].map(b => b.getBoundingClientRect()).filter(b => b.width);
+    const guide = box('.menu-guide');
+    return {
+      height: el.clientHeight, overflow: el.scrollWidth - el.clientWidth,
+      scroll: el.scrollHeight - el.clientHeight, guideX: guide.left,
+      aligned: controls.every((b,i) => b.height >= 44 && b.width === controls[0].width &&
+        b.left === controls[0].left && (!i || controls[i-1].bottom <= b.top)),
+      rows: new Set([...el.querySelector('.drawer-content').children].map(c => c.offsetTop)).size,
+      feedScroll: el.querySelector('.activity-history').scrollHeight - box('.activity-history').height,
+    };
+  });
+  const before = await measure();
+  await page.evaluate(() => {
+    const messages = ['Test Pilot joined', 'Pogo picked up a battery', 'You escaped a capture!',
+      'Gizmo landed a cannonball hit on Dash!', 'Mochi stole a Pinwheel part from Orbit!', 'Gem surge incoming — follow the gold marker!'];
+    for (let i = 0; i < 20; i++) window.dispatchEvent(new CustomEvent('ascend:activity', {detail: messages[i % messages.length]}));
+    window.dispatchEvent(new CustomEvent('ascend:weapon-record', {detail:{damage:125, knockouts:3}}));
+  });
+  await expect(menu.locator('.weapon-record')).toContainText('125 damage');
+  const full = await measure();
+  expect(full.height).toBe(before.height);
+  expect(full.guideX).toBe(before.guideX);
+  expect(full.feedScroll).toBeGreaterThan(0);
+  for (const [width,height,rows,scale] of [[1600,1000,1,1],[1280,720,1,1],[820,1024,2,1],[320,640,3,1],[320,640,3,2]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(scale => { document.documentElement.style.fontSize = scale * 100 + '%'; },scale);
+    await expect.poll(() => menu.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height + .1);
+    await menu.evaluate(el => {el.scrollTop = 0;});
+    const layout = await measure();
+    const info = JSON.stringify({width,height,scale,...layout});
+    await page.screenshot({path:test.info().outputPath(`menu-${width}-${scale}.png`),scale:'css',animations:'disabled'});
+    expect.soft(layout.overflow, info).toBeLessThan(2);
+    expect.soft(layout.aligned, info).toBe(true);
+    expect.soft(layout.rows, info).toBe(rows);
+    if (width >= 1280) expect.soft(layout.scroll,info).toBeLessThan(2);
+  }
+});

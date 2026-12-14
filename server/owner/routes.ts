@@ -1,6 +1,7 @@
 import express, { type RequestHandler } from 'express';
 import path from 'node:path';
 import { OwnerAuth } from './auth';
+import { moderationFor } from './nameModeration';
 import { playerMonitor, ownerMonitorStore, type PlayerMonitor } from './monitor';
 import { OwnerPush } from './push';
 import { NativeOwnerPush, NativeCredentialError } from './native';
@@ -69,6 +70,17 @@ export function createOwnerRouter(distPath: string, options: RouterOptions = {})
     next();
   };
   router.use('/api', requireOwner);
+  const moderation = moderationFor(store);
+  router.post('/api/name-reports/:id', (request, response) => {
+    const action = request.body?.action;
+    if (!moderation || (action !== 'restrict' && action !== 'dismiss')) {
+      response.status(400).json({ error: 'Choose a review action.' }); return;
+    }
+    void moderation.review(String(request.params.id), action).then(found => {
+      if (!found) response.status(404).json({ error: 'This report was already handled.' });
+      else response.json({ ok: true });
+    }).catch(() => response.status(503).json({ error: 'Could not update this report. Please try again.' }));
+  });
   router.post('/api/logout', (_request, response) => auth.logout(response));
   router.get('/api/native/config', (_request, response) => { response.json(native.config()); });
   router.post('/api/native/register', (request, response) => {
@@ -78,8 +90,8 @@ export function createOwnerRouter(distPath: string, options: RouterOptions = {})
     });
   });
   router.get('/api/snapshot', (_request, response) => {
-    void Promise.all([monitor.snapshot(), push.status(), native.status()]).then(([snapshot, status, android]) => {
-      response.json({ ...snapshot, push: { ...status, devices: [...status.devices, ...android.devices],
+    void Promise.all([monitor.snapshot(), push.status(), native.status(), moderation?.list().catch(() => null)]).then(([snapshot, status, android, reports]) => {
+      response.json({ ...snapshot, nameReports: reports, push: { ...status, devices: [...status.devices, ...android.devices],
         native: { configured: android.configured, ...(android.reason ? { reason: android.reason } : {}) } } });
     }).catch(() => response.status(503).json({ error: 'Player history is temporarily unavailable. Live game play is unaffected.' }));
   });

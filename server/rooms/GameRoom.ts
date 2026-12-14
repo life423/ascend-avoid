@@ -8,10 +8,13 @@ import { beginSurge } from "../systems/surges";
 import { spawnWeapon, deployWeapon, initializeWeaponSets } from "../systems/weapons";
 import { balanceBots } from "../systems/bots";
 import { allWeapons, weaponKinds } from '../game/weaponKit';
+import { checkNickname } from '../game/nickname';
 import { enableRelic, fireRelicComet, placeRelicForTest } from '../systems/relic.js';
 import type { IncomingMessage } from 'node:http';
 import { isOwnerRequest } from '../owner/auth';
-import { playerMonitor, type PlayerMonitor } from '../owner/monitor';
+import { playerMonitor, ownerMonitorStore, type PlayerMonitor } from '../owner/monitor';
+import { moderationFor } from '../owner/nameModeration';
+import { reportReasons, type ReportResult, type ReportReason } from '../game/nameReports';
 import type { SessionMode } from '../owner/types';
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
@@ -31,14 +34,6 @@ interface JoinOptions {
   spectator?: unknown;
 }
 
-/** Clean up a player-supplied name: printable characters only, at most 20. Returns null if unusable. */
-function sanitizeName(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  // eslint-disable-next-line no-control-regex -- stripping control characters is the point
-  const name = raw.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 20);
-  return name || null;
-}
-
 /**
  * The shared online world. The server runs everything; browsers ask for hops. Players drop in
  * when they join and come back two seconds after a hit (see GameState). A passive connection
@@ -47,9 +42,18 @@ function sanitizeName(raw: unknown): string | null {
 export class GameRoom extends Room<GameState> {
   maxClients: number = GAME_CONSTANTS.GAME.MAX_PLAYERS;
   private spectators = new Set<string>();
+  private readonly moderation = moderationFor(ownerMonitorStore);
+  private readonly reports = new Map<string, number[]>();
+  private stopWatchingNames?: () => void;
 
   async onCreate(options: any = {}): Promise<void> {
     await this.configureArena(options);
+    this.stopWatchingNames = await this.moderation?.watch(() => {
+      for (const client of this.clients) {
+        const player = this.state.players.get(client.sessionId);
+        if (player && this.moderation?.restricted(player.name)) this.replaceName(client, player);
+      }
+    });
     // Moments worth telling everyone about (who shoved whom off the edge, who took the jackpot)
     this.state.onEvent = (type, data) => { this.observeEvent(type, data); this.broadcast(type, data); };
 
@@ -289,10 +293,35 @@ export class GameRoom extends Room<GameState> {
       });
     }
 
-    this.onMessage("updateName", (client, data: any) => {
+    this.onMessage('reportName', (client, data: { id?: unknown; name?: unknown; reason?: unknown; request?: unknown }) => {
+      if (!this.allowMessage(client)) return;
+      const request = typeof data?.request === 'number' ? data.request : 0;
+      const reply = (result: ReportResult) => {
+        if (this.clients.includes(client)) client.send('nameReportResult', { result, request });
+      };
+      const target = typeof data?.id === 'string' ? this.state.players.get(data.id) : undefined;
+      if (this.presenceMode !== 'arena' || !this.state.players.has(client.sessionId) || !target || target.isBot
+        || target.sessionId === client.sessionId || data.name !== target.name || !reportReasons.includes(data.reason as ReportReason)) {
+        reply('changed'); return;
+      }
+      if (!this.moderation) { reply('unavailable'); return; }
+      const now = Date.now();
+      const recent = (this.reports.get(client.sessionId) ?? []).filter(at => now - at < 60_000);
+      if (recent.length >= 3) { reply('limit'); return; }
+      this.reports.set(client.sessionId, [...recent, now]);
+      // Record only the name the server verified. No reporter profile or free text.
+      void this.moderation.report({ roomId: this.roomId, sessionId: target.sessionId, name: target.name,
+        reason: data.reason as ReportReason }).then(reply).catch(() => reply('unavailable'));
+    });
+
+    this.onMessage("updateName", (client, data: { name?: unknown }) => {
+      if (!this.allowMessage(client)) return;
       const player = this.state.players.get(client.sessionId);
-      const name = sanitizeName(data?.name);
+      const { name } = checkNickname(data?.name);
       if (player && name) {
+        if (this.moderation?.restricted(name)) {
+          this.replaceName(client, player); return;
+        }
         player.name = name;
         this.presenceMonitor.rename(this.roomId, client.sessionId, name);
       }
@@ -300,7 +329,7 @@ export class GameRoom extends Room<GameState> {
 
     this.onMessage("joinArena", (client, data: { name?: unknown }) => {
       if (!this.allowMessage(client) || !this.spectators.has(client.sessionId)) return;
-      const name = sanitizeName(data?.name);
+      const { name } = checkNickname(data?.name);
       if (!name) {
         client.send("joinArenaResult", { ok: false, reason: "invalid-name" });
         return;
@@ -390,11 +419,20 @@ export class GameRoom extends Room<GameState> {
       balanceBots(this.state, Date.now());
       return;
     }
-    this.enterArena(client, sanitizeName(options.name ?? options.playerName));
+    this.enterArena(client, checkNickname(options.name ?? options.playerName).name);
+  }
+
+  private replaceName(client: Client, player: { name: string; playerIndex: number }): void {
+    player.name = `Player ${player.playerIndex + 1}`;
+    this.presenceMonitor.rename(this.roomId, client.sessionId, player.name);
+    client.send('nameAdjusted', { name: player.name });
   }
 
   private enterArena(client: Client, name: string | null): void {
+    const restricted = name && this.moderation?.restricted(name);
+    if (restricted) name = null;
     const player = this.state.addPlayer(client.sessionId, name);
+    if (restricted) client.send('nameAdjusted', { name: player.name });
     if (!player.isBot) this.presenceMonitor.start({
       roomId: this.roomId, sessionId: client.sessionId, name: player.name,
       mode: this.presenceMode, owner: client.auth?.owner === true,
@@ -405,6 +443,7 @@ export class GameRoom extends Room<GameState> {
 
   onLeave(client: Client, _consented?: boolean): void | Promise<void> {
     this.messageBudgets.delete(client.sessionId);
+    this.reports.delete(client.sessionId);
     if (this.spectators.delete(client.sessionId)) {
       this.state.botPreview = this.spectators.size > 0;
       balanceBots(this.state, Date.now());
@@ -419,6 +458,7 @@ export class GameRoom extends Room<GameState> {
   }
 
   onDispose(): void {
+    this.stopWatchingNames?.();
     this.presenceMonitor.closeRoom(this.roomId);
     logger.info(`Room ${this.roomId} closed`);
   }
