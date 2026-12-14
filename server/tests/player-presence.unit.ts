@@ -354,9 +354,9 @@ function browserClient(sessionId: string, auth: unknown = undefined): Client {
 }
 
 async function roomLifecycle(): Promise<void> {
-  const { monitor } = createMonitor();
+  const { monitor, events } = createMonitor();
   const alerts: string[] = [];
-  monitor.onArenaJoin = session => { alerts.push(session.sessionId); };
+  monitor.onArenaJoin = session => { alerts.push(session.name); };
   const room = new ObservedRoom(monitor, 'real-room');
   await room.onCreate();
   const viewer = browserClient('viewer');
@@ -365,14 +365,18 @@ async function roomLifecycle(): Promise<void> {
   assert([...room.state.players.values()].every(player => player.isBot));
   assert.equal((await monitor.snapshot()).totals.joins, 0, 'preview connections and its bot population are not human joins');
   room.receive('joinArena', viewer, { name: '' });
+  room.receive('joinArena', viewer, { name: 'pilot@example.org' });
   assert.equal((await monitor.snapshot()).online.arena, 0, 'an invalid Play request does not become a human player');
   room.receive('joinArena', viewer, { name: 'Visitor' });
   room.receive('joinArena', viewer, { name: 'Duplicate' });
   assert.equal((await monitor.snapshot()).online.arena, 1);
-  assert.deepEqual(alerts, ['viewer']);
+  assert.deepEqual(alerts, ['Visitor']);
   assert.equal((await monitor.snapshot()).totals.joins, 1, 'duplicate Play messages cannot manufacture arrivals');
   room.receive('updateName', viewer, { name: '<New>\nname' });
+  room.receive('updateName', viewer, { name: '202-555-0148' });
+  room.receive('updateName', viewer, { name: 'pilot@example.org' });
   assert.equal((await monitor.snapshot()).active[0].name, 'Newname');
+  assert.equal(room.state.players.get('viewer')?.name, 'Newname');
   const player = room.state.players.get('viewer')!;
   for (let i = 0; i < 3; i++) {
     now += 3_000;
@@ -382,8 +386,9 @@ async function roomLifecycle(): Promise<void> {
   assert.equal((await monitor.snapshot()).totals.joins, 1, 'ordinary knockouts and respawns do not change connection history');
   const forged = browserClient('forged');
   forged.auth = room.onAuth(forged, { owner: true });
-  const forgedOptions = { name: 'Pretend owner', owner: true };
+  const forgedOptions = { playerName: 'pilot@example.org', owner: true };
   room.onJoin(forged, forgedOptions);
+  assert.match(alerts[1], /^Player \d+$/, 'legacy names are screened before notifications');
   assert.equal((await monitor.snapshot()).online.owner, 0, 'client-supplied owner flags cannot suppress counts or alerts');
   const owner = browserClient('owner', { owner: true });
   room.onJoin(owner, { name: 'Drew' });
@@ -391,6 +396,7 @@ async function roomLifecycle(): Promise<void> {
   assert.equal(alerts.length, 2, 'authenticated owner joins do not create owner alerts');
   room.onLeave(viewer);
   room.onLeave(viewer);
+  assert.doesNotMatch(JSON.stringify(await monitor.snapshot()), /pilot@example|202-555/);
   assert.equal((await monitor.snapshot()).totals.departures, 1);
   const previewOnly = browserClient('preview-only');
   room.onJoin(previewOnly, { spectator: true }); room.onLeave(previewOnly);
@@ -403,7 +409,8 @@ async function roomLifecycle(): Promise<void> {
   await tutorial.onCreate({ token });
   assert.equal(tutorial.onAuth(learner, { token: 'b'.repeat(64) }), false, 'private tutorial authorization remains intact');
   learner.auth = tutorial.onAuth(learner, { token });
-  tutorial.onJoin(learner, { name: 'Learner' });
+  tutorial.onJoin(learner, { name: 'pilot@example.org' });
+  assert.match(tutorial.state.players.get('learner')?.name ?? '', /^Player \d+$/);
   let snapshot = await monitor.snapshot();
   assert.equal(snapshot.online.practice, 1);
   assert.equal(snapshot.online.arena, 0);
@@ -417,6 +424,7 @@ async function roomLifecycle(): Promise<void> {
   await tutorial.onLeave(learner, false);
   assert.equal((await monitor.snapshot()).online.practice, 0);
   tutorial.cleanup();
+  assert.doesNotMatch(JSON.stringify(events), /pilot@example|202-555/, 'rejected names stay out of the event log');
   await monitor.dispose();
 }
 

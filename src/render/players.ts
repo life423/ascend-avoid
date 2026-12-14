@@ -1,4 +1,5 @@
 import type { MultiplayerMode } from '../core/GameModes'
+import { visibleName } from '../core/NameSafety'
 import { CANNON, GEMS, INHALE, PLAYER_COLORS } from '../../server/constants/gameConstants'
 import { drawBreath, drawCreature, drawDizzy, drawProjectile, mouthOf } from './creatures'
 import { FONT, GOLD, drawCrown, roundedRect } from './style'
@@ -106,7 +107,7 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         mode.contactShapes.delete(sessionId)
         if (labelVisible) {
             ctx.save()
-            drawPlayerLabel(ctx, player, centerX, drawn.y, isLocal, isLeader)
+            drawPlayerLabel(ctx, player, centerX, drawn.y, isLocal, isLeader, mode.isPractice)
             ctx.restore()
         }
         return
@@ -249,17 +250,17 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         }
         ctx.restore()
     }
-    if (labelVisible) drawPlayerLabel(ctx, player, centerX, drawn.y, isLocal, isLeader)
+    if (labelVisible) drawPlayerLabel(ctx, player, centerX, drawn.y, isLocal, isLeader, mode.isPractice)
     ctx.restore()
 }
 
-function drawPlayerLabel(ctx: CanvasRenderingContext2D, player: SyncedPlayer, labelX: number, y: number, isLocal: boolean, isLeader: boolean): void {
+function drawPlayerLabel(ctx: CanvasRenderingContext2D, player: SyncedPlayer, labelX: number, y: number, isLocal: boolean, isLeader: boolean, practice: boolean): void {
     ctx.globalAlpha = 1
     ctx.font = `600 16px ${FONT}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
     ctx.fillStyle = isLocal ? '#ffffff' : '#cfd8dc'
-    const label = String(player.name ?? '')
+    const label = practice && !isLocal ? player.name : visibleName(player.sessionId, String(player.name ?? ''), isLocal)
     ctx.fillText(label, labelX, y - 6)
     if (isLeader) {
         drawCrown(ctx, labelX, y - 26, 22)

@@ -1,5 +1,7 @@
 import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
-import { isGeneratedPlayerName, playerName, setPlayerName } from '../core/PlayerName';
+import { isGeneratedPlayerName } from '../core/PlayerName';
+import { NicknameField } from './NicknameField';
+import { openSafety } from './SafetyDialog';
 import { sound } from '../core/Sound';
 import { recoverAndroidFullscreen } from './androidFullscreen';
 import { ARENA_LINK_EVENT, arenaLinkNotice } from '../network/arenaLink';
@@ -11,6 +13,7 @@ export class JoinUI {
     private readonly dialog = document.createElement('dialog');
     private readonly form: HTMLFormElement;
     private readonly name: HTMLInputElement;
+    private readonly nickname: NicknameField;
     private readonly steering: HTMLFieldSetElement;
     private readonly touchHint: HTMLParagraphElement;
     private readonly mouse: HTMLInputElement;
@@ -30,9 +33,10 @@ export class JoinUI {
             <h2 id="join-title">Ascend Avoid</h2>
             <form class="join-form">
                 <div class="join-name">
-                    <label for="join-name">Your name</label>
-                    <input id="join-name" type="text" maxlength="20" spellcheck="false" autocomplete="off"
-                        autocapitalize="words" enterkeyhint="go" required>
+                    <label for="join-name">Public nickname</label>
+                    <input id="join-name" type="text" spellcheck="false" autocomplete="off" autocorrect="off"
+                        autocapitalize="sentences" enterkeyhint="go" aria-required="true" aria-describedby="join-name-note">
+                    <p id="join-name-note" role="status"></p>
                 </div>
                 <fieldset class="join-steering" aria-describedby="join-space-help">
                     <legend>Steering</legend>
@@ -59,7 +63,11 @@ export class JoinUI {
                 </div>
             </form>
             <p class="join-status" role="status"></p>
-            <a class="join-privacy" href="/privacy-policy.html">Privacy Policy</a>
+            <div class="join-links">
+                <button type="button" class="join-safety">Safe names</button>
+                <a class="join-privacy" href="/privacy-policy.html">Privacy Policy</a>
+            </div>
+            <p class="join-terms">By playing, you agree to the <button type="button">nickname rules</button>.</p>
         `;
         const element = <T extends HTMLElement>(selector: string): T => {
             const found = this.dialog.querySelector<T>(selector);
@@ -68,6 +76,7 @@ export class JoinUI {
         };
         this.form = element('form');
         this.name = element('#join-name');
+        this.nickname = new NicknameField(this.name, element('#join-name-note'));
         this.steering = element('fieldset');
         this.touchHint = element('.join-touch');
         this.mouse = element('[value="mouse"]');
@@ -75,6 +84,8 @@ export class JoinUI {
         this.play = element('.join-play');
         this.tutorial = element('.join-tutorial');
         this.status = element('.join-status');
+        element('.join-safety').addEventListener('click', () => openSafety(false));
+        element('.join-terms button').addEventListener('click', () => openSafety(false, true));
         window.addEventListener(ARENA_LINK_EVENT, () => {
             if (!this.busy) this.status.textContent = arenaLinkNotice();
         });
@@ -90,7 +101,6 @@ export class JoinUI {
         });
         this.name.addEventListener('input', () => {
             this.selectGeneratedName = false;
-            this.name.setCustomValidity('');
         });
         // Entry requires choosing an action. Keep arena shortcuts outside the dialog.
         this.dialog.addEventListener('cancel', event => event.preventDefault());
@@ -110,9 +120,8 @@ export class JoinUI {
 
     open(returning: boolean): void {
         if (this.isOpen) return;
-        this.name.value = playerName();
+        this.nickname.reset();
         this.selectGeneratedName = isGeneratedPlayerName(this.name.value);
-        this.name.setCustomValidity('');
         this.touchHint.hidden = !this.touchLayout;
         this.mouse.checked = mouseControlEnabled();
         this.keyboard.checked = !this.mouse.checked;
@@ -144,13 +153,7 @@ export class JoinUI {
 
     private async start(destination: JoinDestination): Promise<void> {
         if (this.busy) return;
-        const name = setPlayerName(this.name.value);
-        if (!name) {
-            this.name.setCustomValidity('Enter a player name.');
-            this.name.reportValidity();
-            return;
-        }
-        this.name.value = name;
+        if (!this.nickname.save()) return;
         if (this.finePointer.matches) setMouseControl(this.mouse.checked);
         sound.unlock();
         const action = destination === 'play' ? this.play : this.tutorial;

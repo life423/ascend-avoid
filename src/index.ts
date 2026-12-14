@@ -120,7 +120,7 @@ function showMode(mode: GameModeName): void {
 /** Keep the arena fixed while preserving scrolling in the menu and tutorial dialogs. */
 function initializeTouchScrollGuard(): void {
     document.addEventListener('touchmove', event => {
-        if ((event.target as HTMLElement | null)?.closest('.drawer, .practice-ui, .join-dialog')) return
+        if ((event.target as HTMLElement | null)?.closest('.drawer, .practice-ui, .join-dialog, .safety-dialog')) return
         event.preventDefault()
     }, { passive: false })
 }

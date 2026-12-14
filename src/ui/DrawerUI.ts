@@ -1,18 +1,31 @@
-import { playerName, setPlayerName } from '../core/PlayerName';
+import { NicknameField } from './NicknameField';
+import { openSafety } from './SafetyDialog';
+import { safeNames, VISIBILITY_CHANGED } from '../core/NameSafety';
 import { GAME_RULES } from './GameRules';
 import { sound, SOUND_EVENT } from '../core/Sound';
 import { music, MUSIC_EVENT } from '../core/Music';
 import { GAME_AUDIO_AVAILABLE } from '../core/AudioPolicy';
 import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
+import './drawer.css';
 
-/** Large screens: the drawer sizes itself to its content (see fitToScreen) */
-const DESKTOP = '(min-width: 1200px)';
-const COLUMN_WIDTH = 320;
-const COLUMN_GAP = 32;
-const CONTENT_PADDING = 25;
 const PLAY_URL = 'https://ascendavoid.com/';
 // Static QR: qrcode@1.5.4, error correction M, four-module quiet zone; encodes PLAY_URL.
 const PLAY_QR = new URL('../assets/play-qr.svg', import.meta.url).href;
+
+const icon = (paths: string) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+const play = icon('<path fill="currentColor" d="M7 4l12 8-12 8z"/>');
+const shield = icon('<path d="M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-5"/>');
+const keyboard = icon('<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15.5h6"/>');
+const speaker = icon('<path d="M3 9h4l5-5v16l-5-5H3zM16 9a5 5 0 010 6M19 5a10 10 0 010 14"/>');
+const note = icon('<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/>');
+
+function updateAudioLabel(button: HTMLButtonElement, label: string, enabled: boolean): void {
+    const state = enabled ? 'on' : 'off';
+    const value = button.querySelector('span');
+    if (value) value.textContent = state;
+    else button.textContent = `${label} ${state}`;
+}
+
 export class DrawerUI {
     private container: HTMLElement;
     private hamburgerBtn!: HTMLButtonElement;
@@ -20,15 +33,17 @@ export class DrawerUI {
     private overlay!: HTMLDivElement;
     private isOpen: boolean = false;
     private returnFocus: HTMLElement | null = null;
+    private nickname?: NicknameField;
+    private clearActivity = () => this.drawer.querySelector('.activity-history')?.replaceChildren();
     private syncSound = (): void => {
         document.querySelectorAll<HTMLButtonElement>('[data-action="sound"]').forEach(button => {
-            button.textContent = `Effects ${sound.muted ? 'off' : 'on'}`;
+            updateAudioLabel(button, 'Effects', !sound.muted);
             button.setAttribute('aria-pressed', String(sound.muted));
         });
     };
     private syncMusic = (): void => {
         document.querySelectorAll<HTMLButtonElement>('[data-action="music"]').forEach(button => {
-            button.textContent = `Music ${music.enabled ? 'on' : 'off'}`;
+            updateAudioLabel(button, 'Music', music.enabled);
             button.setAttribute('aria-pressed', String(music.enabled));
         });
     };
@@ -42,17 +57,19 @@ export class DrawerUI {
     };
     private weaponRecord = (event: Event): void => {
         const data = (event as CustomEvent<{ damage: number; knockouts: number }>).detail;
-        const record = this.drawer.querySelector('.weapon-record');
-        if (record && data) record.textContent = `${data.damage.toLocaleString()} damage · ${data.knockouts.toLocaleString()} knockouts · +${data.damage.toLocaleString()} gems earned`;
+        if (!data) return;
+        const damage = data.damage.toLocaleString();
+        const values = [damage, data.knockouts.toLocaleString(), '+' + damage];
+        this.drawer.querySelectorAll('.weapon-record strong').forEach((item, i) => { item.textContent = values[i]; });
     };
 
     constructor() {
         this.container = document.body;
         this.createElements();
         this.attachEventListeners();
-        this.injectStyles();
         window.addEventListener('ascend:weapon-record', this.weaponRecord);
         window.addEventListener('ascend:activity', this.activity);
+        window.addEventListener(VISIBILITY_CHANGED, this.clearActivity);
         window.addEventListener(SOUND_EVENT, this.syncSound);
         window.addEventListener(MUSIC_EVENT, this.syncMusic);
     }
@@ -88,47 +105,55 @@ export class DrawerUI {
                 <button type="button" class="drawer-close" aria-label="Close">&times;</button>
             </div>
             <div class="drawer-content">
-                <div class="menu-section menu-quick-actions">
-                    <button type="button" class="practice-open">Practice / Tutorials</button>
+                <div class="menu-quick-actions">
+                    <button type="button" class="practice-open">${play}Practice / Tutorials</button>
                     <div class="settings-row${GAME_AUDIO_AVAILABLE ? '' : ' settings-steering-only'}">
                         <h3>Settings</h3>
                         <div class="settings-controls">
-                            <button type="button" role="switch" class="mouse-preference" data-action="mouse" aria-label="Mouse steering" aria-checked="${mouseControlEnabled()}">Steering <span>${mouseControlEnabled() ? 'Mouse' : 'Keyboard'}</span></button>
-                            ${GAME_AUDIO_AVAILABLE ? `<button type="button" class="sound-toggle" data-action="sound" aria-label="Mute sound effects" aria-pressed="${sound.muted}">Effects ${sound.muted ? 'off' : 'on'}</button>
-                            <button type="button" class="music-toggle" data-action="music" aria-label="Background music" aria-pressed="${music.enabled}">Music ${music.enabled ? 'on' : 'off'}</button>` : ''}
+                            <button type="button" role="switch" class="mouse-preference" data-action="mouse" aria-label="Mouse steering" aria-checked="${mouseControlEnabled()}">${keyboard}Steering <span>${mouseControlEnabled() ? 'Mouse' : 'Keyboard'}</span></button>
+                            ${GAME_AUDIO_AVAILABLE ? `<button type="button" class="sound-toggle" data-action="sound" aria-label="Mute sound effects" aria-pressed="${sound.muted}">${speaker}Effects <span>${sound.muted ? 'off' : 'on'}</span></button>
+                            <button type="button" class="music-toggle" data-action="music" aria-label="Background music" aria-pressed="${music.enabled}">${note}Music <span>${music.enabled ? 'on' : 'off'}</span></button>` : ''}
                         </div>
                     </div>
-                </div>
-                <div class="menu-section"><a class="privacy-link" href="/privacy-policy.html">Privacy Policy</a></div>
-                <div class="menu-section name-section">
-                    <h3>Your name</h3>
-                    <form class="name-form" autocomplete="off">
-                        <input class="name-input" type="text" maxlength="20" placeholder="Pick a name" aria-label="Your name" autocapitalize="words" spellcheck="false" enterkeyhint="done">
-                        <button class="name-save" type="submit">Save</button>
-                    </form>
-                    <p class="name-note">Everyone sees it above your creature and on the leaderboard.</p>
-                </div>
-                <section class="menu-section invite-section" aria-labelledby="invite-title">
-                    <div class="invite-card">
-                        <h3 id="invite-title">Play with friends</h3>
-                        <p>Scan with your phone to join.</p>
-                        <img class="invite-qr" src="${PLAY_QR}" width="148" height="148" alt="QR code to play Ascend Avoid at ascendavoid.com" draggable="false">
-                        <a class="invite-link" href="${PLAY_URL}" target="_blank" rel="noopener noreferrer" aria-label="Open Ascend Avoid in a new tab">ascendavoid.com <span aria-hidden="true">↗</span></a>
+                    <div class="safety-links">
+                        <button type="button" class="open-safety">${shield}Players &amp; safety</button>
+                        <a class="privacy-link" href="/privacy-policy.html">Privacy Policy</a>
                     </div>
+                    <div class="name-section">
+                        <h3><label for="menu-nickname">Public nickname</label></h3>
+                        <form class="name-form" autocomplete="off">
+                            <input class="name-input" id="menu-nickname" type="text" placeholder="Pick a nickname" aria-describedby="menu-name-note" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done">
+                            <button class="name-save" type="submit">Save</button>
+                        </form>
+                        <p class="name-note" id="menu-name-note" role="status"></p>
+                    </div>
+                    <section class="invite-section" aria-labelledby="invite-title">
+                        <div>
+                            <h3 id="invite-title">Play with friends</h3>
+                            <p>Scan to open the game on a phone.</p>
+                            <a class="invite-link" href="${PLAY_URL}" target="_blank" rel="noopener noreferrer" aria-label="Open Ascend Avoid in a new tab">ascendavoid.com <span aria-hidden="true">↗</span></a>
+                        </div>
+                        <img class="invite-qr" src="${PLAY_QR}" width="132" height="132" alt="QR code to play Ascend Avoid at ascendavoid.com" draggable="false">
+                    </section>
+                </div>
+                <section class="menu-guide">
+                    <h3>How to play</h3>
+                    <div class="instructions">${GAME_RULES}</div>
                 </section>
-                <div class="menu-section">
-                    <h3>How to Play</h3>
-                    <div class="instructions">
-                        ${GAME_RULES}
-                    </div>
-                </div>
-                <div class="menu-section">
-                    <h3>Weapon record</h3>
-                    <p class="weapon-record">0 damage · 0 knockouts · +0 gems earned</p>
-                </div>
-                <div class="menu-section">
-                    <h3>Recent activity</h3>
-                    <ol class="activity-history"></ol>
+                <div class="menu-match">
+                    <section>
+                        <h3>Weapon record</h3>
+                        <p class="weapon-record">
+                            <span><strong>0</strong> damage</span>
+                            <span><strong>0</strong> knockouts</span>
+                            <span><strong>+0</strong> gems earned</span>
+                        </p>
+                    </section>
+                    <section class="menu-events">
+                        <h3 id="recent-title">Recent activity</h3>
+                        <ol class="activity-history" aria-labelledby="recent-title" tabindex="0"></ol>
+                        <p class="no-activity">Match events will appear here.</p>
+                    </section>
                 </div>
             </div>
         `;
@@ -140,6 +165,7 @@ export class DrawerUI {
     }
 
     private attachEventListeners(): void {
+        this.drawer.querySelector('.open-safety')?.addEventListener('click', () => openSafety(true));
         this.drawer.querySelector('.mouse-preference')?.addEventListener('click', () => setMouseControl(!mouseControlEnabled()));
         const soundButton = this.drawer.querySelector<HTMLButtonElement>('.sound-toggle');
         soundButton?.addEventListener('click', () => sound.toggle());
@@ -158,7 +184,8 @@ export class DrawerUI {
         document.addEventListener('keydown', (e: KeyboardEvent) => {
             if (!this.isOpen) return;
             if (e.key === 'Tab') {
-                const targets = [...this.drawer.querySelectorAll<HTMLElement>('button, input, a[href], [tabindex="0"]')];
+                const targets = [...this.drawer.querySelectorAll<HTMLElement>('button, input, a[href], [tabindex="0"]')]
+                    .filter(target => target.getClientRects().length && !target.matches(':disabled'));
                 const first = targets[0], last = targets[targets.length - 1];
                 if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
                 else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
@@ -173,326 +200,25 @@ export class DrawerUI {
             e.stopPropagation();
         });
 
-        // Resizing the window resizes an open drawer to match
-        window.addEventListener('resize', () => {
-            if (this.isOpen) this.fitToScreen();
-        });
-
-        // Desktop has no menu button to close it with, so the drawer has its own x
         this.drawer.querySelector('.drawer-close')?.addEventListener('click', () => this.close());
 
         // Your name: saved on this device, and everyone sees the change right away
-        this.injectNameStyles();
         const form = this.drawer.querySelector<HTMLFormElement>('.name-form');
         const input = this.drawer.querySelector<HTMLInputElement>('.name-input');
         const note = this.drawer.querySelector<HTMLElement>('.name-note');
+        if (!input || !note) return;
+        this.nickname = new NicknameField(input, note);
+        const section = input.closest('.name-section');
+        const revealName = () => section?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        input.addEventListener('focus', revealName);
         form?.addEventListener('submit', (e: Event) => {
             e.preventDefault();
-            if (!input) return;
-            const name = setPlayerName(input.value);
-            input.value = name ?? playerName();
+            const name = this.nickname?.save();
+            revealName();
             if (!name) return;
             input.blur();
-            if (note) note.textContent = `Saved! You're ${name} now.`;
+            note.textContent = safeNames() ? 'Saved on this device only.' : `Saved! You're ${name} now.`;
         });
-
-    }
-
-
-    /** The name box shows the name you play under each time the drawer opens */
-    private showName(): void {
-        const input = this.drawer.querySelector<HTMLInputElement>('.name-input');
-        const note = this.drawer.querySelector<HTMLElement>('.name-note');
-        if (input && document.activeElement !== input) input.value = playerName();
-        if (note) note.textContent = 'Everyone sees it above your creature and on the leaderboard.';
-    }
-
-    private injectNameStyles(): void {
-        if (document.getElementById('drawer-name-styles')) return;
-        const style = document.createElement('style');
-        style.id = 'drawer-name-styles';
-        style.textContent = `
-            .name-form { display: flex; gap: 8px; margin: 8px 0 6px; }
-            .name-input { flex: 1; min-width: 0; font-family: inherit; font-size: 16px; font-weight: 600; padding: 10px 12px;
-                color: #fff; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(79, 209, 197, 0.45); border-radius: 10px; outline: none; }
-            .name-input:focus { border-color: #4fd1c5; box-shadow: 0 0 0 3px rgba(79, 209, 197, 0.25); }
-            .name-save { font-family: inherit; font-size: 15px; font-weight: 700; padding: 0 16px; color: #0b1422;
-                background: #4fd1c5; border: 0; border-radius: 10px; cursor: pointer; }
-            .name-save:active { transform: scale(0.97); }
-            .privacy-link { color: inherit; display: inline-block; padding: 6px 0; }
-            .name-note { font-size: 13px; opacity: 0.7; margin: 0; }
-        `;
-        document.head.appendChild(style);
-    }
-
-    private injectStyles(): void {
-        if (document.getElementById('drawer-styles')) return;
-
-        const style = document.createElement('style');
-        style.id = 'drawer-styles';
-        style.textContent = `
-            /* Hamburger Button */
-            .hamburger-button {
-                position: fixed;
-                top: 20px;
-                right: 20px;
-                width: 40px;
-                height: 40px;
-                background: rgba(12, 199, 199, 0.1);
-                border: 2px solid rgba(12, 199, 199, 0.3);
-                border-radius: 8px;
-                cursor: pointer;
-                z-index: 1001;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 4px;
-                transition: all 0.3s ease;
-                backdrop-filter: blur(10px);
-                -webkit-backdrop-filter: blur(10px);
-            }
-
-            .hamburger-button:hover {
-                background: rgba(12, 199, 199, 0.2);
-                border-color: rgba(12, 199, 199, 0.5);
-                box-shadow: 0 0 20px rgba(12, 199, 199, 0.3);
-            }
-
-            .hamburger-button.active {
-                background: rgba(12, 199, 199, 0.3);
-                border-color: #0CC7C7;
-            }
-
-            /* Hamburger lines */
-            .hamburger-line {
-                width: 20px;
-                height: 2px;
-                background: #0CC7C7;
-                transition: all 0.3s ease;
-            }
-
-            .hamburger-button.active .hamburger-line:nth-child(1) {
-                transform: rotate(45deg) translate(5px, 5px);
-            }
-
-            .hamburger-button.active .hamburger-line:nth-child(2) {
-                opacity: 0;
-            }
-
-            .hamburger-button.active .hamburger-line:nth-child(3) {
-                transform: rotate(-45deg) translate(5px, -5px);
-            }
-
-            /* Overlay */
-            .drawer-overlay {
-                position: fixed;
-                pointer-events: none;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                background: rgba(0, 0, 0, 0.7);
-                opacity: 0;
-                visibility: hidden;
-                transition: all 0.3s ease;
-                z-index: 999;
-                backdrop-filter: blur(2px);
-                -webkit-backdrop-filter: blur(2px);
-            }
-
-            .drawer-overlay.active {
-                pointer-events: auto;
-                opacity: 1;
-                visibility: visible;
-            }
-
-            /* Drawer */
-            .drawer {
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 320px;
-                height: 100%;
-                background: rgba(10, 10, 10, 0.95);
-                border-right: 1px solid rgba(12, 199, 199, 0.3);
-                transform: translateX(-100%);
-                visibility: hidden;
-                transition: transform 0.3s ease, visibility 0s linear 0.3s;
-                z-index: 1000;
-                overflow-y: auto;
-                touch-action: pan-y;
-                overscroll-behavior-y: contain;
-                -webkit-overflow-scrolling: touch;
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-            }
-
-            .drawer.active {
-                transform: translateX(0);
-                visibility: visible;
-                transition-delay: 0s;
-                box-shadow: 0 0 50px rgba(12, 199, 199, 0.2);
-            }
-
-            /* Drawer Header */
-            .drawer-header {
-                padding: 30px 25px 20px;
-                border-bottom: 1px solid rgba(12, 199, 199, 0.2);
-                background: rgba(12, 199, 199, 0.05);
-            }
-
-            .drawer-header h2 {
-                color: #0CC7C7;
-                font-size: 24px;
-                font-weight: 600;
-                text-shadow: 0 0 20px rgba(12, 199, 199, 0.5);
-                margin: 0;
-            }
-
-            /* Drawer Content */
-            .drawer-content {
-                padding: 25px;
-            }
-
-            .menu-section {
-                margin-bottom: 30px;
-                padding-bottom: 20px;
-                border-bottom: 1px solid rgba(12, 199, 199, 0.1);
-            }
-
-            .menu-section:last-child {
-                border-bottom: none;
-                margin-bottom: 0;
-            }
-
-            .menu-section h3 {
-                color: #0CC7C7;
-                margin-bottom: 15px;
-                font-size: 18px;
-            }
-
-            .menu-section h4 {
-                color: #0CC7C7;
-                margin-bottom: 10px;
-                font-size: 16px;
-            }
-
-            .instructions {
-                line-height: 1.8;
-                color: #e0e0e0;
-            }
-
-            .instructions p {
-                margin-bottom: 15px;
-                color: #b0b0b0;
-            }
-
-            .instructions ul {
-                list-style: none;
-                margin-bottom: 15px;
-                padding: 0;
-            }
-
-            .instructions li {
-                margin-bottom: 8px;
-                padding-left: 25px;
-                position: relative;
-                color: #b0b0b0;
-            }
-
-            .instructions li:before {
-                content: '▸';
-                position: absolute;
-                left: 0;
-                color: #0CC7C7;
-            }
-
-            .instructions .highlight {
-                color: #0CC7C7;
-                font-weight: 500;
-            }
-
-            .instructions .emphasis {
-                display: block;
-                margin: 15px 0;
-                padding: 15px;
-                background: rgba(12, 199, 199, 0.1);
-                border-left: 3px solid #0CC7C7;
-                border-radius: 4px;
-                font-style: italic;
-                color: #e0e0e0;
-            }
-
-            /* Menu Buttons */
-
-            .activity-history { padding-left: 18px; font-size: 12px; line-height: 1.5; }
-            .activity-history li { margin: 6px 0; overflow-wrap: anywhere; }
-
-            /* Mobile Responsive */
-            @media (max-width: 480px) {
-                .drawer {
-                    width: 85%;
-                    max-width: 320px;
-                }
-
-                .hamburger-button {
-                    top: 15px;
-                    right: 15px;
-                    width: 36px;
-                    height: 36px;
-                }
-
-                .drawer-header {
-                    padding: 25px 20px 15px;
-                }
-
-                .drawer-content {
-                    padding: 20px;
-                }
-
-                .menu-section {
-                    margin-bottom: 25px;
-                }
-            }
-
-            /* Tablet */
-            @media (min-width: 481px) and (max-width: 768px) {
-                .drawer {
-                    width: 340px;
-                }
-            }
-
-
-            /* Hide hamburger button on desktop when desktop-nav-buttons is visible */
-            @media (min-width: 1200px) {
-                .hamburger-button {
-                    display: none !important;
-                }
-            }
-        `;
-
-        document.head.appendChild(style);
-    }
-
-    /** Use columns on desktop, then scroll rather than shrinking text and interactive targets. */
-    private fitToScreen(): void {
-        const content = this.drawer.querySelector<HTMLElement>('.drawer-content');
-        if (!content) return;
-        content.style.zoom = '';
-        if (!window.matchMedia(DESKTOP).matches) {
-            this.drawer.style.width = '';
-            content.style.columnCount = '';
-            return;
-        }
-        // Leaves a sliver of the game showing
-        const maxWidth = window.innerWidth - 48;
-        const maxColumns = Math.max(1, Math.floor((maxWidth - 2 * CONTENT_PADDING + COLUMN_GAP) / (COLUMN_WIDTH + COLUMN_GAP)));
-        for (let columns = 1; columns <= maxColumns; columns++) {
-            const width = columns * COLUMN_WIDTH + (columns - 1) * COLUMN_GAP + 2 * CONTENT_PADDING;
-            this.drawer.style.width = `${width}px`; content.style.columnCount = String(columns);
-            if (this.drawer.scrollHeight <= this.drawer.clientHeight + 1) return;
-        }
     }
 
     public toggle(): void {
@@ -509,8 +235,7 @@ export class DrawerUI {
         this.drawer.classList.add('active');
         this.drawer.scrollTop = 0;
         this.overlay.classList.add('active');
-        this.showName();
-        this.fitToScreen();
+        this.nickname?.reset();
         document.body.style.overflow = 'hidden';
         this.drawer.querySelector<HTMLButtonElement>('.drawer-close')?.focus();
     }
@@ -531,11 +256,11 @@ export class DrawerUI {
     public destroy(): void {
         window.removeEventListener('ascend:weapon-record', this.weaponRecord);
         window.removeEventListener('ascend:activity', this.activity);
+        window.removeEventListener(VISIBILITY_CHANGED, this.clearActivity);
         window.removeEventListener(SOUND_EVENT, this.syncSound);
         window.removeEventListener(MUSIC_EVENT, this.syncMusic);
         this.hamburgerBtn.remove();
         this.drawer.remove();
         this.overlay.remove();
-        document.getElementById('drawer-styles')?.remove();
     }
 }

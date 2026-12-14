@@ -1,11 +1,34 @@
 # Ascend Avoid — current work and next-session handoff
 
-Updated December 1, 2026. Domain configuration and release record is below. The prior
+Updated December 14, 2026. Domain configuration and release record is below. The prior
 November 9 gameplay checkpoint identified release `eea3b81` (PR #93), including
 the relic comet, true-scale minimap body outlines, and the
 90-second black-hole lifetime with safe relocation retries. The complete earlier
 request inventory is preserved in [TODO_HISTORY.md](TODO_HISTORY.md).
 Historical sections below record earlier checkpoints.
+
+## December 14 launch preparation
+
+- Google published the US English description and Data safety declaration
+  in submission 5. Production access was still under review at last check.
+  See the [launch audit](PLAY_LAUNCH_AUDIT.md).
+- The responsive menu keeps settings, instructions and activity grouped.
+  [Public nickname checks](GAME_DESIGN.md) preserve free typing at entry
+  and rename. Mobile keyboards can suggest a capital first letter. Keep
+  the casing the player chooses, including `life`.
+- [Players & safety](GAME_DESIGN.md#players--safety) adds
+  reporting, owner review, blocking, a private nickname option and a
+  device-local parent PIN. Confirm the moderation queue works with the
+  deployed private store and establish a regular review routine before launch.
+- Before launch, treat changeable public nicknames as a potential
+  [social feature](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en)
+  and [public user content](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en).
+  Keep the approved 9+ audience. Revisit Play's interaction, rating and
+  Data safety answers for the new report flow. Evaluate whether a public
+  nickname needs adult action by default for younger players. The optional
+  device PIN alone cannot verify age or consent. Keep free typing available.
+- Review retention of names in the private history, logs and arrival alerts.
+  The filter only protects future accepted inputs once deployed.
 
 ## December 1 private player monitor and owner-only alerts
 

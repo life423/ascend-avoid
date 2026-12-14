@@ -20,10 +20,12 @@ async function snapshot(page) {
 test('history and device registration are private, with protected login and no key stored in the browser', async ({ page, browser }, testInfo) => {
   const origin = new URL(testInfo.project.use.baseURL || process.env.E2E_URL).origin;
   expect((await page.request.get('/owner/api/snapshot')).status()).toBe(401);
+  expect((await page.request.post('/owner/api/name-reports/test', { headers: { Origin: origin }, data: { action: 'restrict' } })).status()).toBe(401);
   expect((await page.request.post('/owner/api/push', { headers: { Origin: origin }, data: { subscription: {} } })).status()).toBe(401);
   expect((await page.request.post('/owner/api/login', { headers: { Origin: 'https://unrelated.example' }, data: { key: accessKey } })).status()).toBe(403);
   expect((await page.request.post('/owner/api/login', { headers: { Origin: origin }, data: { key: 'wrong' } })).status()).toBe(401);
   await login(page);
+  expect((await page.request.post('/owner/api/name-reports/test', { headers: { Origin: 'https://unrelated.example' }, data: { action: 'dismiss' } })).status()).toBe(403);
   const cookie = (await page.context().cookies()).find(item => item.name === 'ascend_owner');
   expect(cookie?.httpOnly).toBe(true);
   expect(cookie?.sameSite).toBe('Strict');
@@ -73,7 +75,7 @@ test('actual Play, owner room joining, rename and departure are counted without 
     await guest.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.isConnected());
     expect((await snapshot(page)).active.filter(session => session.name === name)).toEqual([]);
     const entry = guest.getByRole('dialog', { name: 'Ascend Avoid', exact: true });
-    await entry.getByLabel('Your name', { exact: true }).fill(name);
+    await entry.getByLabel('Public nickname', { exact: true }).fill(name);
     await playFromEntry(guest);
     await expect.poll(async () => (await snapshot(page)).active.some(session => session.name === name)).toBe(true);
     const joined = (await snapshot(page)).active.find(session => session.name === name);
@@ -93,7 +95,7 @@ test('actual Play, owner room joining, rename and departure are counted without 
     await ownerGame.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.isConnected());
     expect(new URL(ownerGame.url()).searchParams.get('room')).toBe(joined.roomId);
     expect(await ownerGame.evaluate(() => window.game.currentGameMode.multiplayerManager.room.id)).toBe(joined.roomId);
-    await ownerGame.getByRole('dialog', { name: 'Ascend Avoid', exact: true }).getByLabel('Your name', { exact: true }).fill('Owner watcher');
+    await ownerGame.getByRole('dialog', { name: 'Ascend Avoid', exact: true }).getByLabel('Public nickname', { exact: true }).fill('Owner watcher');
     await playFromEntry(ownerGame);
     await expect.poll(async () => (await snapshot(page)).online.owner).toBe(1);
     expect((await snapshot(page)).online.arena).toBe(1);
@@ -105,7 +107,7 @@ test('actual Play, owner room joining, rename and departure are counted without 
     } else {
       await guest.getByRole('button', { name: 'Toggle menu', exact: true }).click();
       const menu = guest.getByRole('dialog', { name: 'Game Menu', exact: true });
-      await menu.getByRole('textbox', { name: 'Your name', exact: true }).fill(renamed);
+      await menu.getByRole('textbox', { name: 'Public nickname', exact: true }).fill(renamed);
       await menu.getByRole('button', { name: 'Save', exact: true }).click();
     }
     await expect.poll(async () => (await snapshot(page)).active.find(session => session.id === joined.id)?.name).toBe(renamed);

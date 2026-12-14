@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { AzureBlobMonitorStore, FileMonitorStore, MAX_MONITOR_BYTES, createMonitorStore, emptyMonitorData, validOwnerBlobUrl, validateMonitorData } from '../owner/store';
 import type { MonitorData, PlayerSession } from '../owner/types';
+import { moderationFor } from '../owner/nameModeration';
 
 const BLOB = 'https://ascendtest.blob.core.windows.net/private-data/owner-monitor.json';
 const IDENTITY = 'http://127.0.0.1:42356/msi/token';
@@ -92,6 +93,26 @@ async function main(): Promise<void> {
     const snapshot = await restarted.read();
     delete snapshot.sessions.p0;
     assert((await restarted.read()).sessions.p0, 'readers cannot mutate the private cache');
+    const moderation = moderationFor(restarted);
+    assert(moderation);
+    const report = { sessionId: 'player', roomId: 'arena', name: 'Orbit', reason: 'Contact details or links' } as const;
+    assert.equal(await moderation.report(report), 'sent');
+    const [record] = await moderation.list();
+    assert.equal(await moderation.review(record.id, 'restrict'), true);
+    const restored = moderationFor(new FileMonitorStore(filename));
+    assert(restored);
+    const stop = await restored.watch(() => {});
+    assert(restored.restricted('ORBIT'), 'restrictions load before new players enter');
+    assert(!restored.restricted('Orbit Moon'), 'only the reviewed name is restricted');
+    stop();
+    await restarted.update(data => {
+      for (const row of data.nameReports ?? []) row.createdAt = Date.now() - 31 * 86400000;
+    });
+    const expired = moderationFor(new FileMonitorStore(filename));
+    assert(expired);
+    assert.deepEqual(await expired.list(), []);
+    assert(!expired.restricted('Orbit'));
+    assert.throws(() => validateMonitorData({ ...snapshot, nameReports: [{ ...record, reason: 'open text' }] }));
     await restarted.update(data => { data.sessions.p0.endedAt = NOW + 5000; data.sessions.p0.endReason = 'left'; });
     assert.equal((await new FileMonitorStore(filename).read()).sessions.p0.endedAt, NOW + 5000);
 

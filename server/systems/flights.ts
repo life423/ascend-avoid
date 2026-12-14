@@ -146,7 +146,7 @@ function spendMissileMass(state: GameState, player: PlayerSchema, now: number, c
     sprayGems(state, x, y, lost, now, player.sessionId, player.flightKind === 'missile' ? GAME_CONSTANTS.GEMS.MISSILE_OWNER_PICKUP_DELAY_MS : GAME_CONSTANTS.GEMS.OWNER_PICKUP_DELAY_MS);
   }
   if (player.flightKind === 'missile' && kept === 0) {
-    const collision = contact === 'wall' ? { surface: 'wall' } : { surface: 'player', struckName: contact.name };
+    const collision = contact === 'wall' ? { surface: 'wall' } : { surface: 'player', struckId: contact.sessionId, struckName: contact.name };
     state.credit(player, 'cannon', now, player.launchedBy, { out: true, ...collision });
     player.land();
     knockOutWithGems(state, player, now);

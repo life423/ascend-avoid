@@ -1,4 +1,5 @@
 import { drawCannonHits, type CannonHitEffect } from '../render/cannonHits'
+import { VISIBILITY_CHANGED } from './NameSafety'
 import { drawCombatRewards, type CombatRewardEvent, type CombatRewardEffect } from '../render/combatRewards'
 /**
  * Consolidated game modes implementation using the Strategy Pattern.
@@ -534,8 +535,13 @@ export class MultiplayerMode extends GameMode {
         this.resetMotion()
     }
     private visibilityChanged = (): void => { if (document.hidden) this.releaseControls() }
+    private clearNames = (): void => {
+        this.notices = []
+        this.knockoutCause = null
+        this.banner = null
+    }
     private textFocused = (event: FocusEvent): void => {
-        if ((event.target as HTMLElement | null)?.closest('input, textarea, [contenteditable="true"], .drawer')) this.releaseControls()
+        if ((event.target as HTMLElement | null)?.closest('input, textarea, [contenteditable="true"], .drawer, .safety-dialog')) this.releaseControls()
     }
     multiplayerManager: MultiplayerManager | null = null
     private status: ConnectionStatus = 'connecting'
@@ -677,6 +683,7 @@ export class MultiplayerMode extends GameMode {
             }),
         })
         window.addEventListener('blur', this.releaseControls)
+        window.addEventListener(VISIBILITY_CHANGED, this.clearNames)
         document.addEventListener('visibilitychange', this.visibilityChanged)
         document.addEventListener('focusin', this.textFocused)
         document.body.classList.add('online-mode')
@@ -1909,6 +1916,7 @@ export class MultiplayerMode extends GameMode {
         this.cancelInput()
         clearIncoming(this)
         window.removeEventListener('blur', this.releaseControls)
+        window.removeEventListener(VISIBILITY_CHANGED, this.clearNames)
         document.removeEventListener('visibilitychange', this.visibilityChanged)
         document.removeEventListener('focusin', this.textFocused)
         this.weaponPlacement?.dispose()

@@ -4,7 +4,7 @@ import { practiceInput } from './helpers/practice.mjs';
 test.skip(process.env.E2E_TEST_HOOKS !== '1', 'requires the local build with the join screen');
 
 const joinScreen = page => page.getByRole('dialog', { name: 'Ascend Avoid', exact: true });
-const nameField = page => joinScreen(page).getByRole('textbox', { name: 'Your name', exact: true });
+const nameField = page => joinScreen(page).getByRole('textbox', { name: 'Public nickname', exact: true });
 const play = (page, returning = false) => joinScreen(page).getByRole('button', { name: returning ? 'Play' : 'Play now', exact: true });
 const tutorial = page => joinScreen(page).getByRole('button', { name: 'Tutorial', exact: true });
 const steering = (page, mode) => joinScreen(page).getByRole('radio', { name: mode, exact: true });
@@ -69,6 +69,103 @@ async function seeLivePreview(page) {
   expect((await arena(page)).player).toBeNull();
 }
 
+test('free-form nickname stays private until accepted, including a menu or toolbar rename', async ({ page, hasTouch }, info) => {
+  await page.goto('/');
+  const input = nameField(page);
+  const before = await input.inputValue();
+  const stored = () => page.evaluate(() => localStorage.getItem('playerName'));
+  const note = page.locator('#join-name-note');
+  await expect(note).toContainText('Keep contact details private');
+  await input.fill('longvalidprefix@mail.org');
+  await tutorial(page).click();
+  await expect(note).toContainText('Leave out contact');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(await stored()).toBe(before);
+  await input.fill('a'.repeat(21));
+  await play(page).click();
+  await expect(note).toContainText('20 characters');
+  await input.fill('202-555-0148');
+  await play(page).click();
+  await expect(note).toContainText('Leave out contact');
+  expect((await arena(page)).player).toBeNull();
+  expect(await stored()).toBe(before);
+  await page.screenshot({ path: info.outputPath('entry-error.png'), scale: 'css' });
+  await input.fill('life');
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  if (hasTouch) await play(page).tap();
+  else await input.press('Enter');
+  await expect.poll(async () => (await arena(page)).player?.name).toBe('life');
+  expect(await stored()).toBe('life');
+  const desktop = await page.locator('.bar-name-input').isVisible();
+  if (!desktop) await page.getByRole('button', { name: 'Toggle menu', exact: true }).click();
+  const surface = desktop ? page.locator('.bar-name') : page.getByRole('dialog', { name: 'Game Menu' });
+  const edit = surface.getByRole('textbox', { name: 'Public nickname', exact: true });
+  await expect(edit).toHaveValue('life');
+  const save = surface.getByRole('button', { name: desktop ? 'Save name' : 'Save', exact: true });
+  await edit.fill('pilot@example.org');
+  await save.click();
+  await expect(edit).toHaveAttribute('aria-invalid', 'true');
+  await expect(surface.locator('.nickname-error')).toBeVisible();
+  expect(await stored()).toBe('life');
+  expect((await arena(page)).player?.name).toBe('life');
+  await page.screenshot({ path: info.outputPath('rename-error.png'), scale: 'css' });
+  if (desktop) {
+    await edit.press('Escape');
+    await expect(edit).toHaveValue('life');
+    await edit.fill('discord.gg/invite');
+    await edit.blur();
+    await expect(surface.locator('.nickname-error')).toBeVisible();
+    expect(await stored()).toBe('life');
+  }
+  await edit.fill('Mr. Pickles');
+  await edit.press('Enter');
+  await expect.poll(async () => (await arena(page)).player?.name).toBe('Mr. Pickles');
+  await edit.fill('life');
+  await save.click();
+  await expect.poll(async () => (await arena(page)).player?.name).toBe('life');
+  await page.reload();
+  await expect(nameField(page)).toHaveValue('life');
+});
+
+test('returning players never resend unsafe saved nicknames', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('playerName', 'pilot@example.org');
+    sessionStorage.setItem('playerName', '202-555-0148');
+  });
+  await page.goto('/');
+  await expect(nameField(page)).toHaveValue(/^Player\d+$/);
+  const generated = await nameField(page).inputValue();
+  await joinScreen(page).getByRole('button', { name: /^Play( now)?$/ }).click();
+  await expect.poll(async () => (await arena(page)).player?.name).toBe(generated);
+  expect(await page.evaluate(() => [localStorage.getItem('playerName'), sessionStorage.getItem('playerName')])).toEqual([generated, null]);
+});
+
+test('nickname correction stays reachable in narrow portrait and landscape', async ({ page }, info) => {
+  test.skip(info.project.name !== 'Android phone (Chrome)', 'Android viewport sizes');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  for (const [width, height] of [[280,568], [320,568], [568,320], [640,280]]) {
+    await page.setViewportSize({ width, height });
+    const input = nameField(page);
+    await input.fill('pilot@example.org');
+    await play(page).tap();
+    await expect(input).toBeFocused();
+    await expect(page.locator('#join-name-note')).toBeInViewport({ ratio: 1 });
+    expect(await joinScreen(page).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+    await page.screenshot({ path: info.outputPath('entry-' + width + '.png'), scale: 'css' });
+  }
+  await nameField(page).fill('life');
+  await play(page).tap();
+  await expect.poll(async () => (await arena(page)).player?.name).toBe('life');
+  await page.getByRole('button', { name: 'Toggle menu', exact: true }).tap();
+  await page.locator('.name-input').fill('example.org');
+  await page.locator('.name-save').tap();
+  await expect(page.locator('.name-note.nickname-error')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.name-section h3')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('menu-landscape.png'), scale: 'css' });
+});
+
 test('live arena preview waits for Play and remembers the chosen name and steering', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -99,7 +196,8 @@ test('live arena preview waits for Play and remembers the chosen name and steeri
   await expect(nameField(page)).toHaveValue('Ridge Runner');
   if (desktopSteering) await expect(steering(page, 'Mouse')).toBeChecked();
   await expect(play(page, true)).toBeVisible();
-  await expect(joinScreen(page).getByRole('button')).toHaveCount(1);
+  await expect(joinScreen(page).locator('.join-actions').getByRole('button')).toHaveCount(1);
+  await expect(joinScreen(page).getByRole('button', { name: 'Safe names' })).toBeVisible();
   await expect(tutorial(page)).toHaveCount(0);
   await play(page, true).click();
   await expect.poll(async () => (await arena(page)).player?.name).toBe('Ridge Runner');

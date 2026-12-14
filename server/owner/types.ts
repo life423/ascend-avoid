@@ -1,3 +1,5 @@
+import type { ReportReason } from '../game/nameReports';
+
 export type SessionMode = 'arena' | 'practice';
 
 export interface PlayerSession {
@@ -33,12 +35,23 @@ export interface NativeOwnerSubscription {
   lastSuccessAt?: number;
 }
 
+export interface NameReport {
+  id: string;
+  roomId: string;
+  sessionId: string;
+  name: string;
+  reason: ReportReason;
+  createdAt: number;
+  restricted: boolean;
+}
+
 export interface MonitorData {
   version: 1;
   historyTruncated?: boolean;
   sessions: Record<string, PlayerSession>;
   subscriptions: Record<string, OwnerSubscription>;
   nativeSubscriptions?: Record<string, NativeOwnerSubscription>;
+  nameReports?: NameReport[];
 }
 
 export interface MonitorStore {

@@ -1,15 +1,39 @@
-/** The name you play under: kept on this device, so it's there next time (a random one until you pick your own) */
+import { checkNickname } from '../../server/game/nickname'
+
+/** The name you play under is kept on this device until you pick another. */
 const KEY = 'playerName'
 let currentName = ''
 let generatedName: string | undefined
 
 /** Announced on window when you pick a new name, so the game can tell the server */
 export const NAME_EVENT = 'ascend:name'
+export const NAME_ADJUSTED = 'ascend:name-adjusted'
+
+export function replaceRestrictedName(value: unknown): void {
+    const { name } = checkNickname(value)
+    if (!name) return
+    remember(name)
+    generatedName = name
+    window.dispatchEvent(new CustomEvent(NAME_ADJUSTED, { detail: name }))
+}
 
 export function playerName(): string {
     try {
-        const saved = localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY)
-        if (saved && saved.trim()) return saved
+        const saved = localStorage.getItem(KEY)
+        if (saved !== null) {
+            const { name } = checkNickname(saved)
+            if (name) {
+                if (name !== saved) remember(name)
+                return name
+            }
+            localStorage.removeItem(KEY)
+        }
+        const legacy = sessionStorage.getItem(KEY)
+        if (legacy !== null) {
+            const { name } = checkNickname(legacy)
+            if (name) return name
+            sessionStorage.removeItem(KEY)
+        }
     } catch {
         // Storage is blocked: a fresh name each visit
     }
@@ -24,15 +48,14 @@ export function isGeneratedPlayerName(name: string): boolean {
     return name === generatedName
 }
 
-/** Save a name you picked (cleaned up the way the server does); returns it, or null if nothing was left */
-export function setPlayerName(raw: string): string | null {
-    // eslint-disable-next-line no-control-regex -- stripping control characters is the point
-    const name = raw.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20)
-    if (!name) return null
+/** Only accepted names can enter storage or the multiplayer event stream. */
+export function setPlayerName(raw: string): ReturnType<typeof checkNickname> {
+    const result = checkNickname(raw)
+    if (!result.name) return result
     generatedName = undefined
-    remember(name)
-    window.dispatchEvent(new CustomEvent(NAME_EVENT, { detail: name }))
-    return name
+    remember(result.name)
+    window.dispatchEvent(new CustomEvent(NAME_EVENT, { detail: result.name }))
+    return result
 }
 
 function remember(name: string): void {

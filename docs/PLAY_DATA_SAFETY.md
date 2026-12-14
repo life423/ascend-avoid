@@ -1,5 +1,21 @@
 # Play data declaration for the owner-alert update
 
+## December 14 status
+
+Google published the corrected declaration and English listing description
+on December 14. See the [launch audit](PLAY_LAUNCH_AUDIT.md) for the recorded
+answers. Recheck the declaration against the subsequent nickname safety
+changes. A nickname report adds an optional in-app action for
+moderation and abuse prevention. Its record contains the reported nickname,
+that player's session and room IDs, a fixed reason, an ID, the time and the
+restriction status. Reports expire 30 days after creation. There is no
+free-text report field. The local block list and PIN verifier stay on device.
+With Safe names enabled, a generated alias replaces the outbound nickname.
+Compare the final purposes and retention with Google's form and the privacy
+page before publishing.
+
+## December 1 draft
+
 On December 1, Play Console's existing Ascend Avoid declaration still answered
 **No** to collection of required data types. It was last edited November 21.
 That answer predates the retained player monitor and must be corrected before

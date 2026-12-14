@@ -1,4 +1,5 @@
-import { NAME_EVENT, playerName, setPlayerName } from '../core/PlayerName'
+import { NAME_EVENT, playerName } from '../core/PlayerName'
+import { NicknameField } from './NicknameField'
 import { mouseControlEnabled, setMouseControl } from '../core/MouseControl'
 import { sound } from '../core/Sound'
 import { GAME_AUDIO_AVAILABLE } from '../core/AudioPolicy'
@@ -32,11 +33,7 @@ export class DesktopChrome {
             <button type="button" class="bar-button bar-help" data-action="help" title="Help & settings (H)">${MENU}<span>Help & settings</span><kbd>H</kbd></button>
             <button type="button" class="bar-button bar-view" data-action="hide" title="Focus view (F)">${CHEVRON_UP}<span>Focus view</span></button>
         `
-        const nameField = header.querySelector<HTMLFormElement>('.bar-name') ?? document.createElement('form')
-        nameField.className = 'bar-name'
-        nameField.innerHTML = `<label for="player-name">Name</label><input id="player-name" class="bar-name-input" type="text" maxlength="20" spellcheck="false" autocomplete="off" aria-label="Your name" title="Everyone sees it above your creature and on the leaderboard"><button type="submit" class="name-save-button">Save name</button><span class="name-status sr-only" role="status"></span>`
-        header.appendChild(nameField)
-        const nameInput = nameField.querySelector<HTMLInputElement>('.bar-name-input')
+        const nameInput = header.querySelector<HTMLInputElement>('.bar-name-input')
         if (nameInput) this.setUpName(nameInput)
         header.appendChild(actions)
 
@@ -79,40 +76,49 @@ export class DesktopChrome {
 
     /** Your name, right in the bar: Enter or clicking away saves it (it glows for a moment), Esc puts it back */
     private setUpName(input: HTMLInputElement): void {
-        input.value = playerName()
         const form = input.closest('.bar-name')
         const button = form?.querySelector<HTMLButtonElement>('.name-save-button')
-        const status = form?.querySelector('.name-status')
-        const save = () => {
-            const name = setPlayerName(input.value)
-            input.value = name ?? playerName()
-            if (!name) return
-            if (button) button.textContent = 'Saved ✓'
-            if (status) status.textContent = `Name saved as ${name}`
-            input.classList.add('saved')
-            window.setTimeout(() => { input.classList.remove('saved'); if (button) button.textContent = 'Save name' }, 1500)
+        const status = form?.querySelector<HTMLElement>('.name-status')
+        if (!form || !status || !button) return
+        const field = new NicknameField(input, status)
+        field.reset()
+        let timer: number
+        const clearSaved = () => {
+            window.clearTimeout(timer)
+            input.classList.remove('saved')
+            button.textContent = 'Save name'
         }
-        form?.addEventListener('submit', event => { event.preventDefault(); save(); input.blur() })
+        input.addEventListener('input', clearSaved)
+        const save = (explicit: boolean) => {
+            clearSaved()
+            const name = field.save(explicit)
+            if (!name) {
+                if (!explicit) timer = window.setTimeout(() => field.reset(), 4000)
+                return
+            }
+            button.textContent = 'Saved ✓'
+            status.textContent = `Nickname saved as ${name}`
+            input.classList.add('saved')
+            timer = window.setTimeout(clearSaved, 1500)
+            input.blur()
+        }
+        form.addEventListener('submit', event => { event.preventDefault(); save(true) })
+        input.addEventListener('focus', () => {
+            if (input.hasAttribute('aria-invalid')) window.clearTimeout(timer)
+        })
         input.addEventListener('keydown', (e: KeyboardEvent) => {
-            if (e.key === 'Enter') {
-                e.preventDefault()
-                save()
-                input.blur()
-            } else if (e.key === 'Escape') {
-                input.value = playerName()
+            if (e.key === 'Escape') {
+                field.reset()
+                clearSaved()
                 input.blur()
             }
         })
-        input.addEventListener('blur', () => {
-            if (input.value.trim() === playerName()) {
-                input.value = playerName()
-                return
-            }
-            save()
+        input.addEventListener('blur', event => {
+            if (event.relatedTarget !== button && input.value !== playerName()) save(false)
         })
         // Renamed some other way: keep the bar in step
         window.addEventListener(NAME_EVENT, (e: Event) => {
-            if (document.activeElement !== input) input.value = (e as CustomEvent<string>).detail
+            if (document.activeElement !== input) field.reset((e as CustomEvent<string>).detail)
         })
     }
 

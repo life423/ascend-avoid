@@ -1,5 +1,76 @@
 # Ascend Avoid
 
+## December 14 game menu
+
+Keep practice first. Settings use aligned, full-width rows with visible
+states. The compact menu keeps a single scroll surface and a reachable
+close button. Wider screens keep the instructions together alongside the
+controls. At desktop widths match stats and activity have their own column,
+so a long activity feed cannot push help into another column. The QR code
+opens the public game home page. It does not select a particular match.
+
+Use the shared spacing scale and 48px controls. The approach follows
+[Carbon's spacing guidance](https://carbondesignsystem.com/elements/spacing/overview/),
+[W3C reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+and [dialog keyboard behavior](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+
+## December 14 public nicknames
+
+Players can type their own nickname or keep the generated one. Preserve case
+including lowercase `life`. Keep the editor on the welcome screen, in the
+mobile game menu and in the desktop toolbar. In desktop focus view, use Help
+& settings. No account is needed and nicknames are not reserved.
+
+The same [nickname check](../server/game/nickname.ts) runs before a name is
+saved on the device and before a room accepts it. Accept up to 20 Unicode
+code points after cleanup. Keep spaces, accents and common punctuation.
+Screen obvious contact details, links, invitations and high-confidence
+abuse. Never truncate a pasted address into an accepted nickname. Give
+inline correction feedback and keep the player's last accepted name in play.
+Treat unsafe stored names like missing ones. A direct join from an old
+client with an invalid name uses a safe default. An invalid Play request
+from preview stays in preview. Tutorials use the same server check.
+
+This is a limited filter. It cannot identify every real name, language,
+disguised message or attempt to trade contact information. It does not
+remove historical player records or change the retention period.
+
+### Players & safety
+
+Keep the 9–12, 13–15, 16–17 and 18+ audience selections. Give players the
+same arena, scoring, physics and combat rules in both modes. No account,
+age collection, chat or new persistent HUD controls.
+
+- Public nicknames remain the default. The start screen links to nickname
+  rules, Safe names and the privacy policy before Play. Players agree to
+  the rules by playing.
+- Safe names is optional. Players can still type a nickname and see it on
+  their own creature. Online joins, tutorial joins, reconnects and name
+  changes use a generated player number. Other players' labels, standings
+  and activity use numbers on this screen. Private practice role labels stay
+  readable. Changing visibility clears earlier feed and knockout text.
+- A parent can lock Safe names with a six-digit PIN on this device. The
+  client stores a salted PBKDF2 verifier and limits repeated unsuccessful
+  attempts. Disabling a lock requires the PIN and publishes the nickname
+  again. The lock is specific to the app or browser profile. Clearing
+  storage removes it. It does not establish the user's age or identity.
+- Menu → Players & safety lists other human players in the current arena.
+  Block follows the current player through renames and remembers matching
+  names locally. This can hide someone else with that name. A new session
+  with a new name cannot be recognized. Blocking affects displayed names,
+  not who can play. Unblock individually or clear the list.
+- Report sends a fixed reason about a current public nickname. No free-text
+  submission. The server checks the active pair and exact current name,
+  rejects self, bot, spectator and stale reports, and allows three valid
+  attempts per reporting session per minute. A report alone never penalizes
+  a player. Repeated reports of the same name in one target session merge.
+- The private owner dashboard can dismiss a report, restrict the matching
+  nickname or lift a restriction. Restriction replaces matching active names
+  and applies to future joins and renames. The player remains in the match.
+  Records expire 30 days from the report. The private monitor store holds
+  up to 200 reports including active restrictions. A full or unconfigured
+  store returns an unavailable result. No reporter ID is added to a report.
+
 ## December 1 private player tracking and owner alerts
 
 The user requests arrival/departure history for actual players and private alerts
