@@ -59,6 +59,7 @@ android {
         ]
 
         resValue "string", "appName", target.name
+        resValue "drawable", "connectionMascot", targetName == 'test' ? '@drawable/ic_launcher_test_foreground' : '@drawable/ic_launcher_foreground'
         resValue "string", "launchUrl", target.origin + '/'
         resValue "string", "hostName", new URI(target.origin).host
         resValue "string", "webManifestUrl", target.origin + '/manifest.webmanifest'

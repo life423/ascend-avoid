@@ -1,35 +1,39 @@
 package io.drewclark.ascendavoid;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 public class LauncherActivity extends Activity {
     private WebView game;
-    private AlertDialog connectionError;
+    private View connectionScreen;
+    private boolean pageFailed;
     private OnBackInvokedCallback historyBack;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         game = new WebView(this);
-        game.setBackgroundColor(Color.rgb(0, 27, 52));
+        game.setBackgroundColor(getColor(R.color.arena_background));
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -37,6 +41,21 @@ public class LauncherActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setUseWideViewPort(true);
         game.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                pageFailed = false;
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                // A failed load can also commit Chromium's own error page.
+                if (connectionScreen == null || pageFailed || !isGameUrl(Uri.parse(url))) return;
+                game.setVisibility(View.VISIBLE);
+                ((ViewGroup) connectionScreen.getParent()).removeView(connectionScreen);
+                connectionScreen = null;
+                game.requestFocus();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -58,14 +77,12 @@ public class LauncherActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (!request.isForMainFrame() || isFinishing() || connectionError != null) return;
-                connectionError = new AlertDialog.Builder(LauncherActivity.this)
-                        .setMessage(R.string.connection_error)
-                        .setPositiveButton(R.string.retry, (dialog, which) -> view.reload())
-                        .setNegativeButton(android.R.string.cancel, (dialog, which) -> finish())
-                        .setCancelable(false).create();
-                connectionError.setOnDismissListener(dialog -> connectionError = null);
-                connectionError.show();
+                if (request.isForMainFrame()) showConnectionError();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 500) showConnectionError();
             }
         });
         setContentView(game);
@@ -74,6 +91,28 @@ public class LauncherActivity extends Activity {
             Uri url = getIntent().getData();
             game.loadUrl(isGameUrl(url) ? url.toString() : getString(R.string.launchUrl));
         }
+    }
+
+    private void showConnectionError() {
+        if (isFinishing() || isDestroyed()) return;
+        pageFailed = true;
+        // Hide the failed document from touch, accessibility and display until a new page commits.
+        game.setVisibility(View.INVISIBLE);
+        if (connectionScreen == null) {
+            ViewGroup content = findViewById(android.R.id.content);
+            connectionScreen = getLayoutInflater().inflate(R.layout.connection_screen, content, false);
+            content.addView(connectionScreen);
+        }
+        Button retry = connectionScreen.findViewById(R.id.connection_retry);
+        TextView hint = connectionScreen.findViewById(R.id.connection_hint);
+        if (!retry.isEnabled()) hint.setText(R.string.connection_retry_failed);
+        retry.setText(R.string.retry);
+        retry.setEnabled(true);
+        retry.setOnClickListener(button -> {
+            retry.setEnabled(false);
+            retry.setText(R.string.connection_pending);
+            game.reload();
+        });
     }
 
     private boolean isGameUrl(Uri uri) {
@@ -142,16 +181,16 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        game.saveState(state);
+        // Never restore a cached browser error document after process recreation.
+        if (connectionScreen == null) game.saveState(state);
     }
 
     @Override
     protected void onDestroy() {
-        if (connectionError != null) connectionError.dismiss();
         if (Build.VERSION.SDK_INT >= 33 && historyBack != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(historyBack);
         }
-        ((android.view.ViewGroup) game.getParent()).removeView(game);
+        ((ViewGroup) game.getParent()).removeView(game);
         game.destroy();
         super.onDestroy();
     }
