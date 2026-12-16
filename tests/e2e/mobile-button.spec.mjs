@@ -1,6 +1,53 @@
 import { test, expect } from '@playwright/test';
 import { enterGame } from './helpers/enter-game.mjs';
 
+test('only the overlapping control clears, including the extended joystick knob', async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, 'touch controls');
+  await page.addInitScript(() => localStorage.setItem('ascend.guideSeen', 'true'));
+  await enterGame(page);
+  await page.waitForFunction(() => !!window.game?.currentGameMode?.controls);
+  const frames = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 360; canvas.height = 640;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const Controls = window.game.currentGameMode.controls.constructor;
+    const c = new Controls(canvas);
+    try {
+      c.setInsets({ left: 8, right: 10, bottom: 20, top: 0 });
+      c.stick = { id: 1, originX: 110, originY: 470, x: 110, y: 380 };
+      const view = { x: 900, y: 1200, scale: .5, width: 720, height: 1280 };
+      const stick = c.stickLayout(), action = c.actionLayout();
+      const knobY = stick.y + stick.dy;
+      const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+      const sample = (time, point) => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        c.beginTouchFrame(view, time);
+        if (point) c.revealBody(view.x + (point.x - 180) / view.scale, view.y + (point.y - 320) / view.scale, 8);
+        c.draw(ctx, time, { phase: 'ready' });
+        return {
+          knob: alpha(stick.x, knobY), button: alpha(action.x, action.y + 27),
+          stickRim: alpha(stick.x + stick.knob, knobY), actionRim: alpha(action.x + action.radius, action.y),
+          direction: c.vector(0, 0, 20),
+        };
+      };
+      // Just inside the dragged knob, beyond the base circle even with the clearance margin.
+      return [sample(0), sample(16, { x: stick.x, y: knobY - 20 }), sample(300, action), sample(600)];
+    } finally { c.dispose(); }
+  });
+  const [idle, left, right, clear] = frames;
+  expect(idle.knob).toBeGreaterThan(0);
+  expect(left.knob).toBe(0);
+  expect(left.button).toBe(idle.button);
+  expect(right.knob).toBe(idle.knob);
+  expect(right.button).toBeLessThan(idle.button / 4);
+  expect(clear).toEqual(idle);
+  for (const f of frames) {
+    expect(f.stickRim).toBeGreaterThan(200);
+    expect(f.actionRim).toBeGreaterThan(200);
+    expect(f.direction).toEqual({ x: 0, y: -1 });
+  }
+});
+
 test('mobile action labels are centered as a block with a consistent gap', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'touch button layout');
   await page.addInitScript(() => localStorage.setItem('ascend.guideSeen', 'true'));

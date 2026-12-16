@@ -76,8 +76,13 @@ test('short Help fits, has reachable actions and keeps keyboard focus inside', a
   await expect(dialog.locator('button, input, a[href], [tabindex="0"]').last()).toBeFocused();
   await page.keyboard.press('Tab'); await expect(close).toBeFocused();
   const sound = dialog.getByRole('button', { name: 'Mute sound effects', exact: true });
-  await sound.focus(); await page.keyboard.press('Space');
-  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  if (await page.evaluate(() => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) {
+    await expect(sound).toHaveCount(0);
+  } else {
+    await sound.focus(); await page.keyboard.press('Space');
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  }
   await close.focus();
   await page.screenshot({ path: test.info().outputPath('short-help.png') });
   await page.keyboard.press('Escape'); await expect(dialog).toBeHidden();

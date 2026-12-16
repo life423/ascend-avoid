@@ -14,7 +14,7 @@ async function start(page) {
 }
 async function fills(page) {
   await expect.poll(() => page.evaluate(() => {
-    const c = document.querySelector('canvas'), r = c.getBoundingClientRect(), v = visualViewport;
+    const c = document.querySelector('canvas.game-canvas'), r = c.getBoundingClientRect(), v = visualViewport;
     const s = getComputedStyle(c), root = document.documentElement;
     return Math.max(Math.abs(r.left - v.offsetLeft), Math.abs(r.top - v.offsetTop), Math.abs(r.width - v.width), Math.abs(r.height - v.height), root.scrollWidth - innerWidth, root.scrollHeight - innerHeight, parseFloat(s.borderTopWidth), parseFloat(s.borderRadius));
   })).toBeLessThan(1);
@@ -37,8 +37,15 @@ test('visual viewport changes refit the stage and keep Help usable', async ({ pa
   await page.evaluate(() => window.drawerUI.open());
   const dialog = page.getByRole('dialog', { name: 'Game Menu' });
   await expect(dialog).toBeVisible();
-  const box = await dialog.boundingBox();
-  expect(box.y).toBeCloseTo(20, 0); expect(box.height).toBeCloseTo(page.viewportSize().height - 220, 0);
+  // Small screens have a full-height drawer. The wider layouts use an inset dialog.
+  await expect.poll(() => dialog.evaluate(el => {
+    const box = el.getBoundingClientRect(), { offsetTop, height } = visualViewport;
+    const desktop = matchMedia('(min-width: 1120px)').matches;
+    const inset = desktop ? 24 : matchMedia('(min-width: 740px)').matches ? 16 : 0;
+    const expectedTop = offsetTop + (desktop ? (height - box.height) / 2 : inset);
+    return Math.max(Math.abs(box.top - expectedTop), box.height + 2 * inset - height,
+      inset ? 0 : Math.abs(box.height - height));
+  })).toBeLessThan(0.5);
   await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
   await page.keyboard.press('Escape'); await fills(page);
   await page.evaluate(() => { delete visualViewport.height; delete visualViewport.offsetTop; visualViewport.dispatchEvent(new Event('resize')); });
@@ -70,7 +77,8 @@ test('arena covers the visible viewport through resizing, corners, zoom and knoc
 test('floating controls preserve canvas size and mouse access in focus view', async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'desktop toolbar');
   await page.setViewportSize({ width: 1680, height: 1000 }); await start(page); await fills(page);
-  const before = await page.locator('canvas').boundingBox();
+  const arena = page.getByRole('img', { name: 'Ascend Avoid game', exact: true });
+  const before = await arena.boundingBox();
   await page.getByRole('button', { name: 'Focus view', exact: true }).click();
   await expect(page.locator('.app-header')).toHaveAttribute('aria-hidden', 'true');
   const mouse = page.getByRole('switch', { name: 'Mouse steering', exact: true });
@@ -81,7 +89,7 @@ test('floating controls preserve canvas size and mouse access in focus view', as
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.keyboard.press('f'); await expect(page.getByRole('button', { name: 'Save name', exact: true })).toBeVisible();
-  expect(await page.locator('canvas').boundingBox()).toEqual(before); await fills(page);
+  expect(await arena.boundingBox()).toEqual(before); await fills(page);
   await page.screenshot({ path: test.info().outputPath('floating-toolbar.png') });
   // A desktop window narrower than the toolbar retains the preference in Help.
   await page.setViewportSize({ width: 900, height: 700 });

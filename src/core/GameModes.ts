@@ -1189,6 +1189,7 @@ export class MultiplayerMode extends GameMode {
             ])
         }
         this.lastView = view
+        this.controls?.beginTouchFrame(view, timestamp)
         const leaderId = this.leaderId(state)
         this.inGrace = state.shiftPhase === 'grace'
 

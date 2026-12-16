@@ -759,7 +759,13 @@ The user explicitly corrected a misclicked “too punishing” answer. Their act
 
 ## Mobile action label layout (local follow-up)
 
-INHALE and its PUFF helper are measured as one vertically centered block with an eight-pixel gap. Each line is centered by its actual ink bounds and scales down to fit the circular control. Cooldown, insufficient-breath, loading, queued, fire and spit states use the same centering. The joystick remains unchanged.
+INHALE and its PUFF helper are measured as one vertically centered block with an eight-pixel gap. Each line is centered by its actual ink bounds and scales down to fit the circular control. Cooldown, insufficient-breath, fire and spit states use the same centering.
+
+### Touch visibility (December 16, local prototype)
+
+Keep the joystick visible and preserve both touch areas, stick travel, aiming and tap/hold timing. Draw the knob as a hollow ring and leave a gap in the base outline wherever it would cross the knob. When a creature, flying player or hostile bolt overlaps a control, clear that control’s interior immediately. Use the on-screen pose including camera movement and the dragged knob. Keep the action label and breath ring legible. Restore the tint after a 50 ms pause over 160 ms, or immediately with reduced motion. Gems alone never trigger the fade.
+
+This is a rendering change only. Camera, incoming warnings, matchmaking and combat stay the same. Browser captures can show what the overlay hides. Actual thumb coverage still needs a physical playtest.
 
 
 ## Current follow-up after release 68e1674
