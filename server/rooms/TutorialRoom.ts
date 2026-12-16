@@ -53,7 +53,7 @@ export class TutorialRoom extends GameRoom {
     return super.onAuth(client, options, request);
   }
   onJoin(client: Client, options: { name?: unknown } = {}): void {
-    super.onJoin(client, { ...options, spectator: false });
+    super.onJoin(client, options);
     this.controller.attach(client.sessionId, this.initialLesson, Date.now());
     if (this.sequence) {
       if (this.initialLesson === 'basics') this.controller.startSequence(Date.now());

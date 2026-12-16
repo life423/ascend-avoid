@@ -7,11 +7,15 @@ const { ARENA_RULES, PLAYER_STATE } = GAME_CONSTANTS;
 /** Soft contact permits compression and sliding while both creatures retain steering. */
 export function keepApart(state: GameState, player: PlayerSchema) : void {
   if (player.state !== PLAYER_STATE.ALIVE) return;
+  const radius = player.width / 2;
   state.players.forEach((other) => {
-    if (other === player || other.state !== PLAYER_STATE.ALIVE) return;
+    if (other === player) return;
+    // Contacts can move the current player, so re-read its position for each pair.
+    const otherRadius = other.width / 2;
+    const dx = other.x + otherRadius - (player.x + radius);
+    if (Math.abs(dx) > radius + otherRadius + ARENA_RULES.CONTACT_TOUCH || other.state !== PLAYER_STATE.ALIVE) return;
     // A captive is held where its captor's mouth puts it (see holdCaptive), not pushed off its body
     if (other.capturedBy === player.sessionId || player.capturedBy === other.sessionId) return;
-    const dx = other.x + other.width / 2 - (player.x + player.width / 2);
     const dy = other.y + other.height / 2 - (player.y + player.height / 2);
     const distance = Math.hypot(dx, dy);
     const overlap = (player.width + other.width) / 2 - distance;

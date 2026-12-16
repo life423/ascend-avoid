@@ -5,10 +5,9 @@ import { GameEvents } from '../constants/client-constants';
 import { GAME } from '../../server/constants/gameConstants';
 import { NAME_EVENT, playerName, replaceRestrictedName } from '../core/PlayerName';
 import { FAMILY_CHANGED, publicName, safeNames, visibleName } from '../core/NameSafety';
-import { linkedArenaUnavailable } from '../network/arenaLink';
 import { activeArena } from '../network/activeArena';
 
-export type OnlineSession = { kind: 'play'; spectator?: boolean; roomId?: string } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
+export type OnlineSession = { kind: 'play'; preview?: boolean; roomId?: string } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
 
 export class MultiplayerManager {
     private generation = 0;
@@ -93,7 +92,7 @@ export class MultiplayerManager {
     /** Owner alerts link to the actual public arena; stale links fall back once. */
     private async openPublicArena(client: Client, generation: number): Promise<Room> {
         if (this.session.kind !== 'play') throw new Error('Expected a public arena session');
-        const options = this.session.spectator ? { spectator: true } : { name: this.getPlayerName() };
+        const options = { name: this.getPlayerName() };
         const roomId = this.session.roomId;
         if (roomId) {
             try {
@@ -105,38 +104,40 @@ export class MultiplayerManager {
             }
             if (generation !== this.generation || this.disposed) throw new Error('Obsolete connection');
             this.session.roomId = undefined;
-            linkedArenaUnavailable();
         }
-        return client.joinOrCreate(GAME.ROOM_NAME, options);
+        const room = await client.joinOrCreate(GAME.ROOM_NAME, options);
+        if (roomId && generation === this.generation && !this.disposed) this.eventBus.emit("multiplayer:arenaFallback", {});
+        return room;
     }
 
-    /** Spawn in the room already being watched, and wait for the server's player record. */
-    async joinArena(name: string): Promise<boolean> {
+    /** Only Play may open a public connection from the entry dialog. Wait for a playable snapshot. */
+    async joinArena(): Promise<boolean> {
         if (this.session.kind !== 'play' || !await this.connect()) return false;
         const room = this.room;
         if (!room || this.disposed) return false;
-        if (this.getLocalPlayer()) {
-            this.session.spectator = false;
-            return true;
-        }
-        const joined = await new Promise<boolean>(resolve => {
+        const joined = Boolean(this.getLocalPlayer()) || await new Promise<boolean>(resolve => {
             const finish = (ok: boolean) => {
                 clearTimeout(timer);
                 room.onStateChange.remove(check);
                 room.onLeave.remove(left);
-                removeResult();
                 resolve(ok);
             };
             const check = () => { if (room.state?.players?.has(room.sessionId)) finish(true); };
             const left = () => finish(false);
             const timer = setTimeout(left, 8000);
-            const removeResult = room.onMessage('joinArenaResult', (result: { ok: boolean }) => { if (!result.ok) left(); });
             room.onStateChange(check);
             room.onLeave(left);
-            try { room.send('joinArena', { name: publicName(name) }); } catch { left(); }
         });
-        if (joined && !this.disposed) this.session.spectator = false;
-        return joined && !this.disposed;
+        if (this.disposed || this.room !== room) return false;
+        if (!joined) {
+            this.stopPinging();
+            if (activeArena.room === room) activeArena.room = null;
+            this.room = null;
+            void room.leave();
+            return false;
+        }
+        this.session.preview = false;
+        return true;
     }
 
     /**

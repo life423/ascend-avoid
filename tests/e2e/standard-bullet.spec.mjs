@@ -35,7 +35,8 @@ for (const sourceGems of [12, 100]) test(`standard bullet from ${sourceGems === 
     await page.keyboard.press('Space');
     await page.waitForFunction(id=>{
       const m=window.game.currentGameMode,p=m.multiplayerManager.getState().players.get(id);
-      return p?.flying&&p.width===60&&p.height===60&&m.drawnSizes.get(id)?.size===60;
+      // The flight shell is 50 units. A full captive retains a 60-unit body on landing.
+      return p?.flying && p.width === 50 && p.height === 50 && m.drawnSizes.get(id)?.size === 50;
     },peer.sessionId);
     expect(await page.evaluate(id=>window.game.currentGameMode.multiplayerManager.getState().players.get(id).gems,peer.sessionId)).toBe(Math.min(sourceGems,32));
     await page.screenshot({path:test.info().outputPath(sourceGems===12?'small-source-standard-bullet.png':'large-source-standard-bullet.png'),scale:'css'});

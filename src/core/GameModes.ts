@@ -17,7 +17,7 @@ import { WeaponPlacement } from '../ui/WeaponPlacement'
 import { drawSurge } from '../render/surge'
 import { breathRate } from '../../server/game/airflow'
 import { CameraRig, InhaleFraming, constrainArenaView, type CameraSubject } from '../../server/game/camera'
-import { ArenaPreview, PREVIEW_SHORT_SIDE } from './ArenaPreview'
+import { ArenaPreview } from './ArenaPreview'
 import { loadedTurnStep, turnStep, walk } from '../../server/game/movement'
 import { puffDrift } from '../../server/game/puffImpulse'
 import { constrainArena } from '../../server/game/arenaBoundary'
@@ -508,7 +508,7 @@ let introPlayed = false
 export class MultiplayerMode extends GameMode {
     constructor(game: Game, readonly session: OnlineSession = { kind: 'play' }) { super(game) }
     get isPractice(): boolean { return this.session.kind === 'practice' }
-    private get watchingArena(): boolean { return this.session.kind === 'play' && this.session.spectator === true }
+    private get showingPreview(): boolean { return this.session.kind === 'play' && this.session.preview === true }
     private practiceReset = -1
     cancelInput(preserveMovement = false): void {
         if (!preserveMovement) this.game.inputManager?.reset()
@@ -565,7 +565,7 @@ export class MultiplayerMode extends GameMode {
     emerges = new Map<string, number>()
     /** The camera rig, and the creature's last middle and smoothed velocity it follows */
     private cameraRig = new CameraRig()
-    private arenaPreview = new ArenaPreview()
+    private arenaPreview: ArenaPreview | null = null
     private inhaleFraming = new InhaleFraming()
     private cameraFrom: { x: number; y: number } | null = null
     private cameraVelocity = { x: 0, y: 0 }
@@ -665,7 +665,7 @@ export class MultiplayerMode extends GameMode {
         await super.initialize()
         if (this.disposed) return
         this.game.isMultiplayerMode = true
-        if (this.watchingArena) introPlayed = true // The join dialog is the opening.
+        if (this.showingPreview) introPlayed = true // The join dialog is the opening.
         if (this.isPractice) document.body.classList.remove('intro-playing')
         // Coming from solo: put its game-over screen away; the online world never pauses
         this.game.uiManager?.hideGameOver()
@@ -705,7 +705,6 @@ export class MultiplayerMode extends GameMode {
             this.clockGap = Infinity // a new world has its own clock
             this.predicted = null
             this.camera = null
-            if (this.watchingArena) this.arenaPreview = new ArenaPreview()
             this.resetMotion()
             this.keyboardTurn = null
             this.sentSteer = { x: 2, y: 2 } // force fresh input into the new session
@@ -720,7 +719,7 @@ export class MultiplayerMode extends GameMode {
             this.relicTutorial?.suspend()
             if (this.isPractice && (data.code === 4000 || data.code === 1000)) {
                 this.status = 'closed'; this.game.practiceUI?.connectionClosed()
-            } else this.reconnectSoon()
+            } else if (!this.showingPreview) this.reconnectSoon()
         })
         eventBus.on('multiplayer:relicCometResult', (result: { ok: boolean; reason?: string; requestId?: number }) => {
             if (result.requestId !== this.relicCometRequestId) return
@@ -732,7 +731,7 @@ export class MultiplayerMode extends GameMode {
         eventBus.on(GameEvents.MULTIPLAYER_STATE_UPDATE, (state: SyncedGameState) => {
             if (typeof state?.time !== 'number') return
             const me = this.multiplayerManager?.getLocalPlayer() as SyncedPlayer | undefined
-            if (!this.isPractice && !this.watchingArena && state.relic?.phase !== 'disabled') {
+            if (!this.isPractice && !this.showingPreview && state.relic?.phase !== 'disabled') {
                 this.relicUnlock.update(me, performance.now())
             }
             const damage = me?.weaponDamage ?? 0, knockouts = me?.weaponKnockouts ?? 0
@@ -770,7 +769,7 @@ export class MultiplayerMode extends GameMode {
             if (data?.id === this.multiplayerManager?.localSessionId) { sound.play('parry'); this.addNotice('Suction broken! Move clear.') }
         })
         eventBus.on('multiplayer:surge', (data: { phase?: string }) => {
-            if (!this.watchingArena) sound.play('surge')
+            if (!this.showingPreview) sound.play('surge')
             this.publishActivity(data?.phase === 'warning' ? 'Gem surge incoming — follow the gold marker!' : 'Gem surge! Jackpot in the final seconds.')
         })
         eventBus.on('multiplayer:blast', (data: any) => this.blasts.push({ x: Number(data?.x) || 0, y: Number(data?.y) || 0, radius: Number(data?.radius) || BOMBS.BLAST_RADIUS, at: performance.now() }))
@@ -789,8 +788,8 @@ export class MultiplayerMode extends GameMode {
             this.addNotice(`${this.nameOf(data?.byId, data?.by)} took the jackpot! +${data?.value ?? ''}`, true)
         })
 
-        // Connect in the background; the canvas says so meanwhile
-        this.connect()
+        eventBus.on('multiplayer:arenaFallback', () => this.addNotice('That arena is full or closed. You joined another.'))
+        if (!this.showingPreview) this.connect()
     }
 
     private async connect(): Promise<void> {
@@ -817,6 +816,7 @@ export class MultiplayerMode extends GameMode {
     }
 
     update(inputState: InputState, _deltaTime: number, _timestamp: number): void {
+        if (this.showingPreview) return
         const practice = this.multiplayerManager?.getState()?.practice
         if (this.isPractice && practice?.enabled) {
             const session = this.multiplayerManager?.session
@@ -1140,6 +1140,12 @@ export class MultiplayerMode extends GameMode {
         const { ctx, canvas } = this.game
         if (!ctx || !canvas) return
         const state = this.worldState()
+        if (this.showingPreview) {
+            this.arenaPreview ??= new ArenaPreview()
+            this.lastView = this.arenaPreview.draw(ctx, canvas, timestamp, this.game.joinUI?.previewBounds(), this.game.joinUI?.previewEditing)
+            return
+        }
+        this.arenaPreview = null
         if (!state || !state.worldWidth) {
             this.relicTutorial?.suspend()
             drawMessage(this, ctx, canvas, this.status === 'closed' ? 'Practice paused' : this.status === 'reconnecting' ? 'Reconnecting…' : 'Connecting…', this.isPractice ? 'Your private lesson' : 'Joining the arena')
@@ -1192,7 +1198,7 @@ export class MultiplayerMode extends GameMode {
             canvas.width / 2 - view.x * view.scale,
             canvas.height / 2 - view.y * view.scale
         )
-        drawFloor(this, ctx, state, view)
+        drawFloor(ctx, state, view)
         ctx.save()
         ctx.beginPath()
         traceArena(ctx, 0, 0, state.worldWidth, state.worldHeight)
@@ -1296,7 +1302,7 @@ export class MultiplayerMode extends GameMode {
         const chrome = document.querySelector<HTMLElement>(document.body.classList.contains('bar-hidden') ? '.bar-tab' : '.app-header')?.getBoundingClientRect()
         this.chromeBottom = chrome && chrome.width > 0 ? Math.max(this.hudInsets.top, (chrome.bottom - canvasBox.top) * this.cssScale) : this.hudInsets.top
         this.chromeLeft = chrome && chrome.width > 0 ? (chrome.left - canvasBox.left) * this.cssScale : canvas.width
-        const hud = this.watchingArena ? 0 : this.isPractice ? 1 : this.runIntro(ctx, canvas, timestamp)
+        const hud = this.isPractice ? 1 : this.runIntro(ctx, canvas, timestamp)
         this.weaponPlacement?.update(state, localId, hud <= 0 || !!this.relicCometAim?.isOpen)
         this.relicCometAim?.update(state, localId, Boolean(hud > 0 && me?.relicCometReady &&
             (!this.isPractice || state.practice.lesson === 'asteroid' && ['waiting', 'resolving'].includes(state.practice.phase)) &&
@@ -1384,13 +1390,6 @@ export class MultiplayerMode extends GameMode {
         // The soft-follow rig (game/camera): it leads your movement a little (and your facing, more while
         // inhaling), follows on a spring, and zooms by how big you should look and the threat horizon
         const dt = this.lastRenderAt ? (timestamp - this.lastRenderAt) / 1000 : 0
-        if (this.watchingArena) {
-            const short = Math.min(PREVIEW_SHORT_SIDE, Math.min(state.worldWidth, state.worldHeight))
-            const scale = Math.max(canvas.width / (short * Math.max(1, aspect)), canvas.height / (short / Math.min(1, aspect)))
-            this.lastRenderAt = timestamp
-            return this.arenaPreview.update(state, { width: canvas.width / scale, height: canvas.height / scale, scale },
-                canvasBox, () => this.game.joinUI?.previewBounds(), timestamp, dt, this.game.joinUI?.previewEditing)
-        }
         let subject: CameraSubject | null = null
         if (me && me.state === 'alive') {
             const position = this.predicted ?? me

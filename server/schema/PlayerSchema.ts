@@ -747,12 +747,13 @@ class PlayerSchema extends Schema {
   }
 }
 
-// Fields sent to clients
+// Fields sent to clients. Only continuously changing motion samples use float32 on the wire.
+// Physics still reads full JS numbers. Keep size thresholds, scores and all clocks unchanged.
 type("string")(PlayerSchema.prototype, "sessionId");
 type("number")(PlayerSchema.prototype, "playerIndex");
 type("string")(PlayerSchema.prototype, "name");
-type("number")(PlayerSchema.prototype, "x");
-type("number")(PlayerSchema.prototype, "y");
+type("float32")(PlayerSchema.prototype, "x");
+type("float32")(PlayerSchema.prototype, "y");
 type("number")(PlayerSchema.prototype, "width");
 type("number")(PlayerSchema.prototype, "height");
 type("string")(PlayerSchema.prototype, "state");
@@ -760,7 +761,7 @@ type("number")(PlayerSchema.prototype, "gems");
 type("boolean")(PlayerSchema.prototype, "spawnProtected");
 type("boolean")(PlayerSchema.prototype, "recovering");
 type("boolean")(PlayerSchema.prototype, "sliding");
-type("number")(PlayerSchema.prototype, "facing");
+type("float32")(PlayerSchema.prototype, "facing");
 type("boolean")(PlayerSchema.prototype, "inhaling");
 type("string")(PlayerSchema.prototype, "mouth");
 type("string")(PlayerSchema.prototype, "stealingFrom");
@@ -793,8 +794,8 @@ type("number")(PlayerSchema.prototype, "launchSafeUntil");
 type("number")(PlayerSchema.prototype, "injuredUntil");
 type("number")(PlayerSchema.prototype, "weaponDamage");
 type("number")(PlayerSchema.prototype, "weaponKnockouts");
-type("number")(PlayerSchema.prototype, "movementVx");
-type("number")(PlayerSchema.prototype, "movementVy");
+type("float32")(PlayerSchema.prototype, "movementVx");
+type("float32")(PlayerSchema.prototype, "movementVy");
 type("number")(PlayerSchema.prototype, "flightVx");
 type("number")(PlayerSchema.prototype, "flightVy");
 type("string")(PlayerSchema.prototype, "flightKind");

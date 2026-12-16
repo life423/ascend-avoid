@@ -49,7 +49,6 @@ interface GameConfigInterface {
 // Import our manager classes
 import ParticleSystem from '../entities/ParticleSystem'
 import { sound } from './Sound'
-import { playerName } from './PlayerName'
 import InputManager from '../managers/InputManager'
 import ObstacleManager from '../managers/ObstacleManager'
 import UIManager from '../managers/UIManager'
@@ -290,7 +289,7 @@ export default class Game {
             preserveMovement => { if (this.currentGameMode instanceof MultiplayerMode) this.currentGameMode.cancelInput(preserveMovement) }
         )
 
-        await this.initializeGameMode('spectator')
+        await this.initializeGameMode('preview')
         const offerTutorial = this.practiceUI.offerAtJoin()
         this.joinUI = new JoinUI(async destination => {
             if (destination === 'tutorial') {
@@ -300,11 +299,11 @@ export default class Game {
                     this.practiceUI?.begin('basics')
                     return true
                 }
-                await this.initializeGameMode('spectator')
+                await this.initializeGameMode('preview')
                 return false
             }
             const mode = this.currentGameMode
-            if (!(mode instanceof MultiplayerMode) || !await mode.multiplayerManager?.joinArena(playerName())) return false
+            if (!(mode instanceof MultiplayerMode) || !await mode.multiplayerManager?.joinArena()) return false
             mode.cancelInput()
             if (offerTutorial) this.practiceUI?.skipJoinTutorial()
             return true
@@ -329,7 +328,7 @@ export default class Game {
      * @returns A promise that resolves when the mode is initialized
      */
     async initializeGameMode(
-        mode: 'singlePlayer' | 'multiplayer' | 'practice' | 'spectator', lesson: PracticeLesson = 'basics', sequence = false
+        mode: 'singlePlayer' | 'multiplayer' | 'practice' | 'preview', lesson: PracticeLesson = 'basics', sequence = false
     ): Promise<void> {
         const generation = ++this.modeGeneration
         // Clean up any existing game mode
@@ -347,8 +346,8 @@ export default class Game {
                 case 'multiplayer':
                     this.currentGameMode = new MultiplayerMode(this)
                     break
-                case 'spectator':
-                    this.currentGameMode = new MultiplayerMode(this, { kind: 'play', spectator: true, roomId: requestedArenaRoom() })
+                case 'preview':
+                    this.currentGameMode = new MultiplayerMode(this, { kind: 'play', preview: true, roomId: requestedArenaRoom() })
                     break
 
                 case 'singlePlayer':

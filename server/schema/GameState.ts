@@ -30,7 +30,7 @@ import { updateFlights } from "../systems/flights.js";
 import { botMouth, bombDanger, balanceBots } from "../systems/bots.js";
 import { updateBombs } from "../systems/bombs.js";
 import { updateShift, startGrace, startShift, endShift, fall } from "../systems/shift.js";
-import { collectGems, sprayGems, spreadSettledGems, topUpField } from "../systems/gems.js";
+import { GemPickupGrid, collectGems, sprayGems, spreadSettledGems, topUpField } from "../systems/gems.js";
 import { keepApart } from "../systems/bodies.js";
 import { updateSurges } from "../systems/surges.js";
 import { PinwheelSchema } from "./PinwheelSchema.js";
@@ -39,7 +39,7 @@ import { PINWHEEL } from "../constants/gameConstants.js";
 import { chooseSpawn, SPAWN_RETRY_MS } from '../game/spawnSafety.js';
 import { fanClearOfHole, partClearOfFan, clearGemPoint } from '../game/arenaPlacement.js';
 import { allWeapons } from '../game/weaponKit.js';
-import { arenaClearance, constrainArenaPoint } from '../game/arenaBoundary.js';
+import { arenaClearance, arenaCornerRadius, constrainArenaPoint } from '../game/arenaBoundary.js';
 import { dropRelic, relicReservesHazard, updateRelic } from '../systems/relic.js';
 import { preservesGiantRoutes } from '../game/giantRoutes.js';
 
@@ -65,6 +65,7 @@ const STEER: Record<Direction, { x: number; y: number }> = {
 class GameState extends Schema {
   gustWaves = new MapSchema<GustWaveSchema>();
   private gemSpreadAt = 0;
+  private readonly pickupGrid = new GemPickupGrid();
   players: schema.MapSchema<PlayerSchema>;
   obstacles: schema.ArraySchema<ObstacleSchema>;
   balls: schema.ArraySchema<BallSchema>;
@@ -126,8 +127,6 @@ class GameState extends Schema {
   waveAt: number;
   /** Server-only: bots fill in until this many are playing (the automated test sets 0) */
   botFill: number = BOTS.FILL_TO;
-  /** Server-only: keep a bot-only world running while a visitor watches before joining. */
-  botPreview = false;
   brains = new Map<string, BotBrain>();
   private spawnRetries = new Map<string, number>();
   private readonly openingSpawns = new Set<string>();
@@ -285,15 +284,21 @@ class GameState extends Schema {
 
     const expired: string[] = [];
     const layout = this.shiftPhase === "shift" ? this.layout : null;
+    const width = this.worldWidth, height = this.worldHeight;
+    const inset = Math.max(arenaCornerRadius(width, height), GEMS.RADIUS + 2);
     this.gems.forEach((gem, id) => {
-      if (!gem.update(deltaTime, this.worldWidth, this.worldHeight, now)) {
+      if (!gem.update(deltaTime, width, height, now)) {
         expired.push(id);
         return;
       }
       gem.unlock(now);
-      const bounded = { x: gem.x, y: gem.y };
-      constrainArenaPoint(bounded, this.worldWidth, this.worldHeight, GEMS.RADIUS + 2);
-      if (Math.hypot(bounded.x - gem.x, bounded.y - gem.y) > 1e-6) gem.moveTo(bounded.x, bounded.y);
+      const x = gem.x, y = gem.y;
+      // Inside the straight-sided core, projecting onto the rounded boundary is a no-op.
+      if (x < inset || x > width - inset || y < inset || y > height - inset) {
+        const bounded = { x, y };
+        constrainArenaPoint(bounded, width, height, GEMS.RADIUS + 2);
+        if (Math.hypot(bounded.x - x, bounded.y - y) > 1e-6) gem.moveTo(bounded.x, bounded.y);
+      }
       // During a shift, gems stop at the floor's edge instead of sliding out over the void
       if (layout && !isFloor(layout, gem.x, gem.y)) {
         const spot = closestFloorPoint(layout, gem.x, gem.y, 12);
@@ -335,6 +340,10 @@ class GameState extends Schema {
     });
 
 
+    // Rim locations and the floor are fixed for the whole movement pass.
+    const rims = this.blackHoles.filter(h => this.isFloorAt(h.x, h.y));
+    const pickups = this.players.size > 1 ? this.pickupGrid : undefined;
+    pickups?.rebuild(this);
     this.players.forEach((player) => {
       if (player.state !== PLAYER_STATE.ALIVE) {
         if (now >= player.respawnAt && now >= (this.spawnRetries.get(player.sessionId) ?? 0)) this.spawn(player, now);
@@ -346,10 +355,10 @@ class GameState extends Schema {
       keepApart(this, player);
       if (!player.flying && !player.capturedBy) {
         const routed = slideBlackHoleRims(player, player.tickX - player.width / 2, player.tickY - player.height / 2,
-          this.blackHoles.filter(h => this.isFloorAt(h.x, h.y)), this.worldWidth, this.worldHeight, deltaTime);
+          rims, width, height, deltaTime);
         player.nudge(routed.x - player.x, routed.y - player.y, this.worldWidth, this.worldHeight);
       }
-      collectGems(this, player, now, fromX, fromY);
+      collectGems(this, player, now, fromX, fromY, pickups);
       player.decay(deltaTime, this.worldWidth, this.worldHeight);
       // A skid after a hit never carries anyone off the edge
       if (this.shiftPhase === "shift" && player.recovering && this.layout && !this.isFloorAt(player.x + player.width / 2, player.y + player.height / 2)) {

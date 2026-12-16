@@ -72,7 +72,8 @@ test('actual Play, owner room joining, rename and departure are counted without 
     const guest = await guestContext.newPage();
     const errors = []; guest.on('pageerror', error => errors.push(error.message));
     await guest.goto('/');
-    await guest.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.isConnected());
+    await guest.locator('.join-dialog[open]').waitFor();
+    expect(await guest.evaluate(() => window.game.currentGameMode.multiplayerManager.isConnected())).toBe(false);
     expect((await snapshot(page)).active.filter(session => session.name === name)).toEqual([]);
     const entry = guest.getByRole('dialog', { name: 'Ascend Avoid', exact: true });
     await entry.getByLabel('Public nickname', { exact: true }).fill(name);
@@ -92,11 +93,12 @@ test('actual Play, owner room joining, rename and departure are counted without 
       page.getByRole('link', { name: 'Join their arena', exact: true }).first().click(),
     ]);
     ownerGame = popup;
-    await ownerGame.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.isConnected());
+    await ownerGame.locator('.join-dialog[open]').waitFor();
+    expect(await ownerGame.evaluate(() => window.game.currentGameMode.multiplayerManager.isConnected())).toBe(false);
     expect(new URL(ownerGame.url()).searchParams.get('room')).toBe(joined.roomId);
-    expect(await ownerGame.evaluate(() => window.game.currentGameMode.multiplayerManager.room.id)).toBe(joined.roomId);
     await ownerGame.getByRole('dialog', { name: 'Ascend Avoid', exact: true }).getByLabel('Public nickname', { exact: true }).fill('Owner watcher');
     await playFromEntry(ownerGame);
+    expect(await ownerGame.evaluate(() => window.game.currentGameMode.multiplayerManager.room.id)).toBe(joined.roomId);
     await expect.poll(async () => (await snapshot(page)).online.owner).toBe(1);
     expect((await snapshot(page)).online.arena).toBe(1);
 
@@ -126,9 +128,10 @@ test('actual Play, owner room joining, rename and departure are counted without 
 test('an expired arena link falls back once with clear entry feedback', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ascend.guideSeen', 'true'));
   await page.goto('/?room=expired-arena-link');
-  await page.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.isConnected());
-  await expect(page.locator('.join-status')).toContainText('full or closed');
-  expect(await page.evaluate(() => window.game.currentGameMode.multiplayerManager.room.id)).not.toBe('expired-arena-link');
+  await page.locator('.join-dialog[open]').waitFor();
+  expect(await page.evaluate(() => window.game.currentGameMode.multiplayerManager.isConnected())).toBe(false);
   await playFromEntry(page);
+  expect(await page.evaluate(() => window.game.currentGameMode.multiplayerManager.room.id)).not.toBe('expired-arena-link');
+  expect(await page.evaluate(() => window.game.currentGameMode.notices.some(n => n.text.includes('full or closed')))).toBe(true);
   await page.waitForFunction(() => !!window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer());
 });

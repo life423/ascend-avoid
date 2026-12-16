@@ -61,7 +61,7 @@ for (const identity of identities) {
       const supported = await page.evaluate(() => window.__silentAudioProbe.supported);
       test.skip(browserName === 'webkit' && !supported, 'This WebKit build has no native Web Audio; silence enforcement is verified on Chromium and Firefox');
       expect(supported, 'Silence regression must run with a native Web Audio backend available').toBe(true);
-      await page.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.isConnected() === true);
+      await page.locator('.join-dialog[open]').waitFor();
       await playFromEntry(page);
       await page.waitForFunction(() => !!window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer() && !document.body.classList.contains('intro-playing'));
       const audioControls = page.locator('[data-action="sound"], [data-action="music"]');

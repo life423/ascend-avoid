@@ -128,10 +128,13 @@ export function runTurbine(state: GameState, turbine: TurbineSchema, now: number
   });
   // Loose gems in front of the intake are pulled in; any that reach it (or lie under it) go inside
   const taken: string[] = [];
+  // Include both the intake cone and the entire housing behind its mouth.
+  const extent = Math.max(TURBINE.INTAKE_REACH, 20, 2 * r);
   state.gems.forEach((gem, id) => {
-    if (gem.falling || gem.inFlight()) return;
     const dx = gem.x - mouthX;
+    if (Math.abs(dx) > extent) return;
     const dy = gem.y - mouthY;
+    if (Math.abs(dy) > extent || gem.falling || gem.inFlight()) return;
     const d = Math.hypot(dx, dy);
     if (d < 20 || Math.hypot(gem.x - turbine.x, gem.y - turbine.y) < r) {
       taken.push(id);
