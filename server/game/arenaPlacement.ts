@@ -18,7 +18,13 @@ const holeRadius = (hole: Hole) => Math.max(BLACK_HOLE.RING_RADIUS + 8, hole.rad
 /** Reserve the visible outer ring and the gem's halo, not just their cores. */
 export function gemClearOfHoles(point: Point, holes: Iterable<Hole>): boolean {
   const x = Math.round(point.x), y = Math.round(point.y);
-  return Array.from(holes).filter(blackHoleReservesSpace).every(hole => Math.hypot(x-hole.x,y-hole.y)>=holeRadius(hole)+GEMS.RADIUS*2);
+  for (const hole of holes) {
+    if (!blackHoleReservesSpace(hole)) continue;
+    const clearance = holeRadius(hole) + GEMS.RADIUS * 2;
+    const dx = x - hole.x;
+    if (Math.abs(dx) < clearance && Math.hypot(dx, y - hole.y) < clearance) return false;
+  }
+  return true;
 }
 
 /** Nearby bounded placement for a drop or settled gem; never consume its value. */

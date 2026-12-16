@@ -1,3 +1,4 @@
+import type { Box } from "../game/movement.js";
 import type { GameState } from "../schema/GameState.js";
 import { arenaClearance } from '../game/arenaBoundary.js';
 import { PlayerSchema } from "../schema/PlayerSchema.js";
@@ -48,7 +49,7 @@ export function topUpField(state: GameState, initial = false) : void {
   state.fieldReplenishCredit = Math.min(GEMS.FIELD_REPLENISH_PER_S, state.fieldReplenishCredit + elapsed * GEMS.FIELD_REPLENISH_PER_S);
   if (state.fieldGems >= state.fieldGemTarget || state.gems.size >= GEMS.MAX_GEMS) return;
   if (!initial && state.fieldReplenishCredit < 1) return;
-  const spacing = GEMS.FIELD_SPACING, grid = new Map<string, Point[]>();
+  const spacing = GEMS.FIELD_SPACING, grid = new Map<number, Point[]>();
   const bodies = [...state.players.values()].filter(p => p.state === PLAYER_STATE.ALIVE && !p.capturedBy);
   for (const gem of state.gems.values()) addPoint(grid, gem, spacing);
   while (state.fieldGems < state.fieldGemTarget && state.gems.size < GEMS.MAX_GEMS && (initial || state.fieldReplenishCredit >= 1)) {
@@ -75,14 +76,19 @@ export function topUpField(state: GameState, initial = false) : void {
 }
 
 interface Point { x: number; y: number }
-function addPoint<T extends Point>(grid: Map<string, T[]>, p: T, cell: number): void {
-  const key = `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`;
+// A signed 16-bit column is more than enough even at the smallest spacing, including edge neighbors.
+const pointKey = (x: number, y: number) => x * 65536 + y;
+function addPoint<T extends Point>(grid: Map<number, T[]>, p: T, cell: number): void {
+  const key = pointKey(Math.floor(p.x / cell), Math.floor(p.y / cell));
   const bucket = grid.get(key);
   if (bucket) bucket.push(p); else grid.set(key, [p]);
 }
-function nearPoints<T extends Point>(grid: Map<string, T[]>, p: Point, cell: number): T[] {
+function nearPoints<T extends Point>(grid: Map<number, T[]>, p: Point, cell: number): T[] {
   const x = Math.floor(p.x / cell), y = Math.floor(p.y / cell), result: T[] = [];
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) result.push(...(grid.get(`${x + dx}:${y + dy}`) ?? []));
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const bucket = grid.get(pointKey(x + dx, y + dy));
+    if (bucket) result.push(...bucket);
+  }
   return result;
 }
 
@@ -94,11 +100,13 @@ export function spreadSettledGems(state: GameState): void {
     if (spot) gem.moveTo(spot.x, spot.y);
   }
   const points = [...state.gems.values()].filter(g => g.settled()).map((gem, order) => ({ x: gem.x, y: gem.y, gem, order, pushX: 0, pushY: 0 }));
-  const grid = new Map<string, typeof points>();
+  const grid = new Map<number, typeof points>();
   for (const p of points) addPoint(grid, p, spacing);
   for (const p of points) for (const other of nearPoints(grid, p, spacing)) {
     if (other.order <= p.order) continue;
-    const dx = p.x - other.x, dy = p.y - other.y, d = Math.hypot(dx, dy);
+    const dx = p.x - other.x, dy = p.y - other.y;
+    if (Math.abs(dx) >= spacing || Math.abs(dy) >= spacing) continue;
+    const d = Math.hypot(dx, dy);
     if (d >= spacing) continue;
     const angle = (p.order + other.order * 7) * 2.399963;
     const ux = d > 0 ? dx / d : Math.cos(angle), uy = d > 0 ? dy / d : Math.sin(angle);
@@ -112,8 +120,43 @@ export function spreadSettledGems(state: GameState): void {
   }
 }
 
+// Rebuild only after the last movement of this tick's gems. Pickups remove gems in
+// player order. Traffic spills created later cannot be collected until their pickup delay.
+const CELL = 160;
+export class GemPickupGrid {
+  private readonly cells: string[][] = [];
+  private columns = 0;
+  private rows = 0;
+
+  rebuild(state: GameState): void {
+    this.columns = Math.max(1, Math.ceil(state.worldWidth / CELL));
+    this.rows = Math.max(1, Math.ceil(state.worldHeight / CELL));
+    while (this.cells.length < this.columns * this.rows) this.cells.push([]);
+    for (const cell of this.cells) cell.length = 0;
+    state.gems.forEach((gem, id) => {
+      this.cells[this.row(gem.y) * this.columns + this.column(gem.x)].push(id);
+    });
+  }
+
+  private column(x: number): number { return Math.max(0, Math.min(this.columns - 1, Math.floor(x / CELL))); }
+  private row(y: number): number { return Math.max(0, Math.min(this.rows - 1, Math.floor(y / CELL))); }
+
+  forEachNear(state: GameState, path: Box, visit: (gem: GemSchema, id: string) => void): void {
+    const left = this.column(path.x - GEMS.RADIUS), right = this.column(path.x + path.width + GEMS.RADIUS);
+    const top = this.row(path.y - GEMS.RADIUS), bottom = this.row(path.y + path.height + GEMS.RADIUS);
+    for (let row = top; row <= bottom; row++) {
+      for (let col = left; col <= right; col++) {
+        for (const id of this.cells[row * this.columns + col]) {
+          const gem = state.gems.get(id); // Another player may have collected it this tick.
+          if (gem) visit(gem, id);
+        }
+      }
+    }
+  }
+}
+
 /** Pick up every gem the player is touching */
-export function collectGems(state: GameState, player: PlayerSchema, now: number, fromX = player.x, fromY = player.y) : void {
+export function collectGems(state: GameState, player: PlayerSchema, now: number, fromX = player.x, fromY = player.y, grid?: GemPickupGrid) : void {
   // Everything the player passed over this tick counts, so a skid can't skip a gem
   // (unless they were moved somewhere else entirely, like a respawn)
   const moved = Math.hypot(player.x - fromX, player.y - fromY);
@@ -127,12 +170,15 @@ export function collectGems(state: GameState, player: PlayerSchema, now: number,
       };
   let collected = 0;
   const taken: string[] = [];
-  state.gems.forEach((gem, id) => {
-    if (!gem.touches(path, now, player.sessionId)) return;
+  const who = player.sessionId;
+  const take = (gem: GemSchema, id: string) => {
+    if (!gem.touches(path, now, who)) return;
     collected += gem.value;
     taken.push(id);
     if (!gem.sprayed) state.fieldGems--;
-  });
+  };
+  if (grid) grid.forEachNear(state, path, take);
+  else state.gems.forEach(take);
   if (collected === 0) return;
   taken.forEach((id) => state.gems.delete(id));
   player.setGems(player.gems + collected, state.worldWidth, state.worldHeight);

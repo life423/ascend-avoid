@@ -79,13 +79,16 @@ export function updateInhales(state: GameState, now: number, deltaTime: number) 
     const inCone = (x: number, y: number, extra = 0): number => {
       const dx = x - mouthX;
       const dy = y - mouthY;
+      if (Math.abs(dx) > reach + extra || Math.abs(dy) > reach + extra) return -1;
       const d = Math.hypot(dx, dy);
       if (d > reach + extra) return -1;
       if (d < 1) return d;
       return (dx * fx + dy * fy) / d >= cone ? d : -1;
     };
     state.gems.forEach((gem) => {
-      const d = inCone(gem.x, gem.y);
+      const x = gem.x;
+      if (Math.abs(x - mouthX) > reach) return;
+      const d = inCone(x, gem.y);
       if (d < 1) return;
       const step = Math.min(d, INHALE.PULL_GEMS * deltaTime);
       gem.moveTo(gem.x + ((mouthX - gem.x) / d) * step, gem.y + ((mouthY - gem.y) / d) * step);
@@ -445,6 +448,7 @@ export function exhale(state: GameState, player: PlayerSchema, now: number) : vo
   puffWeaponParts(state, player);
   state.gems.forEach((gem) => {
     const dx = gem.x - mouthX;
+    if (Math.abs(dx) > reach) return;
     const dy = gem.y - mouthY;
     const d = Math.hypot(dx, dy);
     if (d < 1e-6 || d > reach || (dx * fx + dy * fy) / d < cone) return;

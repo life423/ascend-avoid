@@ -56,6 +56,9 @@ the short load tests alone.
 
 ## Local stress results
 
+These measurements are the baseline. See the [CPU and network comparison](ARENA_PERFORMANCE.md)
+for the optimized build, deterministic replay and extra tests at the third arena boundary.
+
 A local Linux server used the production GameRoom logic and a verified cgroup quota of
 0.5 vCPU and 1 GiB, matching the configured Azure Container Apps production allocation.
 Only the test subclass changed the per-room limit. Node 20 clients ran in separate
