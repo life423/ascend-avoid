@@ -271,7 +271,8 @@ for (const ending of ['impact', 'wall', 'timeout']) {
   flier.launch(NOW, 1400, 0, 'old-captor', ending === 'timeout' ? 50 : CANNON.FLIGHT_MS);
   if (ending === 'wall') flier.placeAt(state.worldWidth - CANNON.BULLET_SIZE - 1, 1000);
   if (ending === 'impact') {
-    const target = state.players.get('impact-target')!;
+    const target = state.players.get('impact-target');
+    assert(target, 'impact target spawned');
     flier.placeAt(target.x + target.width / 2 - 300 - CANNON.BULLET_SIZE / 2, target.y + (target.height - CANNON.BULLET_SIZE) / 2);
   }
   let elapsed = 0;

@@ -1,5 +1,5 @@
 import type { SyncedGameState, SyncedPlayer } from '../types/synced';
-import type { PracticeLesson } from '../../server/practice/definitions';
+import { isPracticeLesson, type PracticeLesson } from '../../server/practice/definitions';
 import { Client, Room } from 'colyseus.js';
 import { type EventBus, GameEvents } from '../core/EventBus';
 import { GAME } from '../../server/constants/gameConstants';
@@ -29,22 +29,9 @@ export class MultiplayerManager {
      * Get WebSocket URL based on environment
      */
     private getWebSocketUrl(): string {
-        // Check if we're in production (built version)
-        // Use a more reliable way to detect production
-        const isProd = process.env.NODE_ENV === 'production' ||
-                      (typeof import.meta !== 'undefined' && (import.meta as any).env?.PROD);
-
-        if (isProd) {
-            // In production, use same origin as the page
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const host = window.location.host;
-            console.log(`Production WebSocket URL: ${protocol}//${host}`);
-            return `${protocol}//${host}`;
-        } else {
-            // In development, use localhost:3000
-            console.log('Development WebSocket URL: ws://localhost:3000');
-            return 'ws://localhost:3000';
-        }
+        if (process.env.NODE_ENV !== 'production' && !import.meta.env?.PROD) return 'ws://localhost:3000';
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return protocol + '//' + window.location.host;
     }
 
     connect(): Promise<boolean> {
@@ -154,13 +141,15 @@ export class MultiplayerManager {
         const room = this.room;
         if (this.session.kind === 'play') activeArena.room = room;
         const current = () => this.room === room && !this.disposed;
-        const onMessage = (type: string, handler: (data: any) => void) => room.onMessage(type, data => { if (current()) handler(data); });
+        const onMessage = <T>(type: string, handler: (data: T) => void) => room.onMessage<T>(type, data => {
+            if (current()) handler(data);
+        });
 
-        onMessage('nameAdjusted', data => {
+        onMessage('nameAdjusted', (data: { name: unknown }) => {
             if (!safeNames()) replaceRestrictedName(data.name);
         });
         // Apply visibility before building any toast, knockout cause or feed text.
-        const display = (id: string, name: string) => name && this.session.kind === 'play' ? visibleName(id, name, id === room.sessionId) : name;
+        const display = (id?: string, name?: string) => name && this.session.kind === 'play' ? visibleName(id, name, id === room.sessionId) : name;
 
         // Handle state changes
         this.room.onStateChange((state) => {
@@ -169,7 +158,7 @@ export class MultiplayerManager {
         });
 
         // Handle messages from server
-        onMessage('playerJoined', (data) => {
+        onMessage('playerJoined', (data: { id: string; name: string }) => {
             this.eventBus.emit(GameEvents.PLAYER_JOINED, { ...data, name: display(data.id, data.name) });
         });
 
@@ -184,14 +173,14 @@ export class MultiplayerManager {
 
         // Moments worth showing everyone: who shoved whom off the edge, who took the jackpot
         onMessage('combatReward', (data) => this.eventBus.emit('multiplayer:combatReward', data));
-        onMessage('credit', data => this.eventBus.emit('multiplayer:credit', {
+        onMessage('credit', (data: { byId?: string; by?: string; targetId: string; target: string; struckId?: string; struckName?: string }) => this.eventBus.emit('multiplayer:credit', {
             ...data, by: display(data.byId, data.by), target: display(data.targetId, data.target),
             struckName: display(data.struckId, data.struckName),
         }));
-        onMessage('weaponTheft', data => this.eventBus.emit('multiplayer:weaponTheft', {
+        onMessage('weaponTheft', (data: { byId: string; by: string; fromId: string; from: string }) => this.eventBus.emit('multiplayer:weaponTheft', {
             ...data, by: display(data.byId, data.by), from: display(data.fromId, data.from),
         }));
-        onMessage('jackpot', data => this.eventBus.emit('multiplayer:jackpot', { ...data, by: display(data.byId, data.by) }));
+        onMessage('jackpot', (data: { byId: string; by: string }) => this.eventBus.emit('multiplayer:jackpot', { ...data, by: display(data.byId, data.by) }));
         onMessage('burst', (data) => this.eventBus.emit('multiplayer:burst', data));
         onMessage('impact', (data) => this.eventBus.emit('multiplayer:impact', data));
         onMessage('launch', (data) => this.eventBus.emit('multiplayer:launch', data));
@@ -215,7 +204,6 @@ export class MultiplayerManager {
             if (activeArena.room === room) activeArena.room = null;
             this.stopPinging();
             this.room = null;
-            console.log('Left room:', code);
             this.eventBus.emit(GameEvents.MULTIPLAYER_DISCONNECTED, { code });
             this.client = null;
         });
@@ -224,14 +212,17 @@ export class MultiplayerManager {
     /**
      * Send custom message to server
      */
-    sendMessage(type: string, data: any): void {
+    sendMessage(type: string, data: unknown): void {
         if (!this.room) {
             console.warn('Not connected to room');
             return;
         }
 
         if (this.session.kind === 'practice') {
-            if (type === 'practice:lesson' && data?.lesson) { this.session.lesson = data.lesson; this.session.sequence = false; }
+            if (type === 'practice:lesson' && data && typeof data === 'object' && 'lesson' in data && isPracticeLesson(data.lesson)) {
+                this.session.lesson = data.lesson;
+                this.session.sequence = false;
+            }
             if (type === 'practice:start') { this.session.lesson = 'basics'; this.session.sequence = true; }
         }
         this.room.send(type, data);

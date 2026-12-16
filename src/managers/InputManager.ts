@@ -134,11 +134,6 @@ export default class InputManager {
         if (this.keyMappings.SHOOT.includes(e.key) || e.keyCode === 32) { // 32 is spacebar
             this.keys.shoot = true
         }
-
-        // Debug logging if needed
-        if (window.DEBUG) {
-            console.log('Key down:', e.key, e.keyCode)
-        }
     }
 
     /**
@@ -170,11 +165,6 @@ export default class InputManager {
         // Release shoot key
         if (this.keyMappings.SHOOT.includes(e.key) || e.keyCode === 32) { // 32 is spacebar
             this.keys.shoot = false
-        }
-
-        // Debug logging if needed
-        if (window.DEBUG) {
-            console.log('Key up:', e.key, e.keyCode)
         }
     }
 
@@ -272,31 +262,31 @@ export default class InputManager {
             // Add touch listeners to the button
             element.addEventListener('touchstart', e => {
                 e.preventDefault()
-                ;(this.keys as any)[inputName] = true
+                this.keys[inputName] = true
                 element.classList.add('active')
             })
 
             element.addEventListener('touchend', e => {
                 e.preventDefault()
-                ;(this.keys as any)[inputName] = false
+                this.keys[inputName] = false
                 element.classList.remove('active')
             })
 
             // Also handle mouse events for testing on desktop
             element.addEventListener('mousedown', () => {
-                ;(this.keys as any)[inputName] = true
+                this.keys[inputName] = true
                 element.classList.add('active')
             })
 
             element.addEventListener('mouseup', () => {
-                ;(this.keys as any)[inputName] = false
+                this.keys[inputName] = false
                 element.classList.remove('active')
             })
 
             // Handle case where mouse exits button while pressed
             element.addEventListener('mouseleave', () => {
                 if (element.classList.contains('active')) {
-                    ;(this.keys as any)[inputName] = false
+                    this.keys[inputName] = false
                     element.classList.remove('active')
                 }
             })

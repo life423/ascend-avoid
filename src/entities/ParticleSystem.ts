@@ -3,6 +3,7 @@
  * Uses a pool of pre-allocated particle objects to minimize garbage collection.
  * Converted to TypeScript and moved to entities/ directory.
  */
+import { requireContext2D } from '../render/browserRendering'
 
 // Define interfaces for the particle system
 interface ParticleSystemOptions {
@@ -65,7 +66,7 @@ export default class ParticleSystem {
      */
     constructor(options: ParticleSystemOptions) {
         this.canvas = options.canvas
-        this.ctx = this.canvas.getContext('2d')!
+        this.ctx = requireContext2D(this.canvas)
 
         // Pool settings
         this.poolSize = options.poolSize || 200
@@ -111,22 +112,13 @@ export default class ParticleSystem {
      * @returns A particle object ready for use
      */
     private getParticle(): Particle {
-        // Check if we've hit the maximum active particles
-        if (this.activeParticles.length >= this.maxParticles) {
-            // If we've hit the limit, recycle the oldest particle
-            const oldest = this.activeParticles.shift()!
-            // Reset it before returning
+        // Reuse the oldest active particle first when the effect is at capacity.
+        const oldest = this.activeParticles.length >= this.maxParticles ? this.activeParticles.shift() : undefined
+        if (oldest) {
             this.resetParticle(oldest)
             return oldest
         }
-
-        // Get from pool if available
-        if (this.particlePool.length > 0) {
-            return this.particlePool.pop()!
-        }
-
-        // Create new if pool is empty (should be rare)
-        return this.createParticle()
+        return this.particlePool.pop() ?? this.createParticle()
     }
 
     /**
@@ -293,19 +285,11 @@ export default class ParticleSystem {
         // Update the maximum
         this.maxParticles = maxParticles
 
-        // If we have more active particles than the new maximum,
-        // we need to recycle the excess particles
-        if (this.activeParticles.length > this.maxParticles) {
-            const excessCount = this.activeParticles.length - this.maxParticles
-            console.log(
-                `Recycling ${excessCount} excess particles to meet new limit of ${this.maxParticles}`
-            )
-
-            // Recycle the oldest particles (from the beginning of the array)
-            for (let i = 0; i < excessCount; i++) {
-                const oldestParticle = this.activeParticles.shift()!
-                this.recycleParticle(oldestParticle)
-            }
+        // Recycle the oldest effects first when the particle budget drops.
+        while (this.activeParticles.length > this.maxParticles) {
+            const oldest = this.activeParticles.shift()
+            if (!oldest) break
+            this.recycleParticle(oldest)
         }
 
         // Adjust pool size to match the new maximum (with some buffer)
@@ -322,10 +306,6 @@ export default class ParticleSystem {
         else if (this.particlePool.length > targetPoolSize * 1.5) {
             this.particlePool.length = targetPoolSize
         }
-
-        console.log(
-            `ParticleSystem adjusted to maxParticles=${this.maxParticles}, poolSize=${this.particlePool.length}`
-        )
 
         return this.maxParticles
     }
@@ -352,8 +332,8 @@ export default class ParticleSystem {
      */
     clear(): void {
         // Recycle all active particles back to the pool
-        while (this.activeParticles.length > 0) {
-            this.recycleParticle(this.activeParticles.pop()!)
+        for (let particle = this.activeParticles.pop(); particle; particle = this.activeParticles.pop()) {
+            this.recycleParticle(particle)
         }
     }
 

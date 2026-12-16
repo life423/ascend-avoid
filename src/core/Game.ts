@@ -5,7 +5,7 @@ import Background from '../entities/Background'
 import Player from '../entities/Player'
 import ResponsiveManager from '../managers/ResponsiveManager'
 import TouchControls from '../ui/TouchControls'
-import { ANDROID_FIREFOX_RENDERING } from '../render/browserRendering'
+import { ANDROID_FIREFOX_RENDERING, requireContext2D } from '../render/browserRendering'
 import ParticleSystem from '../entities/ParticleSystem'
 import InputManager from '../managers/InputManager'
 import ObstacleManager from '../managers/ObstacleManager'
@@ -69,11 +69,9 @@ export default class Game {
         const canvas = document.querySelector<HTMLCanvasElement>('.game-canvas, #gameCanvas')
         if (!canvas) throw new Error('Game canvas is missing')
         this.canvas = canvas
-        const context = canvas.getContext('2d', ANDROID_FIREFOX_RENDERING
+        this.ctx = requireContext2D(canvas, ANDROID_FIREFOX_RENDERING
             ? { alpha: false, willReadFrequently: true }
             : { alpha: false })
-        if (!context) throw new Error('2D canvas is unavailable')
-        this.ctx = context
 
         this.scoreElement = document.querySelector(
             '.score-value.current-score'
@@ -472,19 +470,6 @@ export default class Game {
             this.performanceStats.avgFrameTime = sum / (validTimes.length || 1)
             this.performanceStats.maxFrameTime = max
             this.performanceStats.minFrameTime = min === Infinity ? 0 : min
-
-            // Log stats if debug mode is enabled
-            if (this.config.isDebugEnabled()) {
-                console.log(
-                    `Performance: avg=${this.performanceStats.avgFrameTime.toFixed(
-                        2
-                    )}ms, ` +
-                        `min=${this.performanceStats.minFrameTime.toFixed(
-                            2
-                        )}ms, ` +
-                        `max=${this.performanceStats.maxFrameTime.toFixed(2)}ms`
-                )
-            }
         }
     }
 

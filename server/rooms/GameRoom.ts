@@ -26,6 +26,9 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const MESSAGE_BUDGET = { PER_SECOND: 300, BURST: 400, KICK_AFTER_DROPPED: 1500, KICK_WINDOW_MS: 5000 } as const;
 
 /** What a client may send when joining; anything else is ignored */
+type PointMessage = { x?: unknown; y?: unknown };
+type OffsetMessage = { dx?: unknown; dy?: unknown };
+
 interface JoinOptions {
   name?: unknown;
   /** Older clients send the name under this key */
@@ -39,7 +42,7 @@ export class GameRoom extends Room<GameState> {
   private readonly reports = new Map<string, number[]>();
   private stopWatchingNames?: () => void;
 
-  async onCreate(options: any = {}): Promise<void> {
+  async onCreate(options: Record<string, unknown> = {}): Promise<void> {
     await this.configureArena(options);
     this.stopWatchingNames = await this.moderation?.watch(() => {
       for (const client of this.clients) {
@@ -57,7 +60,7 @@ export class GameRoom extends Room<GameState> {
     );
 
     // Where the browser is steering (a direction no longer than 1), whenever it changes
-    this.onMessage("steer", (client, data: any) => {
+    this.onMessage("steer", (client, data: PointMessage) => {
       if (!this.allowMessage(client) || !this.gameplayReady) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
@@ -65,7 +68,7 @@ export class GameRoom extends Room<GameState> {
     });
 
     // Where an inhale is aimed: the creature turns to face it (its eyes give it away)
-    this.onMessage("aim", (client, data: any) => {
+    this.onMessage("aim", (client, data: PointMessage) => {
       if (!this.allowMessage(client) || !this.gameplayReady) return;
       const player = this.state.players.get(client.sessionId);
       if (player && !player.capturedBy) player.aimAt(Number(data?.x) || 0, Number(data?.y) || 0);
@@ -133,14 +136,14 @@ export class GameRoom extends Room<GameState> {
       player?.steer(0, 0);
       if (player) player.captureNeedsRelease = false;
     });
-    this.onMessage("spit", (client, data: any) => {
+    this.onMessage("spit", (client, data: PointMessage) => {
       if (!this.allowMessage(client) || !this.gameplayReady) return;
       const player = this.state.players.get(client.sessionId);
       if (player) this.state.spit(player, Number(data?.x) || 0, Number(data?.y) || 0, Date.now());
     });
 
     // Browsers time their round trip to the server with this, to draw traffic in step with it
-    this.onMessage("ping", (client, data: any) => {
+    this.onMessage("ping", (client, data: { t?: unknown }) => {
       if (!this.allowMessage(client)) return;
       client.send("pong", { t: Number(data?.t) || 0 });
     });
@@ -171,7 +174,7 @@ export class GameRoom extends Room<GameState> {
         // Accelerate only the next retirement; all warning/placement/collision code stays real.
         hole.cycling = true; hole.at = this.state.time;
       });
-      this.onMessage("test:setGems", (client, data: any) => {
+      this.onMessage("test:setGems", (client, data: { count?: unknown }) => {
         playerOf(client)?.resetGems(Number(data?.count) || 0, worldWidth, worldHeight);
       });
       this.onMessage("test:changeGems", (client, data: { delta?: unknown }) => {
@@ -183,17 +186,17 @@ export class GameRoom extends Room<GameState> {
       this.onMessage("test:land", (client) => {
         playerOf(client)?.land();
       });
-      this.onMessage("test:placeGem", (client, data: any) => {
+      this.onMessage("test:placeGem", (client, data: OffsetMessage) => {
         const player = playerOf(client);
         if (!player) return;
         const x = player.x + player.width / 2 + (Number(data?.dx) || 0);
         const y = player.y + player.height / 2 + (Number(data?.dy) || 0);
         this.state.addGem(x, y);
       });
-      this.onMessage("test:moveTo", (client, data: any) => {
+      this.onMessage("test:moveTo", (client, data: PointMessage) => {
         playerOf(client)?.placeAt(Number(data?.x) || 0, Number(data?.y) || 0);
       });
-      this.onMessage("test:trafficHits", (_client, data: any) => {
+      this.onMessage("test:trafficHits", (_client, data: { on?: unknown }) => {
         this.state.trafficHits = data?.on === true;
       });
       this.onMessage("test:parkTraffic", () => {
@@ -205,7 +208,7 @@ export class GameRoom extends Room<GameState> {
         this.state.balls.forEach((ball) => ball.placeAt(worldWidth - 60, worldHeight - 60));
         this.state.comets.forEach((comet) => comet.placeAt(-500, -500));
       });
-      this.onMessage("test:placeObstacle", (client, data: any) => {
+      this.onMessage("test:placeObstacle", (client, data: OffsetMessage & { width?: unknown; height?: unknown; variant?: unknown }) => {
         // Stands the first obstacle still, relative to the player's center
         const player = playerOf(client);
         const obstacle = this.state.obstacles.at(0);
@@ -214,29 +217,29 @@ export class GameRoom extends Room<GameState> {
         const y = player.y + player.height / 2 + (Number(data?.dy) || 0);
         obstacle.placeAt(x, y, Number(data?.width) || 30, Number(data?.height) || 30, Number(data?.variant) || 0);
       });
-      this.onMessage("test:shift", (_client, data: any) => {
+      this.onMessage("test:shift", (_client, data: { phase?: unknown; msLeft?: unknown }) => {
         this.state.forcePhase(String(data?.phase || "grace"), Number(data?.msLeft) || 5000, Date.now());
       });
       this.onMessage("test:jackpot", (client) => {
         const player = playerOf(client);
         if (player) this.state.dropJackpot(player.x + player.width / 2, player.y + player.height / 2, 0);
       });
-      this.onMessage("test:traffic", (_client, data: any) => {
+      this.onMessage("test:traffic", (_client, data: { phase?: unknown }) => {
         // Forces the traffic cycle: "calm", "warning", "wave" or "always"
         this.state.forceTraffic(String(data?.phase ?? ""));
       });
-      this.onMessage("test:face", (client, data: any) => {
+      this.onMessage("test:face", (client, data: { angle?: unknown }) => {
         const player = playerOf(client);
         if (player) {
           player.facing = Number(data?.angle) || 0;
           player.spin = 0;
         }
       });
-      this.onMessage("test:placeTurbine", (_client, data: any) => {
+      this.onMessage("test:placeTurbine", (_client, data: PointMessage & { intake?: unknown; still?: unknown }) => {
         this.state.placeTurbine(Number(data?.x) || 0, Number(data?.y) || 0, Number(data?.intake) || 0, data?.still === true);
       });
       this.onMessage("test:endTurbines", () => this.state.endTurbinesNow());
-      this.onMessage("test:placeBomb", (_client, data: any) => {
+      this.onMessage("test:placeBomb", (_client, data: PointMessage & { fuseMs?: unknown }) => {
         // The first bomb, at (x, y), lit with fuseMs left if given
         this.state.bombs.forEach((bomb, index) => {
           if (index !== 0) return;
@@ -246,34 +249,34 @@ export class GameRoom extends Room<GameState> {
           bomb.explodesAt = Number(data?.fuseMs) > 0 ? this.state.time + Number(data.fuseMs) : 0;
         });
       });
-      this.onMessage("test:placeComet", (client, data: any) => {
+      this.onMessage("test:placeComet", (client, data: OffsetMessage) => {
         // Stands the first comet still, centered relative to the player's center
         const player = playerOf(client);
         const comet = this.state.comets.at(0);
         if (!player || !comet) return;
         comet.placeAt(player.x + player.width / 2 + (Number(data?.dx) || 0), player.y + player.height / 2 + (Number(data?.dy) || 0));
       });
-      this.onMessage("test:placeBall", (client, data: any) => {
+      this.onMessage("test:placeBall", (client, data: OffsetMessage) => {
         // Stands the first ball still, centered relative to the player's center
         const player = playerOf(client);
         const ball = this.state.balls.at(0);
         if (!player || !ball) return;
         ball.placeAt(player.x + player.width / 2 + (Number(data?.dx) || 0), player.y + player.height / 2 + (Number(data?.dy) || 0));
       });
-      this.onMessage("test:protect", (client, data: any) => {
+      this.onMessage("test:protect", (client, data: { ms?: unknown }) => {
         const player = playerOf(client), ms = Number(data?.ms) || 0;
         player?.protectFor(ms, Date.now());
         // A zero-duration test setup must be complete now, even before the next simulation tick.
         // Otherwise an immediate test:hit/injure can be rejected by a transient protection flag.
         if (ms <= 0) player?.dropProtection();
       });
-      this.onMessage("test:breath", (client, data: any) => {
+      this.onMessage("test:breath", (client, data: { stamina?: unknown }) => {
         const player = playerOf(client);
         if (!player) return;
         player.stamina = Math.max(0, Math.min(1, Number(data?.stamina) || 0));
         player.staminaAt = Date.now();
       });
-      this.onMessage("test:stun", (client, data: any) => {
+      this.onMessage("test:stun", (client, data: { ms?: unknown }) => {
         playerOf(client)?.stun(Date.now(), Number(data?.ms) || 500);
       });
       this.onMessage("test:injure", (client) => {
@@ -328,11 +331,13 @@ export class GameRoom extends Room<GameState> {
   protected get gameplayReady(): boolean { return true; }
   protected get presenceMode(): SessionMode { return 'arena'; }
   protected get presenceMonitor(): PlayerMonitor { return playerMonitor; }
-  protected async configureArena(options: any): Promise<void> {
+  protected async configureArena(options: Record<string, unknown>): Promise<void> {
     // The automated test can start a world with no loose gems, so its gem counts stay exact
-    const fieldGems = !IS_PRODUCTION && Number.isInteger(options.testFieldGems) ? options.testFieldGems : undefined;
+    const testInteger = (value: unknown) => !IS_PRODUCTION && typeof value === 'number' && Number.isInteger(value) ? value : undefined;
+    const fieldGems = testInteger(options.testFieldGems);
+    const testBots = testInteger(options.testBots);
     this.setState(new GameState(fieldGems));
-    initializeWeaponSets(this.state, !IS_PRODUCTION && Number.isInteger(options.testBots) ? Number(options.testWeaponSets) || 1 : undefined);
+    initializeWeaponSets(this.state, testBots !== undefined ? Number(options.testWeaponSets) || 1 : undefined);
     // ...and a world where traffic can't hit anyone (the test hits players itself)
     if (!IS_PRODUCTION && options.testCalm === true) this.state.trafficHits = false;
     // ...and one where traffic never goes calm
@@ -342,7 +347,7 @@ export class GameRoom extends Room<GameState> {
     // Arena shifts are off in normal play (SHIFT.ENABLED); a test world can switch them on
     if (!IS_PRODUCTION && options.testShifts === true) this.state.enableShifts();
     // ...and one with no bots
-    if (!IS_PRODUCTION && Number.isInteger(options.testBots)) this.state.botFill = options.testBots;
+    if (testBots !== undefined) this.state.botFill = testBots;
     // Test worlds have no turbines unless they ask: testTurbines true runs them as usual, "manual" places them by hand
     const testRoom = !IS_PRODUCTION && Object.keys(options).some((key) => key.startsWith("test"));
     if (testRoom) {

@@ -5,7 +5,6 @@ import { drawExhaustWind, drawGem, drawIntakeWind, drawTurbineBody, drawTurbineW
 import type { SyncedGameState, SyncedTurbine, SyncedTurbineFlight } from '../types/synced'
 import { inView } from './shared'
 
-/** Gems lying around, and sprayed ones sliding to a stop (eased, like other players) */
 /** Turbines, under the gems and players: warnings, the intake's suction, the exhaust's wind, and the machines */
 export function drawTurbines(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, state: SyncedGameState, timestamp: number) : void {
     if (!state.turbines?.length) return
@@ -33,7 +32,7 @@ export function drawTurbines(mode: MultiplayerMode, ctx: CanvasRenderingContext2
 export function drawTurbineFlights(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, state: SyncedGameState, timestamp: number) : void {
     if (!state.flights?.size) return
     const now = mode.worldNow(state, timestamp)
-    const turbines = new Map<string, any>()
+    const turbines = new Map<string, SyncedTurbine>()
     state.turbines?.forEach((turbine: SyncedTurbine) => turbines.set(turbine.id, turbine))
     const r = TURBINE.BODY_RADIUS
     state.flights.forEach((flight: SyncedTurbineFlight) => {

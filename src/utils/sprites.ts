@@ -2,6 +2,7 @@
  * Advanced sprite system for game entities
  * Modernized and converted to TypeScript
  */
+import { requireContext2D } from '../render/browserRendering';
 
 // Animation frame timing (milliseconds)
 const ANIMATION_SPEED = 200;
@@ -67,7 +68,7 @@ class SpriteManager {
     const canvas = document.createElement('canvas');
     canvas.width = 32;
     canvas.height = 32;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = requireContext2D(canvas);
     
     // Base shape - white rounded square with improved performance
     ctx.fillStyle = 'white';
@@ -163,7 +164,7 @@ class SpriteManager {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 32;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = requireContext2D(canvas);
     
     // Different color gradients for each variant - improved contrast
     let startColor: string, endColor: string, patternColor: string;
@@ -313,7 +314,7 @@ class SpriteManager {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 64;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = requireContext2D(canvas);
     
     // Size increases with frame index
     const size = 10 + (frameIndex * 10);
@@ -379,7 +380,7 @@ class SpriteManager {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = requireContext2D(canvas);
     
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, width, height);

@@ -55,8 +55,11 @@ export class BotProjectileDodge {
     });
     const current = new Set(shots.map(shot => shot.id));
     for (const id of this.noticed.keys()) if (!current.has(id)) this.noticed.delete(id);
-    for (const shot of shots) if (!this.noticed.has(shot.id)) this.noticed.set(shot.id, now);
-    const read = shots.filter(shot => now - this.noticed.get(shot.id)! >= this.reaction);
+    const read = shots.filter(shot => {
+      const since = this.noticed.get(shot.id);
+      if (since === undefined) this.noticed.set(shot.id, now);
+      return now - (since ?? now) >= this.reaction;
+    });
     const confirmed = read.filter(shot => shot !== aim);
     const hit = firstImpact(target, confirmed, horizon) ?? firstImpact(target, read, horizon);
     if (!hit) return;

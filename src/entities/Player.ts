@@ -2,10 +2,11 @@
  * Player class representing the player entity in the game.
  * Updated with TypeScript support and improved collision detection.
  */
+import { requireContext2D } from '../render/browserRendering';
 import { GAME, PLAYER } from '../../server/constants/gameConstants';
 import { getSprite } from '../utils/sprites';
 import { SCALE_FACTOR, BASE_CANVAS_WIDTH, BASE_CANVAS_HEIGHT } from '../utils/utils';
-import { GameObject } from '../types';
+import type { GameObject } from '../types';
 
 export default class Player implements GameObject {
   // Canvas and context
@@ -38,7 +39,7 @@ export default class Player implements GameObject {
    */
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = requireContext2D(canvas);
     
     // Base size that will be scaled
     this.baseWidth = PLAYER.BASE_WIDTH;

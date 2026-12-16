@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 /** Shared client contracts and browser globals. Network types are generated in types/synced.ts. */
 
 export interface GameObject {
@@ -5,7 +7,7 @@ export interface GameObject {
     y: number
     width: number
     height: number
-    update(deltaTime: number, ...args: any[]): void
+    update(time: number, score: number, scalingInfo?: ScalingInfo): void
     render(ctx: CanvasRenderingContext2D, scalingInfo?: ScalingInfo | number): void
 }
 
@@ -57,6 +59,5 @@ declare global {
     interface Window {
         game?: import('./core/Game').default
         drawerUI?: import('./ui/DrawerUI').DrawerUI
-        DEBUG?: boolean
     }
 }

@@ -3,7 +3,8 @@
  * Handles obstacle movement, collision detection, and rendering.
  * Now with TypeScript support.
  */
-import { GameObject } from '../types';
+import { requireContext2D } from '../render/browserRendering';
+import type { GameObject, ScalingInfo } from '../types';
 // Updated import path to match the new structure
 import { OBSTACLE } from '../../server/constants/gameConstants';
 import { randomIntFromInterval, SCALE_FACTOR, BASE_CANVAS_HEIGHT } from '../utils/utils';
@@ -43,7 +44,7 @@ export default class Obstacle implements GameObject {
      */
     constructor(x: number, y: number, width: number, canvas: HTMLCanvasElement) {
         this.canvas = canvas;
-        this.ctx = canvas.getContext('2d')!;
+        this.ctx = requireContext2D(canvas);
         
         // Store base dimensions (unscaled)
         this.baseWidth = width;
@@ -120,7 +121,7 @@ export default class Obstacle implements GameObject {
      * @param score - Current game score (affects speed)
      * @param _scalingInfo - Optional scaling information (not used in this implementation)
      */
-    update(timestamp: number, score: number, _scalingInfo?: any): void {
+    update(timestamp: number, score: number, _scalingInfo?: ScalingInfo): void {
         // On first update, initialize the time
         if (this.lastUpdateTime === 0) {
             this.lastUpdateTime = timestamp;

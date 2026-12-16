@@ -127,7 +127,7 @@ class GameState extends Schema {
   nextShowerAt = 0;
   jackpotDropped = false;
   /** Called with moments worth telling everyone about (who shoved whom off the edge, who took the jackpot) */
-  onEvent: ((type: string, data: any) => void) | null = null;
+  onEvent: ((type: string, data: Record<string, unknown>) => void) | null = null;
   nextPlayerIndex = 0;
   nextGemId = 0;
   /** Loose gems the field keeps topped up to, and how many are out there now */

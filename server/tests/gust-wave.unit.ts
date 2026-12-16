@@ -66,7 +66,8 @@ for (const bot of [false, true]) for (const side of [-1, 1]) {
 {
   const { s, runner, chaser } = scene();
   chaser.placeAt(1100, 960); exhale(s, runner, NOW);
-  const wave = s.gustWaves.get(runner.sessionId)!;
+  const wave = s.gustWaves.get(runner.sessionId);
+  assert(wave, 'gust wave created');
   assert(wave.pushed.has(chaser.sessionId));
   chaser.placeAt(870, 960); const budget = wave.remainingImpulse;
   s.time = EXHALE.WAVE_WRAP_MS; updateGustWaves(s, NOW + s.time);

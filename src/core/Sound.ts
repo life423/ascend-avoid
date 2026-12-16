@@ -44,8 +44,7 @@ class Sound {
         window.dispatchEvent(new Event(SOUND_EVENT));
     }
     private noise: AudioBuffer | null = null;
-    private cannonContact(shatter: boolean): void {
-        const ctx = this.context!;
+    private cannonContact(ctx: AudioContext, shatter: boolean): void {
         const now = ctx.currentTime, duration = shatter ? .28 : .2;
         const body = ctx.createOscillator(), gain = ctx.createGain();
         body.type = 'sine'; body.frequency.setValueAtTime(shatter ? 125 : 105, now);
@@ -70,7 +69,7 @@ class Sound {
         const now = ctx.currentTime;
         if (now - (this.last.get(cue) ?? -10) < (cue === 'gem' ? 0.09 : 0.15)) return;
         this.last.set(cue, now);
-        if (cue === 'cannon' || cue === 'shatter') { this.cannonContact(cue === 'shatter'); return; }
+        if (cue === 'cannon' || cue === 'shatter') { this.cannonContact(ctx, cue === 'shatter'); return; }
         const [from, to, length] = NOTES[cue];
         const oscillator = ctx.createOscillator();
         const volume = ctx.createGain();

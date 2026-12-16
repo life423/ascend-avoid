@@ -133,8 +133,7 @@ function connected(layout: Layout): boolean {
   if (start < 0) return false;
   const seen = new Set<number>([start]);
   const queue = [start];
-  while (queue.length > 0) {
-    const i = queue.pop()!;
+  for (let i = queue.pop(); i !== undefined; i = queue.pop()) {
     const r = Math.floor(i / N);
     const c = i % N;
     for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {

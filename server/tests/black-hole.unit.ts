@@ -7,12 +7,14 @@ import { BLACK_HOLE, WORLD } from '../constants/gameConstants.js';
 const NOW = 100000;
 function setup(bot = false) {
   const s = new GameState(0); s.botFill = 0; s.surgesOn = s.weaponsOn = false; s.setTurbines('off');
-  s.update(0, NOW); s.time = 10000; s.blackHoles.clear(); s.blackHoles.push(new BlackHoleSchema(2100, 2100, 64, 0));
+  s.update(0, NOW); s.time = 10000; s.blackHoles.clear();
+  const hole = new BlackHoleSchema(2100, 2100, 64, 0);
+  s.blackHoles.push(hole);
   const owner = s.addPlayer('owner', 'Shooter', NOW), p = s.addPlayer('prey', 'Prey', NOW);
   owner.placeAt(500, 500); p.setGems(100, 4200, 4200); p.placeAt(1800 - p.width / 2, 2100 - p.height / 2);
   owner.spawnProtected = p.spawnProtected = false; p.isBot = owner.isBot = bot;
-  const events: any[] = []; s.onEvent = (type, data) => { if (type === 'credit') events.push(data); };
-  return { s, owner, p, events };
+  const events: Record<string, unknown>[] = []; s.onEvent = (type, data) => { if (type === 'credit') events.push(data); };
+  return { s, owner, p, events, hole };
 }
 assert.equal(circleEntry(0, 0, 100, 0, 50, 0, 10), .4);
 assert.equal(circleEntry(0, 10, 100, 10, 50, 0, 10), null, 'a tangent misses');
@@ -30,7 +32,7 @@ for (const bot of [false, true]) {
   s.spawn(p, p.respawnAt); assert(p.spawnProtected); assert.equal(p.state, 'alive'); assert.equal(p.shotOwner, '');
 }
 for (const kind of ['walking', 'skid', 'turbine', 'protected', 'warning', 'grace'] as const) {
-  const { s, p, owner } = setup();
+  const { s, p, owner, hole } = setup();
   if (kind === 'walking' || kind === 'skid') {
     if (kind === 'walking') p.setGems(1000000, 4200, 4200);
     p.placeAt(2100 - p.width / 2, 2100 - p.height / 2);
@@ -40,7 +42,7 @@ for (const kind of ['walking', 'skid', 'turbine', 'protected', 'warning', 'grace
   } else {
     p.launch(NOW, 2200, 0, owner.sessionId, 5000, 0, kind === 'turbine' ? 'turbine' : 'missile');
     if (kind === 'protected') p.spawnProtected = true;
-    if (kind === 'warning') s.blackHoles.at(0)!.activeAt = s.time + 1000;
+    if (kind === 'warning') hole.activeAt = s.time + 1000;
     if (kind === 'grace') s.shiftPhase = 'grace';
     updateFlights(s, NOW + 300, .3);
   }
@@ -58,8 +60,9 @@ for (const kind of ['walking', 'skid', 'turbine', 'protected', 'warning', 'grace
   assert.equal(events[0].byId, owner.sessionId, 'original shooter credit survives bounce and disconnect');
 }
 {
-  const { s, p, owner, events } = setup(); s.blackHoles.at(0)!.x = 2400; s.blackHoles.push(new BlackHoleSchema(2100, 2100, 64, 0));
+  const { s, p, owner, events, hole } = setup(); hole.x = 2400; s.blackHoles.push(new BlackHoleSchema(2100, 2100, 64, 0));
   p.launch(NOW, 2200, 0, owner.sessionId, 5000, 0); updateFlights(s, NOW + 300, .3);
+  assert(typeof events[0].x === 'number');
   assert(Math.abs(events[0].x - 2036) < .001, 'nearest crossed core wins regardless of array order');
 }
 for (const before of [false, true]) {
@@ -69,7 +72,7 @@ for (const before of [false, true]) {
   assert.equal(events.some(e => e.how === 'blackhole'), !before, 'a player before the core is struck first; one behind it is safe');
 }
 {
-  const { s, p, owner } = setup(); s.blackHoles.at(0)!.x = 4100;
+  const { s, p, owner, hole } = setup(); hole.x = 4100;
   p.placeAt(3950 - p.width / 2, 2100 - p.height / 2); p.launch(NOW, 2200, 0, owner.sessionId, 5000, 0);
   updateFlights(s, NOW + 300, .3); assert.equal(p.state, 'dead', 'crossing a core before reaching the boundary still counts');
 }

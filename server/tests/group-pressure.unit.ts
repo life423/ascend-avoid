@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import { GameState } from '../schema/GameState.js';
 import { groupPressureScale } from '../game/groupPressure.js';
 import { planTheft, steal, updateInhales } from '../systems/inhale.js';
+import type { PlayerSchema } from '../schema/PlayerSchema.js';
+
+function flows(plan: ReturnType<typeof planTheft>, player: PlayerSchema) {
+  const entries = plan.get(player);
+  assert(entries, 'expected a theft plan for ' + player.sessionId);
+  return entries;
+}
+
 const NOW=100000;
 assert.equal(groupPressureScale([]),1);assert.equal(groupPressureScale([12,0,NaN]),1);
 for(const count of [2,3,10,100]) {
@@ -19,13 +27,13 @@ function setup(count=2, bot=false) {
 }
 for(const bot of [false,true]) {
   const {s,v,thieves:t}=setup(2,bot);
-  const group=planTheft(s,NOW);const rates=t.map(p=>group.get(p)![0].rate);
-  t[1].stopInhale(NOW);const solo=planTheft(s,NOW).get(t[0])![0].rate;
+  const group=planTheft(s,NOW);const rates=t.map(p=>flows(group, p)[0].rate);
+  t[1].stopInhale(NOW);const solo=flows(planTheft(s,NOW), t[0])[0].rate;
   assert(rates[0]+rates[1]>solo && rates[0]+rates[1]<solo*1.6);
   assert(Math.abs(rates[0]-rates[1])<1e-6,'equal connections share the same rate');
-  t[1].startInhale(NOW);t[1].facing=Math.PI;assert.equal(planTheft(s,NOW).get(t[0])![0].rate,solo,'a mis-aimed mouth does not dilute valid theft');
-  t[1].facing=Math.PI*2;t[1].stunned=true;assert.equal(planTheft(s,NOW).get(t[0])![0].rate,solo,'invalid state does not participate');t[1].stunned=false;
-  v.spawnProtected=true;assert.equal(planTheft(s,NOW).get(t[0])!.length,0);v.spawnProtected=false;
+  t[1].startInhale(NOW);t[1].facing=Math.PI;assert.equal(flows(planTheft(s,NOW), t[0])[0].rate,solo,'a mis-aimed mouth does not dilute valid theft');
+  t[1].facing=Math.PI*2;t[1].stunned=true;assert.equal(flows(planTheft(s,NOW), t[0])[0].rate,solo,'invalid state does not participate');t[1].stunned=false;
+  v.spawnProtected=true;assert.equal(flows(planTheft(s,NOW), t[0]).length,0);v.spawnProtected=false;
   t[0].injure(s.time);t[1].stopInhale(NOW);
   assert.equal(planTheft(s,NOW).has(t[0]),false,'an injured attacker cannot contribute outgoing theft');
 }
@@ -46,12 +54,12 @@ assert.deepEqual(payout(false),payout(true),'frozen rates avoid actor-order grow
 {
  const {s,v,thieves:t}=setup(3);t[2].stopInhale(NOW);
  const before=planTheft(s,NOW);for(const p of t)steal(s,p,NOW,.001,before);
- assert(before.get(t[0])!.length&&before.get(t[1])!.length);
+ assert(flows(before, t[0]).length&&flows(before, t[1]).length);
  s.time=7000;s.now=NOW+6000;t[2].startInhale(s.now);
  const plan=planTheft(s,s.now),left=v.gems;
- for(const p of t){assert.equal(plan.get(p)!.length,0,'expiry ends both established and newly arriving theft');steal(s,p,s.now,.1,before);}
+ for(const p of t){assert.equal(flows(plan, p).length,0,'expiry ends both established and newly arriving theft');steal(s,p,s.now,.1,before);}
  assert.equal(v.gems,left,'a group cannot prolong injury or apply an expired frozen plan');
- v.suctionSafeUntil=s.now+1000;assert.equal(planTheft(s,s.now).get(t[0])!.length,0,'recovery protection interrupts the whole group');
+ v.suctionSafeUntil=s.now+1000;assert.equal(flows(planTheft(s,s.now), t[0]).length,0,'recovery protection interrupts the whole group');
 }
 
 console.log('Group pressure: bounded diminishing returns, unchanged solo, valid connections only, frozen fair rates, injury multiplier, body pulls and bot parity pass.');

@@ -10,7 +10,8 @@ function setup() {
  const s=new GameState(0);s.botFill=0;s.weaponsOn=true;s.time=1000;
  const carrier=s.addPlayer('carrier','Carrier',NOW),thief=s.addPlayer('thief','Thief',NOW);
  carrier.placeAt(2000,2000);carrier.facing=0;carrier.spawnProtected=thief.spawnProtected=false;
- spawnWeapon(s,2100,2100,'pinwheel');const w=s.pinwheel,p=w.parts[0]!;
+ spawnWeapon(s,2100,2100,'pinwheel');const w=s.pinwheel,p=w.parts[0];
+ assert(p, 'the set contains a first part');
  w.owner=carrier.sessionId;w.progress=1;w.claimUntil=s.time+18000;
  for(const part of w.parts)part.owner=carrier.sessionId;p.carriedBy=carrier.sessionId;
  updateWeapons(s,.01,NOW);thief.placeAt(p.x-110,p.y-thief.height/2);thief.facing=0;thief.startInhale(NOW);
@@ -48,7 +49,9 @@ for(const interruption of ['aim','range','release','protection','stun','other-bu
 for(const kind of weaponKinds)for(const bot of [false,true]) {
  const {s,w,p,carrier,thief}=setup();w.kind=kind;carrier.isBot=thief.isBot=bot;
  // A loose reserved sibling remains locked, even when a rival stands on it.
- thief.stopInhale(NOW);const sibling=w.parts[1]!;thief.placeAt(sibling.x-thief.width/2,sibling.y-thief.height/2);updateWeapons(s,.01,NOW+310);
+ thief.stopInhale(NOW);const sibling=w.parts[1];
+ assert(sibling, 'the set contains a sibling part');
+ thief.placeAt(sibling.x-thief.width/2,sibling.y-thief.height/2);updateWeapons(s,.01,NOW+310);
  assert.equal(sibling.carriedBy,'');assert.equal(w.owner,carrier.sessionId);
  thief.placeAt(p.x-110,p.y-thief.height/2);thief.facing=0;thief.startInhale(NOW+320);
  updateWeapons(s,(PINWHEEL.PART_THEFT_MS-1)/1000,NOW+969);assert.equal(w.owner,carrier.sessionId,'a fresh attempt cannot use old progress');
