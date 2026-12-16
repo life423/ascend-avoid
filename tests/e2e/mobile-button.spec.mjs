@@ -1,6 +1,64 @@
 import { test, expect } from '@playwright/test';
 import { enterGame } from './helpers/enter-game.mjs';
 
+test('a touch anchors the stick until release and keeps full travel clear of INHALE', async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, 'touch controls');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await enterGame(page);
+  await page.waitForFunction(() => !!window.game?.currentGameMode?.controls);
+  const sample = await page.evaluate(() => {
+    const controls = window.game.currentGameMode.controls;
+    const canvas = controls.canvas, box = canvas.getBoundingClientRect();
+    const fire = (type, id, x, y) => {
+      const target = type === 'pointerdown' ? canvas : window;
+      target.dispatchEvent(new PointerEvent(type, {
+        pointerType: 'touch', pointerId: id, clientX: box.left + x, clientY: box.top + y, cancelable: true,
+      }));
+    };
+    const read = () => {
+      const s = controls.stickLayout(), a = controls.actionLayout();
+      const reach = Math.max(s.radius, Math.hypot(s.dx, s.dy) + s.knob);
+      return {
+        x: s.x * box.width / canvas.width, y: s.y * box.height / canvas.height,
+        direction: controls.vector(0, 0, 20),
+        gap: Math.hypot(a.x - s.x, a.y - s.y) - reach - a.radius,
+        edge: Math.min(s.x, s.y, canvas.height - s.y) - reach,
+      };
+    };
+    const rest = read();
+    fire('pointerdown', 10, 135, 512);
+    const start = read();
+    fire('pointerdown', 11, 290, 550);
+    fire('pointermove', 10, 177, 512);
+    const dragging = read();
+    fire('pointercancel', 11, 290, 550);
+    const stillSteering = read();
+    fire('pointerup', 10, 177, 512);
+    const released = read();
+    fire('pointerdown', 12, 175, 560);
+    fire('pointermove', 12, 217, 560);
+    const near = read();
+    fire('pointermove', 12, 260, 560);
+    const extended = read();
+    fire('pointercancel', 12, 260, 560);
+    fire('pointerdown', 13, 24, 604);
+    fire('pointermove', 13, 0, 640);
+    const corner = read();
+    fire('pointercancel', 13, 0, 640);
+    return { rest, start, dragging, stillSteering, released, near, extended, corner, cancelled: read() };
+  });
+  expect(sample.start).toMatchObject({ x: 135, y: 512, direction: { x: 0, y: 0 } });
+  expect(sample.dragging).toMatchObject({ x: 135, y: 512 });
+  expect(sample.dragging.direction.x).toBeGreaterThan(0);
+  expect(sample.stillSteering).toEqual(sample.dragging);
+  expect(sample.near.direction).toEqual(sample.dragging.direction);
+  expect(sample.extended.direction).toEqual({ x: 1, y: 0 });
+  expect(sample.extended.gap).toBeGreaterThanOrEqual(10);
+  expect(sample.corner.edge).toBeGreaterThanOrEqual(2);
+  expect(sample.released).toEqual(sample.rest);
+  expect(sample.cancelled).toEqual(sample.rest);
+});
+
 test('only the overlapping control clears, including the extended joystick knob', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'touch controls');
   await page.addInitScript(() => localStorage.setItem('ascend.guideSeen', 'true'));

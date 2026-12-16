@@ -49,10 +49,17 @@ test('toolbar clears drawn controls across sizes, safe areas, enlarged text and 
   for (const [width, height] of [[280,568],[320,568],[360,640],[393,852],[412,915],[430,932],[568,320],[667,375],[740,340],[812,375],[915,412],[1024,600],[768,1024],[1280,800],[320,320],[360,280],[568,240]]) {
     await page.setViewportSize({ width, height });
     await test.step(`${width} × ${height}`,()=>clearOfControls(page));
-    if (height < 300) for (const button of await page.locator('.practice-actions button').all()) {
-      await button.focus();
-      await button.evaluate(el=>el.scrollIntoView({block:'nearest',inline:'nearest'}));
-      expect(await button.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit);})).toBe(true);
+    if (height < 300) {
+      const actions = page.getByRole('group', { name: 'Tutorial actions' });
+      for (const name of ['Ready', 'Skip lesson', 'Exit tutorial']) {
+        await expect(actions.getByRole('button', { name, exact: true })).toBeVisible();
+      }
+      // The desktop steering switch is hidden on touch devices.
+      for (const button of await actions.getByRole('button').all()) {
+        await button.focus();
+        await button.evaluate(el=>el.scrollIntoView({block:'nearest',inline:'nearest'}));
+        expect(await button.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit);})).toBe(true);
+      }
     }
     if ([280,412,568,768].includes(width)) await page.screenshot({ path:test.info().outputPath(`clear-${width}x${height}.png`), scale:'css' });
   }
