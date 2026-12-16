@@ -20,12 +20,19 @@ test('a touch anchors the stick until release and keeps full travel clear of INH
       const reach = Math.max(s.radius, Math.hypot(s.dx, s.dy) + s.knob);
       return {
         x: s.x * box.width / canvas.width, y: s.y * box.height / canvas.height,
+        actionX: a.x * box.width / canvas.width, actionY: a.y * box.height / canvas.height,
         direction: controls.vector(0, 0, 20),
         gap: Math.hypot(a.x - s.x, a.y - s.y) - reach - a.radius,
         edge: Math.min(s.x, s.y, canvas.height - s.y) - reach,
       };
     };
     const rest = read();
+    fire('pointerdown', 9, 290, 550);
+    const actionOnly = read();
+    fire('pointercancel', 9, 290, 550);
+    fire('pointerdown', 8, rest.x, rest.y);
+    const homePress = read();
+    fire('pointerup', 8, rest.x, rest.y);
     fire('pointerdown', 10, 135, 512);
     const start = read();
     fire('pointerdown', 11, 290, 550);
@@ -45,8 +52,16 @@ test('a touch anchors the stick until release and keeps full travel clear of INH
     fire('pointermove', 13, 0, 640);
     const corner = read();
     fire('pointercancel', 13, 0, 640);
-    return { rest, start, dragging, stillSteering, released, near, extended, corner, cancelled: read() };
+    return { rest, actionOnly, homePress, start, dragging, stillSteering, released, near, extended, corner, cancelled: read() };
   });
+  // Preserve the original 68px stick radius plus 28px padding on this viewport.
+  expect(sample.rest).toMatchObject({ x: 96, y: 544, actionX: 264, actionY: 544 });
+  expect(sample.actionOnly).toEqual(sample.rest);
+  expect(sample.homePress).toMatchObject({ x: 96, y: 544, direction: { x: 0, y: 0 } });
+  for (const frame of Object.values(sample)) {
+    expect(frame.actionX).toBe(sample.rest.actionX);
+    expect(frame.actionY).toBe(sample.rest.actionY);
+  }
   expect(sample.start).toMatchObject({ x: 135, y: 512, direction: { x: 0, y: 0 } });
   expect(sample.dragging).toMatchObject({ x: 135, y: 512 });
   expect(sample.dragging.direction.x).toBeGreaterThan(0);

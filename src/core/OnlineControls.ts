@@ -22,6 +22,8 @@ export type Breath = { phase: 'ready' } | { phase: 'inhaling'; left: number } | 
 /** How far (px) the joystick's knob travels from its center */
 const STICK_RADIUS = 68
 const MIN_STICK_RADIUS = 40
+const HOME_PADDING = 28
+const CONTROL_GAP = 12
 /** Pushed less than this share of the way, the joystick doesn't steer */
 const DEAD_ZONE = 0.25
 /** The button's radius (px) */
@@ -72,6 +74,8 @@ export class OnlineControls {
     // Minimum visible diameters stay 80px for the stick and 56px for the action.
     private get controlScale(): number { return Math.min(1, (this.canvas.width - this.insets.left - this.insets.right) / 320, (this.canvas.height - this.insets.top - this.insets.bottom) / 480) }
     private get stickRadius(): number { return Math.max(MIN_STICK_RADIUS, STICK_RADIUS * this.controlScale) }
+    // Both controls use the original lower-left joystick inset, even during a drag.
+    private get homeInset(): number { return this.stickRadius + HOME_PADDING }
     private readonly finePointer = window.matchMedia('(pointer: fine)')
     get followsMouse(): boolean { return this.finePointer.matches && mouseControlEnabled() }
     get steeringWithTouch(): boolean {
@@ -86,7 +90,7 @@ export class OnlineControls {
         const stick = this.stick
         if (!stick) {
             const knob = Math.min(28, travel / 2)
-            return { x: left + travel + 28, y: height - bottom - travel - 28,
+            return { x: left + this.homeInset, y: height - bottom - this.homeInset,
                 radius: travel, knob, reach: travel + knob, dx: 0, dy: 0 }
         }
 
@@ -94,7 +98,7 @@ export class OnlineControls {
         // smallest ring would run off the screen or cover the action button.
         const margin = MIN_STICK_RADIUS + 3
         const y = Math.max(top + margin, Math.min(height - bottom - margin, stick.originY))
-        const clearance = action.radius + 12
+        const clearance = action.radius + CONTROL_GAP
         const gapX = Math.sqrt(Math.max(0, (clearance + MIN_STICK_RADIUS) ** 2 - (y - action.y) ** 2))
         const x = Math.max(left + margin, Math.min(stick.originX, width / 2, action.x - gapX))
 
@@ -115,7 +119,13 @@ export class OnlineControls {
 
     private actionLayout() {
         const radius = Math.max(28, BUTTON_RADIUS * this.controlScale)
-        return { x: this.canvas.width - this.insets.right - radius - 24, y: this.canvas.height - this.insets.bottom - radius - 30, radius }
+        const { width, height } = this.canvas
+        const { left, right, bottom } = this.insets
+        const inset = this.homeInset
+        // Mirror the resting stick. On very narrow screens give the two rims room.
+        const minX = left + inset + this.stickRadius + radius + CONTROL_GAP
+        const x = Math.min(width - right - radius - 3, Math.max(width - right - inset, minX))
+        return { x, y: height - bottom - inset, radius }
     }
 
     private touchFrame?: {
