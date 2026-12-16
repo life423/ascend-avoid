@@ -111,6 +111,9 @@ test('menu groups stay together with a full feed, narrow windows and enlarged te
   for (const [width,height,rows,scale] of [[1600,1000,1,1],[1280,720,1,1],[820,1024,2,1],[320,640,3,1],[320,640,3,2]]) {
     await page.setViewportSize({width,height});
     await page.evaluate(scale => { document.documentElement.style.fontSize = scale * 100 + '%'; },scale);
+    // Crossing a breakpoint animates the drawer's transform. Firefox can round
+    // adjacent edges differently mid-transition, so measure the settled layout.
+    await expect.poll(() => menu.evaluate(el => el.getAnimations().length)).toBe(0);
     await expect.poll(() => menu.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height + .1);
     await menu.evaluate(el => {el.scrollTop = 0;});
     const layout = await measure();
