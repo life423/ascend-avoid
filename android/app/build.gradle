@@ -22,9 +22,12 @@ plugins {
 }
 
 def targetName = providers.gradleProperty('ascendTarget').getOrElse('production')
+def ownerBuild = targetName == 'owner'
 def targets = new JsonSlurper().parse(rootProject.file('targets.json'))
-def target = targets[targetName]
-if (!(targetName in ['production', 'test']) || !target) throw new GradleException('Unknown Ascend Avoid target')
+def target = ownerBuild ? targets.production : targets[targetName]
+if (!(targetName in ['production', 'owner', 'test']) || !target) throw new GradleException('Unknown Ascend Avoid target')
+// Keep incremental outputs separate even when switching targets without cleaning.
+layout.buildDirectory.set(layout.projectDirectory.dir("build/${targetName}"))
 if (targetName == 'test' && (target.packageId == targets.production.packageId || target.origin == targets.production.origin)) throw new GradleException('Test target must be isolated')
 def trustedOrigins = [target.origin] + (target.additionalTrustedOrigins ?: [])
 def otherTarget = targets[targetName == 'test' ? 'production' : 'test']
@@ -44,14 +47,21 @@ android {
     namespace "io.drewclark.ascendavoid"
     sourceSets {
         main {
+            java.srcDir ownerBuild ? 'src/owner/java' : 'src/player/java'
             res.srcDir targetName == 'test' ? 'src/testApp/res' : 'src/production/res'
+            if (ownerBuild) res.srcDir 'src/owner/res'
+        }
+        if (ownerBuild) {
+            debug.manifest.srcFile 'src/owner/AndroidManifest.xml'
+            release.manifest.srcFile 'src/owner/AndroidManifest.xml'
+            test.java.srcDir 'src/ownerTest/java'
+            androidTest.java.srcDir 'src/ownerAndroidTest/java'
         }
     }
     defaultConfig {
         applicationId target.packageId
         minSdkVersion 24
         targetSdkVersion 36
-        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         versionCode(target.versionCode as int)
         versionName target.versionName
         manifestPlaceholders = [
@@ -61,8 +71,11 @@ android {
 
         resValue "string", "appName", target.name
         resValue "string", "launchUrl", target.origin + '/'
-        resValue "string", "ownerMonitorOrigin", target.origin
-        resValue "bool", "ownerNativeAlertsAvailable", targetName == 'production' ? 'true' : 'false'
+        if (ownerBuild) {
+            testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+            resValue "string", "ownerMonitorOrigin", target.origin
+            resValue "bool", "ownerNativeAlertsAvailable", 'true'
+        }
         resValue "string", "hostName", new URI(target.origin).host
         resValue "string", "webManifestUrl", target.origin + '/manifest.webmanifest'
         resValue "string", "assetStatements", JsonOutput.toJson(trustedOrigins.collect { origin ->
@@ -92,12 +105,14 @@ android {
     }
 }
 
-dependencies {
-    implementation 'androidx.webkit:webkit:1.18.0'
-    implementation 'com.google.firebase:firebase-messaging:26.0.2'
-    testImplementation 'junit:junit:4.13.2'
-    androidTestImplementation 'androidx.test:runner:1.6.2'
-    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+if (ownerBuild) {
+    dependencies {
+        implementation 'androidx.webkit:webkit:1.18.0'
+        implementation 'com.google.firebase:firebase-messaging:26.0.2'
+        testImplementation 'junit:junit:4.13.2'
+        androidTestImplementation 'androidx.test:runner:1.6.2'
+        androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {

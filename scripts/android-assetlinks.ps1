@@ -1,4 +1,4 @@
-param([ValidatePattern('^([A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}$')][string]$PlaySigningFingerprint, [ValidateSet('production','test')][string]$Target = 'production')
+param([ValidatePattern('^([A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}$')][string]$PlaySigningFingerprint, [ValidateSet('production','owner','test')][string]$Target = 'production', [switch]$ExportOnly)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'android-target.ps1')
 $targetConfig = Get-AndroidTarget -Name $Target
@@ -6,7 +6,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $toolchain = Get-Content -LiteralPath (Join-Path $env:USERPROFILE '.android/ascend-avoid-build/toolchain.json') -Raw | ConvertFrom-Json
 $keyRoot = Join-Path $env:USERPROFILE '.android/ascend-avoid-signing'
 $keyFile = Join-Path $keyRoot 'upload.jks'
-if (-not (Test-Path -LiteralPath $keyFile)) { throw 'Create the upload key by running android-build.ps1 -Configuration Release first.' }
+if (-not (Test-Path -LiteralPath $keyFile)) { throw 'Restore the existing upload key before exporting the certificate.' }
 $password = Import-Clixml -LiteralPath (Join-Path $keyRoot 'password.xml')
 $previousPassword = $env:ASCEND_ANDROID_STORE_PASSWORD
 try {
@@ -21,6 +21,7 @@ try {
     & $keytool -exportcert -rfc -keystore $keyFile -alias ascend-avoid-upload -storepass:env ASCEND_ANDROID_STORE_PASSWORD -file $pem
     if ($LASTEXITCODE -ne 0) { throw 'PEM export failed' }
     $fingerprint = [regex]::Matches((Get-FileHash -LiteralPath $certificate -Algorithm SHA256).Hash, '..').Value -join ':'
+    if ($ExportOnly) { return }
     $publicRoot = Join-Path $repoRoot 'public/.well-known'
     New-Item -ItemType Directory -Force -Path $publicRoot | Out-Null
     $destination = Join-Path $publicRoot $targetConfig.assetlinksFile

@@ -1,0 +1,3 @@
+<resources>
+    <item type="drawable" name="connectionMascot">@drawable/ic_launcher_foreground</item>
+</resources>

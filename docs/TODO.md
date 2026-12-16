@@ -7,6 +7,13 @@ the relic comet, true-scale minimap body outlines, and the
 request inventory is preserved in [TODO_HISTORY.md](TODO_HISTORY.md).
 Historical sections below record earlier checkpoints.
 
+## December 16 · Android release separation
+
+- [x] Preserve [the submitted 1.0.4 player source](ANDROID_RELEASE.md#android-player-104--code-5)
+  and keep the private owner APK separate from player and staging outputs.
+- [ ] Verify a Play-delivered installation and upgrade after approval. Leave the
+  owner's installation intact. Check public availability in the US and Canada.
+
 ## December 16 · phone aiming follow-up
 
 - [x] Investigate aiming a captured player at a rival on a phone. A player

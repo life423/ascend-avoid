@@ -2,7 +2,7 @@ param(
     [ValidateSet('Install','Devices','Pair')][string]$Action = 'Install',
     [ValidatePattern('^\S+:\d{1,5}$')][string]$Address,
     [ValidatePattern('^\S+$')][string]$Serial,
-    [ValidateSet('production','test')][string]$Target = 'production',
+    [ValidateSet('production','owner','test')][string]$Target = 'owner',
     [switch]$SkipBuild
 )
 $ErrorActionPreference = 'Stop'
