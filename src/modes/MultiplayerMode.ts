@@ -8,7 +8,7 @@ import { VISIBILITY_CHANGED } from '../core/NameSafety'
 import type { CombatRewardEvent, CombatRewardEffect } from '../render/combatRewards'
 import type { InputState } from '../types'
 import { EventBus, GameEvents } from '../core/EventBus'
-import { BOMBS, CAMERA, EXHALE, INHALE, LATCH, RELIC, WEAPON_RECIPES } from '../../server/constants/gameConstants'
+import { BOMBS, CAMERA, EXHALE, GAME, INHALE, LATCH, RELIC, WEAPON_RECIPES } from '../../server/constants/gameConstants'
 import { allWeapons } from '../../server/game/weaponKit'
 import { isPracticeLesson } from '../../server/practice/definitions'
 import { sound } from '../core/Sound'
@@ -33,6 +33,13 @@ import { RelicCometAim } from '../ui/RelicCometAim'
 import { RelicTutorial } from '../ui/RelicTutorial'
 
 const RECONNECT_DELAY_MS = 3000
+// Distances between unit vectors. Keep the existing threshold for ordinary inhales.
+const AIM_CHANGE = 0.1
+const FINE_AIM_CHANGE = 0.035 // about 2° during continuous tracking
+const FINE_AIM_INTERVAL_MS = 100
+// PlayerSchema.aimAt normalizes x/y. Signed 16-bit components keep loaded
+// directions within 0.0013° while avoiding two 64-bit floats on the wire.
+const AIM_SCALE = 32767
 /** How long the screen shakes when you're hit */
 const SHAKE_MS = 300
 /** Traffic is drawn at most this far ahead (seconds), in case updates stall */
@@ -79,11 +86,11 @@ export class MultiplayerMode {
     }
     private clearControls(preserveMovement = false): void {
         const captive = this.keyboardTurn?.captive
-        if (this.shotAim) this.facing = { ...this.shotAim }
-        this.shotAim = null
         this.controls?.reset(preserveMovement)
         this.sendSteer({ x: 0, y: 0 })
         this.multiplayerManager?.sendMessage('cancel', {})
+        // Cancel also clears the server's loaded aim. Resend on return to play.
+        if (this.aimedCaptive) this.sentAim = { x: 0, y: 0 }
         this.keyboardTurn = null
         if (captive) this.sendKeyboardTurn(captive, 0)
         this.resetMotion()
@@ -149,11 +156,11 @@ export class MultiplayerMode {
     private aim = { x: 0, y: -1 }
     /** The aim last sent (your eyes turn toward it for everyone), and which way you face */
     private sentAim = { x: 0, y: 0 }
+    private sentAimAt = -Infinity
+    private aimChangedAt = -Infinity
     private aimedCaptive = ''
     private keyboardTurn: { captive: string; direction: TurnDirection; sequence: number } | null = null
     private keyboardTurnSequence = 0
-    /** A loaded touch shot keeps its chosen direction between the aim drag and fire tap. */
-    private shotAim: { x: number; y: number } | null = null
     localFacing = -Math.PI / 2
     /** How fast your creature is turning (radians a second; see turnStep) */
     private localSpin = 0
@@ -214,13 +221,16 @@ export class MultiplayerMode {
         this.game.uiManager?.hideGameOver()
         this.game.gameState = this.game.config.STATE.PLAYING
         // Touch and mouse controls drawn on the canvas; the D-pad and swipes are for solo
-        if (this.game.canvas) this.controls = new OnlineControls(this.game.canvas, () => !!this.relicCometAim?.isOpen)
+        if (this.game.canvas) this.controls = new OnlineControls(
+            this.game.canvas, () => !!this.relicCometAim?.isOpen, () => this.relicCometAim?.stopStick(),
+        )
         this.weaponPlacement = new WeaponPlacement(() => this.multiplayerManager?.sendMessage('placeWeapon', {}))
         if (!this.isPractice) {
             this.relicTutorial = new RelicTutorial(() => this.relicCometAim?.openTutorialAim())
         }
         this.relicCometAim = new RelicCometAim({
             onOpen: () => this.cancelInput(),
+            onClose: () => this.controls?.reset(),
             onFire: point => this.multiplayerManager?.sendMessage('fireRelicComet', {
                 ...point, requestId: ++this.relicCometRequestId,
             }),
@@ -405,6 +415,29 @@ export class MultiplayerMode {
         this.multiplayerManager?.sendMessage('steer', { x, y })
     }
 
+    /** Send directions, never a requested facing. The server still applies the body's turn limits. */
+    private sendAim(aim: { x: number; y: number }, loaded: boolean, now: number): void {
+        const change = Math.hypot(aim.x - this.sentAim.x, aim.y - this.sentAim.y)
+        if (loaded) {
+            if (Math.hypot(aim.x - this.aim.x, aim.y - this.aim.y) >= 1e-6) this.aimChangedAt = now
+            if (change < 1e-6) return
+            const elapsed = now - this.sentAimAt
+            // The first direction of a new capture is immediate. Coalesce subsequent
+            // samples to one per simulation step, always using the latest direction.
+            if ((this.sentAim.x || this.sentAim.y) && elapsed < GAME.STATE_UPDATE_RATE) return
+            // Sample a slow sweep sparingly, but send even a tiny final correction
+            // once the stick settles. Otherwise the server can stay 5° off forever.
+            const settled = now - this.aimChangedAt >= GAME.STATE_UPDATE_RATE
+            const tracking = change >= FINE_AIM_CHANGE && elapsed >= FINE_AIM_INTERVAL_MS
+            if (change <= AIM_CHANGE && !settled && !tracking) return
+        } else if (change <= AIM_CHANGE) return
+        this.sentAim = aim
+        this.sentAimAt = now
+        this.multiplayerManager?.sendMessage('aim', loaded
+            ? { x: Math.round(aim.x * AIM_SCALE), y: Math.round(aim.y * AIM_SCALE) }
+            : aim)
+    }
+
     private resetMotion(): void {
         this.movement.reset()
         this.inhaleHeld = false
@@ -446,7 +479,6 @@ export class MultiplayerMode {
      */
     private moveLocalPlayer(input: InputState): void {
         const now = performance.now()
-        if (this.relicCometAim?.isOpen && this.controls?.steeringWithTouch) this.relicCometAim.close()
         // The button: hold to inhale (taken every frame, so nothing waits for later)
         const events = this.controls?.takeEvents() ?? []
         const editing = !!this.relicCometAim?.isOpen || !!document.activeElement?.matches('input, textarea, [contenteditable="true"]') || !!document.querySelector('.drawer.active') || !!this.game.practiceUI?.modalOpen || !!this.game.joinUI?.isOpen
@@ -454,6 +486,7 @@ export class MultiplayerMode {
         if (this.introPlaying) events.length = 0
         const deltaTime = this.lastMoveAt ? Math.min(0.1, (now - this.lastMoveAt) / 1000) : 0
         this.lastMoveAt = now
+        if (this.relicCometAim?.isOpen) this.relicCometAim.aimWithStick(this.controls?.stickVector, deltaTime)
 
         const state = this.worldState()
         const localId = this.multiplayerManager?.localSessionId
@@ -481,7 +514,10 @@ export class MultiplayerMode {
             this.inhaleHeld = false
             this.multiplayerManager?.sendMessage(event, {})
         }
-        if (cancelled) this.keyboardTurn = null
+        if (cancelled) {
+            this.keyboardTurn = null
+            if (me.gulping) this.sentAim = { x: 0, y: 0 }
+        }
         const keyboardLoaded = Boolean(me.gulping && me.state === 'alive' && !me.flying && !me.capturedBy &&
             this.controls && !this.controls.touchDevice && !this.controls.followsMouse)
         const canTurn = !editing && !this.introPlaying && !cancelled && !me.stunned && !me.sliding && !me.recovering
@@ -495,32 +531,37 @@ export class MultiplayerMode {
         const steer = this.introPlaying || (me.stunned && !me.capturedBy) || editing ? { x: 0, y: 0 } : this.steerVector(input, me, keyboardLoaded)
         this.sendSteer(steer)
         if (me.state !== 'alive') {
-            this.shotAim = null
+            this.controls?.clearShotGesture()
             this.aimedCaptive = ''
             this.predicted = { x: me.x, y: me.y }
             this.resetMotion()
             return
         }
         if (me.gulping !== this.aimedCaptive) {
+            this.controls?.clearShotGesture()
             this.aimedCaptive = me.gulping
-            this.shotAim = null
             this.sentAim = { x: 0, y: 0 } // a different captive cannot inherit the previous shot's aim
         }
-        const touchAim = this.controls?.aimVector()
-        if (me.gulping && touchAim) this.shotAim = { ...touchAim }
         if (!this.predicted) this.predicted = { x: me.x, y: me.y }
-        // A prepared shot remains usable during post-impact knockback, once the brief stun ends.
-        // Movement prediction still follows the server; firing/aiming is independent of walking.
-        if (me.gulping && !me.stunned && !me.flying && !me.capturedBy && (me.sliding || me.recovering)) {
-            const length = Math.hypot(steer.x, steer.y)
-            const aim = touchAim ?? this.shotAim ?? (length > .2 ? { x: steer.x / length, y: steer.y / length } : this.facing)
-            if (!keyboardLoaded && Math.hypot(aim.x - this.sentAim.x, aim.y - this.sentAim.y) > .1) {
-                this.sentAim = { ...aim }; this.multiplayerManager?.sendMessage('aim', aim)
+        const recovering = me.sliding || me.recovering
+        const disabled = me.stunned || me.flying || me.capturedBy
+        // Use the same aim during normal movement and post-impact knockback.
+        if (!disabled && (!recovering || me.gulping)) {
+            const steering = Math.hypot(steer.x, steer.y)
+            const stickAim = me.gulping
+                ? this.controls?.loadedStickAim(steer, steering, this.facing, now, deltaTime) : null
+            const direction = stickAim ?? (steering > 0.2 ? { x: steer.x / steering, y: steer.y / steering } : this.facing)
+            if (!keyboardLoaded && !recovering) this.facing = direction
+            if (!keyboardLoaded && !editing && !cancelled && (this.inhaleHeld || me.gulping)) {
+                this.sendAim(direction, Boolean(me.gulping), now)
             }
+            this.aim = direction
+        }
+        // A prepared shot remains usable during knockback once the brief stun ends.
+        if (me.gulping && !disabled && recovering) {
             for (const event of events) if (event === 'tap' || event === 'inhale') this.multiplayerManager?.sendMessage(event, {})
         }
-        // (caught in a mouth or flying, the server moves you too)
-        if (me.sliding || me.recovering || me.flying || me.capturedBy || me.stunned) {
+        if (recovering || disabled) {
             // Shoved or knocked into a skid: go where the server says, no steering until you've recovered
             this.predicted = {
                 x: this.predicted.x + (me.x - this.predicted.x) * 0.5,
@@ -531,15 +572,6 @@ export class MultiplayerMode {
             return
         }
 
-        const steering = Math.hypot(steer.x, steer.y)
-        if (!keyboardLoaded && steering > 0.2) this.facing = { x: steer.x / steering, y: steer.y / steering }
-        // Walking aims normally; an explicitly aimed touch shot stays independent until firing.
-        this.aim = touchAim ?? this.shotAim ?? (steering > 0.2 ? { x: steer.x / steering, y: steer.y / steering } : { ...this.facing })
-        if (!keyboardLoaded && (this.inhaleHeld || me.gulping) && Math.hypot(this.aim.x - this.sentAim.x, this.aim.y - this.sentAim.y) > 0.1) {
-            // You turn to face your aim, for everyone to see
-            this.sentAim = { ...this.aim }
-            this.multiplayerManager?.sendMessage('aim', { x: this.aim.x, y: this.aim.y })
-        }
         for (const event of events) {
             if (event === 'inhale') {
                 this.inhaleHeld = true

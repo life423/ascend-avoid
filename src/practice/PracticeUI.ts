@@ -9,7 +9,7 @@ import './practice.css';
 import { freeAreas, type Bounds } from './layout';
 
 const LESSON_NAMES: Record<PracticeLesson, string> = { basics: 'Move, grow & capture', combat: 'Aim, hit & finish', defense: 'Escape & recover', blackhole: 'Black-hole shot', weapon: 'Build a weapon', asteroid: 'Launch an asteroid' };
-const descriptions: Record<PracticeLesson, string> = { basics: 'Gather gems and capture a smaller healthy rival.', combat: 'Aim a shot, shatter a smaller rival, then learn an injured finish.', defense: 'Two exercises: Puff & flee, then Escape while injured.', blackhole: 'Capture a rival, then aim a long shot into the core.', weapon: 'Three matching parts. One automatic weapon.', asteroid: 'Start large. Hook the relic, drag it across the map to the relay, then launch an asteroid.' };
+const descriptions: Record<PracticeLesson, string> = { basics: 'Gather gems and capture a smaller healthy rival.', combat: 'Hit a still rival, try a moving shot and finish an injured rival.', defense: 'Two exercises: Puff & flee, then Escape while injured.', blackhole: 'Capture a rival, then aim a long shot into the core.', weapon: 'Three matching parts. One automatic weapon.', asteroid: 'Start large. Hook the relic, drag it across the map to the relay, then launch an asteroid.' };
 const defenseStages: Record<string, string> = { 'rear-cover': 'Puff & flee', 'injured-escape': 'Escape while injured' };
 const DESKTOP_LOADED_AIM = 'Hold A/D or Left/Right to turn, or use the cursor in Mouse mode.';
 export class PracticeUI {
@@ -181,13 +181,16 @@ export class PracticeUI {
       ? 'Movement still works while injured. Inhale and puff are blocked until your shell heals. A shot already held can still be fired.'
       : 'A split shell exposes gems. Inhale steals them: you grow and the rival shrinks. Move close for a mouth finish once you are 1.3× wider.';
     this.panel.dataset.phase = view.phase;
-    this.panel.innerHTML = `<div class="practice-heading"><button type="button" data-do="open" aria-label="Choose any lesson">${LESSON_NAMES[lesson]} <span aria-hidden="true">⌄</span></button><span>${completed ? 'Finished' : `${Math.min(view.passed + 1, view.total)} / ${view.total}`}</span></div><p class="practice-instruction" role="status">${instruction}</p>${active && view.feedback ? `<p class="practice-feedback">${view.feedback}</p>` : ''}${view.failures >= 2 && active ? `<p class="practice-hint">${this.hint(view)}</p>` : ''}${injury ? `<details${detailOpen ? ' open' : ''}><summary>About injury</summary><p>${injuryText}</p></details>` : ''}${this.lessonActions(view, completed)}`;
+    this.panel.innerHTML = `<div class="practice-heading"><button type="button" data-do="open" aria-label="Choose any lesson">${LESSON_NAMES[lesson]} <span aria-hidden="true">⌄</span></button><span>${completed ? 'Finished' : `${Math.min(view.passed + 1, view.total)} / ${view.total}`}</span></div><p class="practice-instruction" role="status">${instruction}</p>${active && view.feedback ? `<p class="practice-feedback">${view.feedback}</p>` : ''}${view.failures >= 2 && active && view.stage !== 'lead' ? `<p class="practice-hint">${this.hint(view)}</p>` : ''}${injury ? `<details${detailOpen ? ' open' : ''}><summary>About injury</summary><p>${injuryText}</p></details>` : ''}${this.lessonActions(view, completed)}`;
   }
   private soundButton(): string { return GAME_AUDIO_AVAILABLE ? `<button type="button" data-do="sound" data-action="sound" aria-label="Mute sound effects" aria-pressed="${sound.muted}">Effects ${sound.muted ? 'off' : 'on'}</button>` : ''; }
   private musicButton(): string { return GAME_AUDIO_AVAILABLE ? `<button type="button" data-do="music" data-action="music" aria-label="Background music" aria-pressed="${music.enabled}">Music ${music.enabled ? 'on' : 'off'}</button>` : ''; }
   private lessonActions(view: SyncedPractice, completed: boolean): string {
     const primary = view.phase === 'ready' ? '<button type="button" data-do="ready" class="practice-primary">Ready</button>' : view.lesson === 'asteroid' && view.stage === 'strike' && view.phase === 'waiting' && view.cue !== 'inbound' ? '<button type="button" data-do="aim-asteroid" class="practice-primary">Aim asteroid</button>' : '';
-    const rest = (completed ? '<button type="button" data-do="exit" class="practice-primary">Play now</button><button type="button" data-do="open">Other lessons</button>' : '<button type="button" data-do="skip">Skip lesson</button>') + `<button type="button" data-do="exit">Exit tutorial</button>${this.soundButton()}${this.musicButton()}${this.mouseButton()}`;
+    const skip = view.stage === 'lead'
+      ? `<button type="button" data-do="skip-shot"${view.phase === 'waiting' ? '' : ' disabled'}${view.failures >= 3 ? ' class="practice-primary"' : ''}>Skip shot</button>`
+      : '<button type="button" data-do="skip">Skip lesson</button>';
+    const rest = (completed ? '<button type="button" data-do="exit" class="practice-primary">Play now</button><button type="button" data-do="open">Other lessons</button>' : skip) + `<button type="button" data-do="exit">Exit tutorial</button>${this.soundButton()}${this.musicButton()}${this.mouseButton()}`;
     return `<div class="practice-actions" role="group" aria-label="Tutorial actions">${this.touch ? rest + primary : primary + rest}</div>`;
   }
   private mouseButton(): string { return `<button type="button" data-do="mouse" data-action="mouse" role="switch" aria-label="Mouse steering" aria-checked="${mouseControlEnabled()}">Steering <span>${mouseControlEnabled() ? 'Mouse' : 'Keyboard'}</span></button>`; }
@@ -202,17 +205,22 @@ export class PracticeUI {
       if (v.stage === 'tow') return `${v.phase === 'ready' ? 'Press Ready. ' : ''}Follow the cyan arrow. Tow past RELAY.`;
       if (v.phase === 'ready') return 'Relic delivered. Press Ready, then open Aim asteroid and target the marked rival.';
       return v.cue === 'inbound' ? 'Asteroid launched. Watch the warning ring, then the impact on your practice rival.'
-        : this.touch ? 'Relic delivered. Tap Aim asteroid, choose TARGET on the map, then tap Launch asteroid.'
+        : this.touch ? 'Tap Aim asteroid. Use the joystick or touch the map to aim at TARGET, then tap Launch asteroid.'
         : 'Relic delivered. Open Aim asteroid. Use WASD/arrows to aim at TARGET, then press Space or Enter. You can also click the target.';
     }
     if (v.lesson === 'basics') return v.stage === 'grow' ? (this.touch ? 'Drag anywhere on the left half to move. Collect all four gems.' : 'Use WASD or arrows in Keyboard mode. In Mouse mode, follow the cursor. Gather gems and slide past the soft body.')
       : `${hold} toward the smaller healthy rival to capture it.`;
     if (v.lesson === 'combat') {
       if (v.stage === 'aim' && ['ready'].includes(v.phase)) return (this.touch
-        ? 'Read first: drag on the right to aim, then lift before firing. Your captive waits here.'
+        ? 'Use the left stick to move and aim. Your captive waits here.'
         : `${DESKTOP_LOADED_AIM} Release the turn key to keep the angle, then tap Space to fire. Your captive waits here.`) + ' Press Ready to begin.';
-      if (v.stage === 'aim') return this.touch ? 'Full cheeks: a shot is ready. Drag on the right to aim through the outlined rival. Do not fire yet.' : `${DESKTOP_LOADED_AIM} Aim through the outlined rival. Do not fire yet.`;
-      if (v.stage === 'shatter') return `Aim set. You are over 20% wider. ${this.touch ? 'Lift your aiming thumb' : 'Keep that angle'}, then ${fire} to shatter the rival.`;
+      if (v.stage === 'aim') return this.touch ? 'Nudge the left stick toward the outlined rival. Line up the gold arrow before firing.' : `${DESKTOP_LOADED_AIM} Aim through the outlined rival. Do not fire yet.`;
+      if (v.stage === 'shatter') return `Aim set. ${this.touch ? 'Lift your left thumb to keep your aim' : 'Keep that angle'}, then ${fire}.`;
+      if (v.stage === 'lead') {
+        if (v.failures === 0) return `Aim a little ahead of the moving rival, then ${fire}.`;
+        const cue = v.failures >= 2 ? 'The rival is slower now.' : 'Try again.';
+        return `${cue} Aim for the gold ring just ahead, then ${fire}.`;
+      }
       if (v.stage === 'wound') return `This larger rival will survive. Aim, then ${fire} to expose its gems.`;
       if (v.cue === 'recovering') return 'The split shell shows exposed gems. Move closer while the mint recovery ring fades.';
       if (v.stage === 'approach') return 'The split shell shows exposed gems. Move toward the injured rival.';
@@ -235,7 +243,7 @@ export class PracticeUI {
       : 'Use the asteroid map, not inhale. A missed strike restores the asteroid you earned by delivering the relic.';
     if (v.lesson === 'defense') return v.stage === 'injured-escape' ? 'Use movement only. Smaller bodies can outrun the larger pursuer; wait for the cracks to close.' : 'Use a quick tap, not a hold. The puff wraps behind you and shoves once. Both players can still move, so keep fleeing.';
     if (v.stage === 'finish') return 'Keep the cracked rival in front. Move closer while inhaling; theft makes the size gap work for you.';
-    if (['aim', 'shatter', 'wound', 'shoot'].includes(v.stage)) return this.touch ? 'Drag on the right, lift, then tap FIRE. Aim through the center.' : `${DESKTOP_LOADED_AIM} Release Space before tapping it again.`;
+    if (['aim', 'shatter', 'wound', 'shoot'].includes(v.stage)) return this.touch ? 'Aim with the left stick. Lift to keep that direction, then tap FIRE.' : `${DESKTOP_LOADED_AIM} Release Space before tapping it again.`;
     return 'Follow the single outlined target. Only this step needs another try.';
   }
   open = (): void => {
@@ -273,6 +281,12 @@ export class PracticeUI {
         break;
       case 'close': this.close(); break;
       case 'exit': this.stop(); this.exit(); break;
+      case 'skip-shot':
+        if (this.view?.stage === 'lead' && this.view.phase === 'waiting') {
+          this.cancel();
+          this.command('practice:skip-shot', { attempt: this.view.attempt });
+        }
+        break;
       case 'skip':
         if (this.view && isPracticeLesson(this.view.lesson)) { this.cancel(); this.store.mark(this.view.lesson, 'skipped'); this.command('practice:skip', { attempt: this.view.attempt }); if (!this.view.sequence) this.open(); }
         else { this.stop(); this.exit(); }

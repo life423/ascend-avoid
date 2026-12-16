@@ -300,8 +300,16 @@ test('tow a relic, aim on the arena map, and warn another player before impact',
     await expect(dialog.getByRole('button', { name: 'Fire comet' })).toBeEnabled();
     if (menuVisible) await expect(menu).toBeHidden();
     if (hasTouch) {
+      await map.tap({ position: mapPosition(await map.boundingBox(), 2100, 2100) });
+      const before = (await read(page)).center;
       await input.move(-1, 0);
-      await expect(dialog).toBeHidden();
+      await expect.poll(() => page.evaluate(() => window.game.currentGameMode.relicCometAim.target.x)).toBeLessThan(1900);
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      // A thumb still held at cancellation must not carry movement into play.
+      await page.waitForTimeout(250);
+      const after = (await read(page)).center;
+      expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(2);
       await input.stop();
     } else {
       await page.keyboard.press('KeyD');
@@ -364,6 +372,64 @@ test('tow a relic, aim on the arena map, and warn another player before impact',
     await input.close();
     await observer.close();
   }
+});
+
+test('the touch stick and map share one target until the player explicitly fires', async ({ page, browserName, hasTouch }) => {
+  test.skip(!hasTouch, 'touch aim');
+  await join(page);
+  await send(page, 'test:clearHoles');
+  await stagePlayer(page, { x: 2900, y: 1150 }, 33_000, 1100);
+  await send(page, 'test:face', { angle: 0 });
+  await send(page, 'test:placeRelic', { x: 2100, y: 1150, relayX: 2100, relayY: 1150 });
+  await expect.poll(async () => (await read(page)).ready).toBe(true);
+  await page.getByRole('button', { name: 'Aim relic comet' }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Relic comet' });
+  const map = dialog.getByRole('group', { name: 'Arena map' });
+  const box = await map.boundingBox();
+  const target = () => page.evaluate(() => window.game.currentGameMode.relicCometAim.target);
+  const before = await read(page);
+  const input = await practiceInput(page, browserName, hasTouch);
+  try {
+    await map.tap({ position: mapPosition(box, 2100, 2100) });
+    const tap = await target();
+    await input.move(-.45, 0);
+    await expect.poll(async () => (await target()).x).toBeLessThan(tap.x - 80);
+    await input.stop();
+    await expect(dialog.getByRole('status')).toContainText('Target');
+    const stopped = await target();
+    expect(stopped.y).toBeCloseTo(tap.y, 2);
+    await page.waitForTimeout(180);
+    expect(await target()).toEqual(stopped);
+    await expectVisibleReticle(map, mapPosition(box, stopped.x, stopped.y));
+    await input.move(0, 1);
+    await expect.poll(async () => (await target()).y).toBeGreaterThan(stopped.y + 120);
+    // A second finger drags the map while the first is holding the stick.
+    for (const [type, x] of [['pointerdown', 2100], ['pointermove', 1400], ['pointerup', 1400]]) {
+      const p = mapPosition(box, x, 1800);
+      await map.dispatchEvent(type, { pointerId: 75, pointerType: 'touch', button: 0, clientX: box.x + p.x, clientY: box.y + p.y });
+      expect(Math.abs((await target()).x - x)).toBeLessThan(25);
+    }
+    const dragged = await target();
+    await page.waitForTimeout(200);
+    expect(await target()).toEqual(dragged);
+    await expect(dialog).toBeVisible();
+    expect((await read(page)).strike.phase).toBe('idle');
+    // Retouch immediately, even if there is no animation frame between gestures.
+    await input.stop();
+    await input.move(1, 0);
+    await expect.poll(async () => (await target()).x).toBeGreaterThan(dragged.x + 100);
+    await input.stop();
+    const final = await target();
+    await page.screenshot({ path: test.info().outputPath('stick-aim.png'), scale: 'css' });
+    const after = await read(page);
+    expect(Math.hypot(after.center.x - before.center.x, after.center.y - before.center.y)).toBeLessThan(2);
+    expect(after.ready).toBe(true);
+    await dialog.getByRole('button', { name: 'Fire comet' }).tap();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await read(page)).strike.phase).toBe('inbound');
+    const strike = (await read(page)).strike;
+    expect(Math.hypot(strike.x - final.x, strike.y - final.y)).toBeLessThan(2);
+  } finally { await input.close(); }
 });
 
 test('shows a hostile comet warning, preserves the charge and draws one expanding impact ripple', async ({ page, context, hasTouch }) => {

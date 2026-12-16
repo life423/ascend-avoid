@@ -1,4 +1,4 @@
-import { drawMinimap } from '../../src/render/hud';
+import { drawMinimap } from '../../src/render/minimap';
 import { drawWeapons } from '../../src/render/weapons';
 import { WEAPON_OWNERSHIP, drawOwnership } from '../../src/render/weaponOwnership';
 import { orbitalPosition } from '../../server/game/weaponKit';

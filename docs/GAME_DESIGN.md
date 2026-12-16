@@ -181,6 +181,38 @@ in the same way as human names, without a robot icon or another bot-only badge.
 The leader's crown and gem total still identify the leader. This is a rendering
 change; bot identity and shared gameplay rules are unchanged.
 
+## December 16 · aiming a captured rival
+
+A small adjustment to a loaded shot must reach the server even if it falls
+below the normal inhale threshold. Coalesce rapid changes and send the settled
+direction once. The server turns each creature at its size-dependent rate and launches along
+its current facing. [Local trials and traffic measurements](TOUCH_AIM_RESEARCH.md).
+
+On touch, loaded left-stick aim starts at 29.4% of stick travel.
+Compact sticks soften rapid back-and-forth motion near the
+center. Keep initial movement and deliberate turns direct. Full-size
+sticks and ordinary movement retain their response.
+
+The player's latest decision replaces split aiming. The **left stick moves
+and aims** in regular mobile play and practice. It starts at the touch on the
+left half, returns home on release and keeps the last aiming direction until
+the player steers again. The right half handles actions only. Even a large
+swipe during an inhale or FIRE press cannot turn the creature or store an
+override. A loaded tap can drift up to 24 canvas units in 180 ms. A larger
+swipe cancels the tap. The asteroid map retains its separate drag input.
+
+The first practice shot teaches this with the existing gold guide. A second,
+optional shot teaches leading a rival. See [the exercise and checks](PRACTICE_TUTORIAL.md#december-16--moving-shot).
+
+## December 16 · touch aiming for asteroid strikes
+
+The player expects the left joystick to keep working on the targeting map.
+In both practice and live play it moves the crosshair, leaving the creature
+stationary. A map tap or drag takes priority over a held stick. Releasing
+keeps the chosen target. Only the launch action fires on touch. Cancel
+returns to movement and clears the aiming gesture, preserving the charge.
+Keep desktop keyboard and mouse aiming unchanged.
+
 ## November 22 asteroid tutorial: haul before launch
 
 The latest user correction requires **Practice / Tutorials → Launch an asteroid**
@@ -517,7 +549,7 @@ The user requested a smooth walking curve with distinct maximum speeds for disti
 
 ## Mobile aim and finishing camera — October 30 release batch
 
-Following the live mobile tutorial review, a loaded player-fired captive now retains its deliberately chosen right-thumb aim between lifting and tapping FIRE, including while walking. A new aim gesture replaces it; a different captive, knockout, lesson reset or control reset clears it. Movement-only aiming remains available before a right-thumb aim is chosen. The finishing step now fits the learner and injured rival together, as the black-hole shot already does, while keeping the view inside the map. The user requested these two fixes and mobile tutorial retesting. The user approved committing, merging and deploying this batch after reviewing the local preview. It starts from deployed `9ebec92`; GitHub’s PR and production workflow identify the published revision. See [PRACTICE_TUTORIAL.md](PRACTICE_TUTORIAL.md#local-aim-and-camera-fixes-after-mobile-review) for verification. Other teaching/feedback proposals from the review remain pending.
+Historical behavior, superseded by the December 16 left-stick decision above. Following the live mobile tutorial review, a loaded player-fired captive retained its deliberately chosen right-thumb aim between lifting and tapping FIRE, including while walking. A new aim gesture replaces it; a different captive, knockout, lesson reset or control reset clears it. Movement-only aiming remains available before a right-thumb aim is chosen. The finishing step now fits the learner and injured rival together, as the black-hole shot already does, while keeping the view inside the map. The user requested these two fixes and mobile tutorial retesting. The user approved committing, merging and deploying this batch after reviewing the local preview. It starts from deployed `9ebec92`; GitHub’s PR and production workflow identify the published revision. See [PRACTICE_TUTORIAL.md](PRACTICE_TUTORIAL.md#local-aim-and-camera-fixes-after-mobile-review) for verification. Other teaching/feedback proposals from the review remain pending.
 
 ## Tutorial and menu follow-up — October 30 release batch
 
@@ -693,7 +725,7 @@ Bot cannon aim reads no sooner than 250ms, samples every 450ms during loading, a
 
 The Pinwheel now fires every 140ms for eight seconds, rotating at the established speed. Straight bullets launched at successive angles form outward spiral patterns; range is 900 world units. Bolt damage is the smaller of 30% of the target's gems and max(8, ceil(1.6 × sqrt(gems))), never more than the target owns. Below eight remaining gems means knockout and normal protected respawn. This removes the former six-gem cap and guaranteed last-gem survival while giving giants more staying power. Existing owner/spawn/capture/flight exclusions and 500ms per-target hit cooldown remain. Hit/knockout effects credit the builder. Pulsar waves also finish players below eight remaining gems, retaining their existing 25% loss/minimum-six damage and warning.
 
-Desktop mouse-follow needs no held button. WASD/arrows take over until the mouse moves again. Leaving the canvas, text entry, Help and focus loss stop pointer movement. Touch retains the left movement stick and uses dragging the existing right action control for independent aim; its directional cue exists only during drag. Aiming a loaded cannon does not fire it on hold: release, then tap to fire. E and the contextual Place button are unchanged.
+Desktop mouse-follow needs no held button. WASD/arrows take over until the mouse moves again. Leaving the canvas, text entry, Help and focus loss stop pointer movement. Touch uses the left stick to move and aim. The right control handles actions only. Aiming a loaded cannon does not fire it on hold: release, then tap to fire. E and the contextual Place button are unchanged.
 
 New spawns and respawns use an interior margin based on the centered newborn view's maximum supported aspect ratio, plus 120 world units. Traffic/player/leader clearance checks still choose the safest candidate. Respawn resets camera zoom so a previous giant's zoom does not expose exterior. Desktop boundary behavior during deliberate travel is unchanged. This addresses edge-heavy starts without wrapping the map or painting playable decoration beyond it.
 
@@ -702,7 +734,7 @@ Help text is reduced from 519 to no more than 129 words, with keyboard focus con
 Unused whole-swallow/digestion/expel behavior, vanish visuals, unused physics helpers/tests and the obsolete escape measurement script are removed. Three inert schema slots retain field ordering for older clients; these compatibility slots have no gameplay or visual behavior.
 
 The later approved parity/growth pass below supersedes the original growth and bot-upkeep rules. Further leader durability and black holes remain follow-ups in docs/TODO.md. The later approved size-based combat pass above adjusts the existing small-to-large theft multiplier and sustained-contact ramp after baseline measurement, rather than adding a second overlapping penalty.
-Compact capture UI keeps the existing creature badge and action button and omits the duplicate loading footer. Escape prompts sit above the thumb-control region. Capturing a peer resets the client's sent-aim cache so an unchanged right-thumb aim is resent after the server ends the inhale.
+Compact capture UI keeps the existing creature badge and action button and omits the duplicate loading footer. Escape prompts sit above the thumb-control region. Capturing a peer resets the client's sent-aim cache so an unchanged stick direction is resent after the server ends the inhale.
 
 ## Full-viewport arena follow-up
 

@@ -24,6 +24,9 @@ const SUCK_MS = 280
 /** How long a creature takes to swell back to full size as it comes back out (let go, slipped free, or fired) */
 const EMERGE_MS = 220
 
+// Leave room for the local aim marker between the body and its name or hold badge.
+const GUIDE_CLEARANCE = 18
+
 /** The captor holding this player at its mouth right now (both alive, and the captor's hold agrees), or null */
 export function captorOf(state: SyncedGameState, player: SyncedPlayer, sessionId: string): { id: string; captor: SyncedPlayer } | null {
     if (!player.capturedBy || player.state !== 'alive') return null
@@ -251,7 +254,10 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         }
         ctx.restore()
     }
-    if (labelVisible) drawPlayerLabel(ctx, player, centerX, drawn.y, isLocal, isLeader, mode.isPractice)
+    if (labelVisible) {
+        const space = isLocal && holding ? GUIDE_CLEARANCE / ctx.getTransform().a : 0
+        drawPlayerLabel(ctx, player, centerX, drawn.y - space, isLocal, isLeader, mode.isPractice)
+    }
     ctx.restore()
 }
 
@@ -293,17 +299,28 @@ function drawMouthful(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, capt
     }
     // Preparation has no running shot countdown or active aim line.
     if (mode.isPractice && state.practice?.phase === 'ready') return
-    const u = 1 / Math.max(0.001, Math.abs(ctx.getTransform().a))
+    const transform = ctx.getTransform()
+    const u = 1 / Math.max(0.001, Math.abs(transform.a))
     const width = (own ? 118 : 76) * u
     const height = (own ? 38 : 28) * u
     let x = cx - width / 2
-    let y = cy + size / 2 + 12 * u
-    const transform = ctx.getTransform()
-    if (own && mode.isPractice && (y + height) * transform.d + transform.f > ctx.canvas.height - 8) {
-        // Short landscape views keep the ready shot beside the body, clear of its eyes.
-        x = cx + size / 2 + 12 * u
-        if ((x + width) * transform.a + transform.e > ctx.canvas.width - 8) x = cx - size / 2 - 12 * u - width
-        y = cy - height / 2
+    const gap = (own ? GUIDE_CLEARANCE + 4 : 12) * u
+    let y = cy + size / 2 + gap
+    if (own && mode.isPractice) {
+        // The floating tutorial toolbar can cut the playable area short in portrait, too.
+        const box = ctx.canvas.getBoundingClientRect()
+        const actionsTop = mode.game.practiceUI?.actionsTop ?? Infinity
+        const bottom = Math.min(ctx.canvas.height, (actionsTop - box.top) * ctx.canvas.height / Math.max(1, box.height))
+        if ((y + height) * transform.d + transform.f > bottom - 8) {
+            const center = cx * transform.a + transform.e
+            // The still targets are to the right. Prefer the left, even when the
+            // camera spring puts us a fraction of a pixel left of center.
+            const left = center * u >= width + size / 2 + 16 * u || center >= ctx.canvas.width / 2
+            const room = left ? center : ctx.canvas.width - center
+            const offset = Math.min(size / 2 + gap, (room - 8) * u - width)
+            x = left ? cx - offset - width : cx + offset
+            y = cy - height / 2
+        }
     }
     const now = mode.worldNow(state, timestamp)
     const remaining = Math.max(0, (captor.gulpEndsAt - now) / 1000)
@@ -332,22 +349,42 @@ function drawMouthful(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, capt
     ctx.fillStyle = GOLD
     roundedRect(ctx, barX, barY, Math.max(u, barW * loading), 3 * u, 1.5 * u)
     ctx.fill()
-    // The aim line begins beyond the body, so it never crosses the eyes either.
-    if (own) {
-        const fx = Math.cos(facing), fy = Math.sin(facing)
-        const from = size / 2 + 10 * u
-        const reach = from + 420
-        const fade = ctx.createLinearGradient(cx + fx * from, cy + fy * from, cx + fx * reach, cy + fy * reach)
-        fade.addColorStop(0, 'rgba(255,209,102,.75)')
-        fade.addColorStop(1, 'rgba(255,209,102,0)')
-        ctx.strokeStyle = fade
-        ctx.lineWidth = 2 * u
-        ctx.setLineDash([6 * u, 8 * u])
-        ctx.beginPath()
-        ctx.moveTo(cx + fx * from, cy + fy * from)
-        ctx.lineTo(cx + fx * reach, cy + fy * reach)
-        ctx.stroke()
-    }
+    ctx.restore()
+}
+
+/** The short gold guide follows the actual turning body. */
+export function drawShotGuide(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, me: SyncedPlayer, scale: number): void {
+    const at = mode.predicted ?? me
+    const radius = (mode.drawnSizes.get(me.sessionId)?.size ?? me.width) / 2
+    const edge = radius * scale
+    ctx.save()
+    ctx.translate(at.x + me.width / 2, at.y + me.height / 2)
+    ctx.rotate(mode.localFacing)
+    ctx.scale(1 / scale, 1 / scale)
+    ctx.translate(edge, 0)
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    const tip = 14
+    ctx.beginPath()
+    ctx.moveTo(tip - 6, -7)
+    ctx.lineTo(tip, 0)
+    ctx.lineTo(tip - 6, 7)
+    ctx.strokeStyle = '#07121f'
+    ctx.lineWidth = 6
+    ctx.stroke()
+    ctx.strokeStyle = GOLD
+    ctx.lineWidth = 3
+    ctx.stroke()
+    const fade = ctx.createLinearGradient(tip + 7, 0, tip + 42, 0)
+    fade.addColorStop(0, GOLD)
+    fade.addColorStop(1, 'rgba(255,209,102,0)')
+    ctx.strokeStyle = fade
+    ctx.lineWidth = 2
+    ctx.setLineDash([3, 7])
+    ctx.beginPath()
+    ctx.moveTo(tip + 7, 0)
+    ctx.lineTo(tip + 42, 0)
+    ctx.stroke()
     ctx.restore()
 }
 

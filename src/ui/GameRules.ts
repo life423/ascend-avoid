@@ -3,7 +3,7 @@ import { EXHALE } from '../../server/constants/gameConstants';
 export const GAME_RULES = `
 <p>Gather gems to grow. Launch smaller rivals at opponents to knock gems loose.</p>
 <h4>Move &amp; aim</h4>
-<p>Use <kbd>WASD</kbd>, arrows or the mouse. On touch, move with the left stick and aim with the right.</p>
+<p>Use <kbd>WASD</kbd>, arrows or the mouse. Move and aim with the left stick. Tap or hold on the right to act.</p>
 <h4>Capture &amp; fire</h4>
 <p>Hold <kbd>Space</kbd> or <b>Inhale</b> to capture. Release, aim, then tap to fire. Bullets share one size.</p>
 <h4>Escape &amp; recover</h4>

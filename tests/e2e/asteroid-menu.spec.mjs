@@ -146,6 +146,18 @@ test('missing restores the earned asteroid without repeating the completed haul'
   await page.getByRole('button', { name: 'Aim asteroid', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Launch an asteroid' });
   const map = dialog.getByRole('group', { name: 'Arena map' });
+  if (hasTouch) {
+    const stick = await practiceInput(page, browserName, hasTouch);
+    try {
+      const x = () => page.evaluate(() => window.game.currentGameMode.relicCometAim.target?.x);
+      await map.tap();
+      const center = await x();
+      await stick.move(-.5, 0);
+      await expect.poll(x).toBeLessThan(center - 50);
+    } finally { await stick.close(); }
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('status')).toContainText('Target');
+  }
   await page.screenshot({ path: test.info().outputPath('asteroid-map.png'), scale: 'css' });
   const box = await map.boundingBox(), scale = Math.min(box.width, box.height) / 4200;
   const position = { x: (box.width - 4200 * scale) / 2 + 900 * scale, y: (box.height - 4200 * scale) / 2 + 900 * scale };

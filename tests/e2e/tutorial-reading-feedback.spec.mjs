@@ -60,6 +60,42 @@ test('a held puff gets immediate coaching and can be corrected in the same attem
   }finally{await input.close();}
 });
 
+test('the optional crossing coaches misses and can be skipped without leaving combat', async ({ page, browserName, hasTouch }) => {
+  test.setTimeout(55000);
+  await openLesson(page, 'combat');
+  const input = await practiceInput(page, browserName, hasTouch);
+  try {
+    const cue = page.locator('.practice-instruction');
+    if (hasTouch) await expect(cue).toContainText('left stick');
+    await playPractice(page, input, { until: v => v.stage === 'lead' && v.phase === 'waiting' });
+    const skip = page.getByRole('button', { name: 'Skip shot', exact: true });
+    await expect(skip).toBeVisible();
+    await expect(cue).toContainText('a little ahead');
+    const before = await heldShot(page);
+    for (let retry = 1; retry <= 3; retry++) {
+      // Shoot straight up while the rival is still well to the left.
+      await input.tap();
+      await page.waitForFunction(n => {
+        const m = window.game.currentGameMode, v = m.multiplayerManager.getState().practice;
+        return v.stage === 'lead' && v.phase === 'waiting' && v.failures === n && m.practiceReset === v.resetSerial;
+      }, retry);
+      await expect(cue).toContainText('gold ring');
+      if (retry >= 2) await expect(cue).toContainText('slower');
+      expect((await heldShot(page)).id).not.toBe(before.id);
+      await page.waitForTimeout(400);
+      if (retry === 1) await page.screenshot({ path: test.info().outputPath('moving-hint.png'), scale: 'css' });
+    }
+    await expect(skip).toHaveClass(/practice-primary/);
+    await page.screenshot({ path: test.info().outputPath('moving-retry.png'), scale: 'css' });
+    if (hasTouch) await skip.tap(); else await skip.click();
+    await expect(cue).toContainText('larger rival');
+    await expect(skip).toHaveCount(0);
+    expect((await heldShot(page)).failures).toBe(0);
+    const result = await playPractice(page, input);
+    expect(result.completed).toContain('combat');
+  } finally { await input.close(); }
+});
+
 test('aim and theft explanations stay with the next action instead of flashing',async({page,browserName,hasTouch})=>{
   test.setTimeout(45000);await openLesson(page,'combat');const input=await practiceInput(page,browserName,hasTouch);
   try{

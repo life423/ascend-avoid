@@ -3,7 +3,7 @@ export const PRACTICE_LESSONS = ['basics', 'combat', 'defense', 'blackhole', 'we
 export type PracticeLesson = typeof PRACTICE_LESSONS[number];
 export const PRACTICE_STAGES: Record<PracticeLesson, readonly string[]> = {
   basics: ['grow', 'capture'],
-  combat: ['aim', 'shatter', 'wound', 'approach', 'steal', 'finish'],
+  combat: ['aim', 'shatter', 'lead', 'wound', 'approach', 'steal', 'finish'],
   weapon: ['collect', 'place', 'effect'],
   blackhole: ['capture', 'shoot'],
   defense: ['rear-cover', 'injured-escape'],
@@ -14,6 +14,8 @@ export function isPracticeLesson(value: unknown): value is PracticeLesson {
 }
 export const PRACTICE_ARENA = { width: 1600, height: 2000, x: 560, y: 800, idleMs: 10 * 60_000, finishedMs: 60_000 } as const;
 export const COMBAT_LESSON = { targetX: 240, targetY: -80 } as const;
+// A predictable crossing, with room for a second pass during an ordinary capture.
+export const MOVING_SHOT = { halfSpan: 170, distance: 320, pace: .42, retryPace: .28 } as const;
 export const BLACK_HOLE_LESSON = { x: 1080, y: PRACTICE_ARENA.y, height: 2000, rewardMs: 2400 } as const;
 export const DEFENSE_LESSON = { width: 4200, height: 4200, learnerX: 900, injuredGap: 600, pursuitMs: 250 } as const;
 

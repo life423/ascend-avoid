@@ -1,4 +1,5 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
+import { MOVING_SHOT } from '../../server/practice/definitions'
 import { drawCannonHits } from './cannonHits'
 import { drawCombatRewards } from './combatRewards'
 import { BOMBS, RELIC } from '../../server/constants/gameConstants'
@@ -12,7 +13,7 @@ import { drawPuffs } from './gust'
 import { drawBlackHoles } from './blackHoles'
 import { drawTurbines, drawTurbineFlights } from './turbines'
 import { drawFloor, drawShiftFloor, drawJackpot } from './floor'
-import { captorOf, drawPlayer } from './players'
+import { captorOf, drawPlayer, drawShotGuide } from './players'
 import { drawObstacle } from './obstacles'
 import { drawPickups } from './pickups'
 import type { SyncedGameState, SyncedObstacle, SyncedPlayer } from '../types/synced'
@@ -50,6 +51,22 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         const radius = target ? target.width / 2 + 14 : objective.objectiveKind === 'hole' ? 80 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 14 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 14 : 24
         ctx.save(); ctx.strokeStyle = objective.lesson === 'defense' ? '#ff9b88' : '#c0fff0'; ctx.lineWidth = 2 / view.scale
         ctx.setLineDash([8 / view.scale, 5 / view.scale]); ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke(); ctx.restore()
+        if (objective.stage === 'lead' && objective.failures && objective.phase === 'waiting' && me?.gulping && target) {
+            // Only coach the middle of a pass. At a turn the old direction would mislead.
+            const ahead = Math.sign(target.movementVx) * (radius + 5)
+            if (ahead && Math.abs(x + ahead - objective.objectiveX) < MOVING_SHOT.halfSpan) {
+                ctx.save()
+                ctx.beginPath()
+                ctx.arc(x + ahead, y, 6 / view.scale, 0, Math.PI * 2)
+                ctx.lineWidth = 5 / view.scale
+                ctx.strokeStyle = '#07121f'
+                ctx.stroke()
+                ctx.lineWidth = 2.5 / view.scale
+                ctx.strokeStyle = '#ffd166'
+                ctx.stroke()
+                ctx.restore()
+            }
+        }
     }
     drawTurbines(mode, ctx, state, timestamp)
     drawCannon(mode, ctx, state, timestamp)
@@ -91,6 +108,10 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         drawComet(ctx, x, y, comet.radius, comet.vx ?? 0, comet.vy ?? 0)
     })
     drawWeapons(mode, ctx, state, timestamp)
+    // The local guide sits behind every creature, regardless of player draw order.
+    if (me?.gulping && localId && state.players.has(me.gulping) && state.practice?.phase !== 'ready') {
+        drawShotGuide(mode, ctx, me, view.scale)
+    }
     const present = new Set<string>()
     state.players.forEach((player: SyncedPlayer, sessionId: string) => {
         present.add(sessionId)

@@ -1,5 +1,29 @@
 # Optional practice tutorial
 
+## December 16 · Moving shot
+
+**Aim, hit & finish** teaches a light left-stick push to
+line up the gold guide. Lifting keeps the heading. Tap FIRE on the right.
+This supersedes the earlier right-drag instructions. Keyboard and mouse
+aiming and the separate asteroid map are unchanged.
+
+After the first shatter a fresh captive is ready and a rival crosses the
+lane. The learner starts facing up and can time the crossing or adjust
+the stick. A miss or escaped captive restores this step. The first retry
+adds a hollow gold ring ahead of the rival away from turns. The second
+slows the rival from 42% to 28% of its normal walking speed. Skip shot
+is available throughout and becomes prominent after three failures.
+Skipping advances to the larger rival without inventing a hit. Existing
+lesson completions remain valid.
+
+The private server uses ordinary steering, hold deadlines, flight and
+collision. In a local 30 Hz sweep with the aim straight up, the first pass
+had a hit window of about 0.93 seconds, widening to 1.40 seconds at the
+slower pace. These are timing margins in one setup, not player success rates.
+Scripted touch on the physical Pixel in portrait completed combat and hit
+the moving rival first try. A human first-time playtest is still open.
+
+
 ## November 21: sixth lesson, launch an asteroid
 
 The latest user instruction adds **Launch an asteroid** to the same unlocked
@@ -278,7 +302,7 @@ Normal play starts immediately. The first-visit offer has **Play tutorial** and 
 Every lesson is unlocked. Actions must succeed to advance within the selected lesson. A failed attempt restores its target, captive, breath or assembled weapon as needed, retaining earlier passed steps. Two misses reveal a clearer contextual hint. Skip lesson leaves unfinished work unfinished; Exit tutorial and Play now create a clean live session. Completed lessons can be replayed.
 
 1. **Move, grow & capture:** gather four real ten-gem pickups and capture a healthy smaller rival. A nearby soft body demonstrates sliding contact without an obsolete bump stun. The full sequence carries this actual captive into the next lesson. Direct selection supplies normal practice ammunition without granting capture completion.
-2. **Aim, hit & finish:** deliberately aim diagonally through an outlined rival before firing; land a real shot while over 20% wider to shatter it. A second, larger rival survives its hit. Separate approach, theft and mouth-finish stages teach its exposed gems and the ordinary 1.3× width/contact finish. Missing restores the current target/ammunition, with the proven aim retained on a shatter retry. Draining a rival before mouth contact is acknowledged accurately and restores only the mouth-finish attempt.
+2. **Aim, hit & finish:** deliberately aim diagonally through an outlined rival before firing; land a real shot while over 20% wider to shatter it. Try an optional crossing shot, then face a larger rival that survives its hit. Separate approach, theft and mouth-finish stages teach its exposed gems and the ordinary 1.3× width/contact finish. Missing restores the current target/ammunition, with the proven aim retained on a shatter retry. Draining a rival before mouth contact is acknowledged accurately and restores only the mouth-finish attempt.
 3. **Escape & recover:** the first attempt of each timed stage waits for **Ready**. Flee a pursuer behind you, tap without turning back, let the ordinary 220ms wave form, and move beyond its fixed rear wall after it interrupts real suction. A front puff alone does not certify this skill. Then escape while genuinely injured until the normal seven-second injury expires; inhale and puff remain blocked. A real knockout goes through normal safe spawning and protection before restoring this checkpoint.
 4. **Black-hole shot:** first capture a healthy 100-gem rival using ordinary inhale. The actual captive carries into a shot toward a hole 520 units from the starting player center. Capture transfers 68 growth immediately, leaving 32 gems in the standard bullet. A missed shot restores only the shot step. Core elimination credits the remaining 32 once; visible diamonds spiral into the hole and arc to the shooter over 2.2 seconds, with 2.4 seconds before completion. Reduced motion uses a stationary arrival ring.
 5. **Build a weapon:** collect three matching Pulsar components, assemble automatically, deploy with E or the existing touch Place weapon control, then watch actual automatic damage against the marked rival. No invented assembly or firing control.

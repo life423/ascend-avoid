@@ -1,4 +1,5 @@
 import type { MultiplayerMode } from './MultiplayerMode'
+import { MOVING_SHOT } from '../../server/practice/definitions'
 import { RELIC, WORLD } from '../../server/constants/gameConstants'
 import { CameraRig, InhaleFraming, constrainArenaView, type CameraSubject } from '../../server/game/camera'
 import type { View } from '../render/shared'
@@ -100,7 +101,11 @@ export class ArenaCamera {
             if (objective.objectiveKind === 'hole' || objective.lesson === 'combat' || objective.lesson === 'asteroid' || objective.lesson === 'defense' || objective.lesson === 'basics' && objective.stage === 'capture') {
                 // Fit both subjects in the visible arena below the lesson, not behind its panel.
                 const playerX = me.x + me.width / 2, playerY = me.y + me.height / 2, playerRadius = me.width / 2 + 24
-                const left = Math.min(playerX - playerRadius, x - radius), right = Math.max(playerX + playerRadius, x + radius)
+                // Frame the whole crossing so tracking a rival doesn't also move the camera.
+                const span = objective.stage === 'lead' ? MOVING_SHOT.halfSpan : 0
+                const centerX = span ? objective.objectiveX : x
+                const left = Math.min(playerX - playerRadius, centerX - span - radius)
+                const right = Math.max(playerX + playerRadius, centerX + span + radius)
                 const top = Math.min(playerY - playerRadius, y - radius), bottom = Math.max(playerY + playerRadius, y + radius)
                 const box = canvas.getBoundingClientRect(), pixels = canvas.width / Math.max(1, box.width)
                 const margin = 12 * pixels

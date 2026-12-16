@@ -38,6 +38,9 @@ export class TutorialRoom extends GameRoom {
     this.onMessage('practice:skip', (client, data) => {
       if (this.allowMessage(client) && client.sessionId === this.owner) this.controller.skip(data?.attempt, Date.now());
     });
+    this.onMessage('practice:skip-shot', (client, data) => {
+      if (this.allowMessage(client) && client.sessionId === this.owner) this.controller.skipMovingShot(data?.attempt, Date.now());
+    });
     this.onMessage('practice:retry', (client, data) => {
       if (this.allowMessage(client) && client.sessionId === this.owner) this.controller.retry(data?.attempt, Date.now());
     });

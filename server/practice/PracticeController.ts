@@ -5,7 +5,7 @@ import { BlackHoleSchema } from '../schema/BlackHoleSchema.js';
 import { clearCapture, updateInhales, injuryVulnerable } from '../systems/inhale.js';
 import { spawnWeapon, updateWeapons, deployWeapon } from '../systems/weapons.js';
 import { EXHALE, RELIC } from '../constants/gameConstants.js';
-import { PRACTICE_ARENA, PRACTICE_STAGES, PRACTICE_LESSONS, COMBAT_LESSON, BLACK_HOLE_LESSON, DEFENSE_LESSON, ASTEROID_LESSON, type PracticeLesson } from './definitions.js';
+import { PRACTICE_ARENA, PRACTICE_STAGES, PRACTICE_LESSONS, COMBAT_LESSON, MOVING_SHOT, BLACK_HOLE_LESSON, DEFENSE_LESSON, ASTEROID_LESSON, type PracticeLesson } from './definitions.js';
 
 type FinishCheckpoint = { gems: number; targetGems: number };
 type AsteroidCheckpoint = { gems: number; x: number; y: number; facing: number; relicX: number; relicY: number; towMs: number; unclaimedMs: number };
@@ -104,6 +104,13 @@ export class PracticeController {
       if (next) this.select(next, true, now, true); else this.view.phase = 'finished';
     }
   }
+  skipMovingShot(attempt: number, now: number): void {
+    const v = this.view;
+    if (attempt !== v.attempt || v.lesson !== 'combat' || v.stage !== 'lead' || !this.acting) return;
+    // Optional practice advances the checkpoint without awarding a hit or skipping the lesson.
+    this.progress.set('combat', v.passed + 1);
+    this.advanceSuccess(now);
+  }
   ready(attempt: number, now: number): void {
     if (attempt !== this.view.attempt || this.view.phase !== 'ready') return;
     this.preserveReadingTime(now); this.readingAt = 0;
@@ -171,7 +178,7 @@ export class PracticeController {
     this.nextPursuitAt = 0;
     this.shotStarted = this.rearBroken = this.waitForRespawn = false; this.respawnSeenAt = 0;
     this.readingAt = 0;
-    const fresh = !carry || lesson === 'defense' || (lesson === 'combat' && stage === 'wound');
+    const fresh = !carry || lesson === 'defense' || (lesson === 'combat' && (stage === 'lead' || stage === 'wound'));
     if (fresh) { this.view.resetSerial++; this.clearScene(now); }
     let p = this.learner;
     if (lesson === 'basics') {
@@ -203,6 +210,15 @@ export class PracticeController {
         if (stage === 'shatter' && !carry) { p.facing = Math.atan2(COMBAT_LESSON.targetY, COMBAT_LESSON.targetX); p.spin = 0; p.aimAt(COMBAT_LESSON.targetX, COMBAT_LESSON.targetY); }
         this.objective('player', this.targetId);
         if (stage === 'aim' && !this.readied.has('combat/aim')) { this.waitForReading(now); return; }
+      } else if (stage === 'lead') {
+        p = this.resetLearner(40, now); this.preload(p, 12, now);
+        const x = PRACTICE_ARENA.x, y = PRACTICE_ARENA.y - MOVING_SHOT.distance;
+        const target = this.npc('crossing-rival', 20, x - MOVING_SHOT.halfSpan, y);
+        this.targetId = target.sessionId;
+        this.objective('player', this.targetId, x, y);
+        // Begin looking up the lane. There is no correction or tracking once play begins.
+        p.facing = -Math.PI / 2; p.aimAt(0, -1);
+        this.view.feedback = '';
       } else if (stage === 'wound') {
         p = this.resetLearner(40, now); this.preload(p, 12, now);
         const target = this.npc('near-rival', 75, p.x + p.width / 2 + 230, p.y + p.height / 2);
@@ -330,6 +346,9 @@ export class PracticeController {
     }
     if (lesson === 'combat') {
       if (stage === 'shatter' && type === 'combatReward' && own && data.targetId === this.targetId && data.how === 'cannon') this.success(now, 'Shattered! A landed shot finishes a rival when you are at least 20% wider.');
+      if (stage === 'lead' && type === 'impact' && own && data.projectileId === this.ammoId && data.targetId === this.targetId) {
+        this.success(now, 'Hit! The rival moved into your shot.');
+      }
       if (stage === 'wound' && type === 'impact' && own && data.projectileId === this.ammoId && data.targetId === this.targetId && Number(data.gems) > 0) {
         if (data.out === true) this.fail(now, 'This attempt needs a surviving injured rival. Your shot is restored.');
         else { this.rememberFinish(); this.success(now, 'The split shell and worried eyes show an injury.'); }
@@ -360,7 +379,16 @@ export class PracticeController {
     if (this.connected && (this.view.phase === 'ready' || this.readingAt > 0 && !!this.learner?.gulping && ['success', 'complete'].includes(this.view.phase))) {
       this.preserveReadingTime(now);
     }
-    if (!this.connected || !this.learner || !this.acting || this.view.lesson !== 'defense') return;
+    if (!this.connected || !this.learner || !this.acting) return;
+    if (this.view.lesson === 'combat' && this.view.stage === 'lead') {
+      const rival = this.state.players.get(this.targetId);
+      if (!rival || rival.state !== 'alive') return;
+      const offset = rival.x + rival.width / 2 - this.view.objectiveX;
+      const direction = Math.abs(offset) >= MOVING_SHOT.halfSpan ? -Math.sign(offset) : Math.sign(rival.steering().x) || 1;
+      rival.steer(direction * (this.view.failures >= 2 ? MOVING_SHOT.retryPace : MOVING_SHOT.pace), 0);
+      return;
+    }
+    if (this.view.lesson !== 'defense') return;
     const attacker = this.state.players.get(this.targetId), p = this.learner;
     if (!attacker || attacker.state !== 'alive') return;
     if (now < this.nextPursuitAt) return;
@@ -382,7 +410,7 @@ export class PracticeController {
       if (next) this.select(next, true, now, true, lesson === 'basics' && !!p.gulping);
       return;
     }
-    if (this.view.phase === 'success' && lesson === 'combat' && (stage === 'wound' || stage === 'shatter')) {
+    if (this.view.phase === 'success' && lesson === 'combat' && ['shatter', 'lead', 'wound'].includes(stage)) {
       const spent = this.state.players.get(this.ammoId);
       if (spent && !spent.capturedBy) { clearCapture(this.state, spent.sessionId, now); this.state.players.delete(spent.sessionId); }
     }
@@ -397,7 +425,7 @@ export class PracticeController {
     }
     if (this.view.phase === 'success') {
       // Approach/theft are one continuous action; pausing their cues would waste the real injury window.
-      const delay = lesson === 'blackhole' && stage === 'shoot' ? BLACK_HOLE_LESSON.rewardMs : stage === 'shatter' ? 1200 : this.immediateStep ? 0 : 650;
+      const delay = lesson === 'blackhole' && stage === 'shoot' ? BLACK_HOLE_LESSON.rewardMs : stage === 'shatter' || stage === 'lead' ? 1200 : this.immediateStep ? 0 : 650;
       if (now - this.successAt < delay) return;
       this.advanceSuccess(now); return;
     }
@@ -439,7 +467,7 @@ export class PracticeController {
         if (error <= .10) { if (!this.aimedSince) this.aimedSince = now; if (now - this.aimedSince >= 250) this.success(now, 'Aimed. Release your aim, then fire.'); }
         else this.aimedSince = 0;
       }
-    } else if (stage === 'shoot' || (lesson === 'combat' && ['shatter', 'wound'].includes(stage))) {
+    } else if (stage === 'shoot' || (lesson === 'combat' && ['shatter', 'lead', 'wound'].includes(stage))) {
       if (!ammo || ammo.state !== 'alive' || (!ammo.capturedBy && !ammo.flying) || (this.shotStarted && !ammo.flying)) this.fail(now, 'The shot missed or the captive escaped. Your shot is restored.');
     } else if (lesson === 'combat') {
       if (!target || target.state !== 'alive') { this.fail(now, 'Drained! Now try the mouth finish: move closer while inhaling.'); return; }

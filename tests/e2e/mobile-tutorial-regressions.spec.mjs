@@ -35,10 +35,6 @@ async function controls(page, browserName) {
   return {
     hold, release,
     tap: async () => { await hold(); await page.waitForTimeout(65); await release(2); },
-    aim: async (dx, dy) => {
-      const { width, height } = page.viewportSize(); await hold();
-      await send('touchMove', 2, width - 74 + dx * 60, height - 80 + dy * 60);
-    },
     stick: async (dx, dy) => {
       const y = page.viewportSize().height - 100;
       if (!points.has(1)) await send('touchStart', 1, 96, y);
@@ -69,17 +65,17 @@ async function capture(page, input) {
 }
 const pointingUp = async page => Math.abs((await state(page)).facing + Math.PI / 2);
 
-test('lifted touch aim survives waiting and walking, fires that direction, and clears on retry', async ({ page, browserName }) => {
+test('lifting the stick holds its heading until the next movement or retry', async ({ page, browserName }) => {
   const input = await controls(page, browserName); await start(page, 'blackhole'); await capture(page, input);
   const initial = await state(page);
-  await input.aim(0, -1); await expect.poll(() => pointingUp(page)).toBeLessThan(.12);
-  await input.release(2); await page.waitForTimeout(700);
+  await input.stick(0, -1); await expect.poll(() => pointingUp(page)).toBeLessThan(.12);
+  await input.release(1); await page.waitForTimeout(700);
   expect(await pointingUp(page)).toBeLessThan(.12);
   expect((await state(page)).captive).toBe(initial.captive, 'lifting aims without firing');
-  await input.stick(1, 0); await page.waitForTimeout(350); await input.release(1);
-  const moving = await state(page); expect(moving.x).toBeGreaterThan(initial.x + 8);
-  expect(await pointingUp(page)).toBeLessThan(.12);
-  await page.screenshot({ path: test.info().outputPath('retained-aim-while-walking.png'), scale: 'css' });
+  await input.stick(-1, 0); await expect.poll(async () => Math.abs((await state(page)).facing)).toBeCloseTo(Math.PI, 1);
+  await input.release(1);
+  const moving = await state(page); expect(moving.x).toBeLessThan(initial.x - 8);
+  await page.screenshot({ path: test.info().outputPath('stick-aim-while-walking.png'), scale: 'css' });
   await input.tap();
   await page.waitForFunction(previous => {
     const v = window.game.currentGameMode.multiplayerManager.getState().practice;
@@ -92,11 +88,11 @@ test('lifted touch aim survives waiting and walking, fires that direction, and c
   expect((await state(page)).gems).toBe(350, 'the replacement shot does not inherit old aim');
 });
 
-test('a new touch aim replaces the retained direction before firing', async ({ page, browserName }) => {
+test('a light stick nudge sets the retained direction before firing', async ({ page, browserName }) => {
   const input = await controls(page, browserName); await start(page, 'blackhole'); await capture(page, input);
-  await input.aim(0, -1); await expect.poll(() => pointingUp(page)).toBeLessThan(.12); await input.release(2);
-  await input.aim(1, 0); await expect.poll(async () => Math.abs((await state(page)).facing)).toBeLessThan(.12);
-  await input.release(2); await page.waitForTimeout(700);
+  await input.stick(0, -.4); await expect.poll(() => pointingUp(page)).toBeLessThan(.12); await input.release(1);
+  await input.stick(.4, 0); await expect.poll(async () => Math.abs((await state(page)).facing)).toBeLessThan(.12);
+  await input.release(1); await page.waitForTimeout(700);
   expect(Math.abs((await state(page)).facing)).toBeLessThan(.12);
   await input.tap(); await page.waitForFunction(() => window.game.currentGameMode.multiplayerManager.getState().practice.phase === 'complete');
   expect((await state(page)).gems).toBe(350);

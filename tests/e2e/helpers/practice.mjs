@@ -104,9 +104,8 @@ export async function practiceInput(page, browserName, hasTouch) {
       else await move(dx, dy);
       return;
     }
-    await hold();
-    const { width, height } = page.viewportSize();
-    await touch('touchMove', 2, width - 74 + dx * 60, height - 80 + dy * 60);
+    // Use a light push so turning doesn't walk the learner into the rival.
+    await move(dx * .32, dy * .32);
   };
   const tap = async () => { await releaseAction(); await hold(); await page.waitForTimeout(45); await releaseAction(); };
   const tapButton = async locator => {
@@ -152,7 +151,12 @@ export async function playPractice(page, input, { until = v => v.phase === 'comp
       else { await input.move(); await input.hold(); }
     } else if (v.lesson === 'combat') {
       if (v.stage === 'aim') await input.aim(dx / distance, dy / distance);
-      else if (v.stage === 'shatter' || v.stage === 'wound') {
+      else if (v.stage === 'lead') {
+        // Look straight up and tap just before the crossing rival reaches that line.
+        if (v.me.gulping && fired !== key && dx > -52 && dx < 0) {
+          await input.stop(); await input.tap(); fired = key;
+        }
+      } else if (v.stage === 'shatter' || v.stage === 'wound') {
         await input.stop();
         const error = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - v.me.facing), Math.cos(Math.atan2(dy, dx) - v.me.facing)));
         if (v.me.gulping && error > .08) await input.aim(dx / distance, dy / distance);

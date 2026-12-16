@@ -50,5 +50,11 @@ body.practice-mode .app-header,body.practice-mode .bar-tab,body.practice-mode .h
 .practice-ui[data-touch="true"] .practice-actions button { white-space:nowrap; flex-shrink:0; }
 .practice-ui[data-touch="true"] .practice-actions[data-scroll="true"] { flex-wrap:nowrap; overflow:auto; justify-content:flex-start; }
 
+/* Keep the shooting controls on one row on short, narrow phones. */
+@media (max-width: 355px) {
+  .practice-ui[data-touch="true"] .practice-actions { column-gap:4px; padding-inline:4px; }
+  .practice-ui[data-touch="true"] .practice-actions .practice-primary { padding-inline:8px; }
+}
+
 /* The asteroid map has its own instructions and controls. */
 body.relic-comet-aiming .practice-panel { visibility:hidden; pointer-events:none; }
