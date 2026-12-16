@@ -1,24 +1,14 @@
 /**
  * Handles and normalizes all input for the game, decoupling input handling
  * from game logic. Supports keyboard and touch controls.
- * Now with TypeScript support.
  */
-import { InputState } from '../types'
+import type { KeyMappings } from '../core/GameConfig'
+import type { InputState } from '../types'
 import { sound } from '../core/Sound'
 
 interface Point {
     x: number
     y: number
-}
-
-interface KeyMappings {
-    UP: string[]
-    DOWN: string[]
-    LEFT: string[]
-    RIGHT: string[]
-    RESTART: string[]
-    SHOOT: string[] // Added shooting support
-    [key: string]: string[]
 }
 
 interface InputManagerOptions {
@@ -31,7 +21,7 @@ export default class InputManager {
     private touchStart: Point
     /** Swipes on the canvas move you in solo; the online mode turns this off for its joystick */
     swipesEnabled = true
-    // private _isTouchDevice: boolean = false // Removed unused property
+    private touchCanvas?: HTMLCanvasElement
 
     /**
      * Creates a new InputManager
@@ -53,7 +43,6 @@ export default class InputManager {
 
         // Touch state tracking
         this.touchStart = { x: 0, y: 0 }
-        // this._isTouchDevice is initialized in property declaration
 
         // Bind methods to maintain context
         this.handleKeyDown = this.handleKeyDown.bind(this)
@@ -63,9 +52,6 @@ export default class InputManager {
 
         // Set up event listeners
         this.setupEventListeners()
-
-        // Detect if device supports touch
-        this.detectTouchSupport()
     }
 
     /**
@@ -85,10 +71,10 @@ export default class InputManager {
      * @param canvas - The canvas element for touch controls
      */
     setupTouchControls(canvas: HTMLCanvasElement): void {
-        if (canvas) {
-            canvas.addEventListener('touchstart', this.handleTouchStart)
-            canvas.addEventListener('touchend', this.handleTouchEnd)
-        }
+        this.detachTouchControls()
+        this.touchCanvas = canvas
+        canvas.addEventListener('touchstart', this.handleTouchStart)
+        canvas.addEventListener('touchend', this.handleTouchEnd)
     }
 
     /**
@@ -102,16 +88,13 @@ export default class InputManager {
         document.removeEventListener('visibilitychange', this.onVisibility)
         document.removeEventListener('focusin', this.onFocus)
 
-        // Can't remove touch events here since we don't store canvas reference
-        // This should be handled in dispose() with a stored canvas reference
+        this.detachTouchControls()
     }
 
-    /**
-     * Detect if the device supports touch
-     */
-    private detectTouchSupport(): void {
-        // Touch device detection removed as it was unused
-        // this._isTouchDevice = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0
+    private detachTouchControls(): void {
+        this.touchCanvas?.removeEventListener('touchstart', this.handleTouchStart)
+        this.touchCanvas?.removeEventListener('touchend', this.handleTouchEnd)
+        this.touchCanvas = undefined
     }
 
     /**
@@ -153,7 +136,7 @@ export default class InputManager {
         }
 
         // Debug logging if needed
-        if ((window as any).DEBUG) {
+        if (window.DEBUG) {
             console.log('Key down:', e.key, e.keyCode)
         }
     }
@@ -190,7 +173,7 @@ export default class InputManager {
         }
 
         // Debug logging if needed
-        if ((window as any).DEBUG) {
+        if (window.DEBUG) {
             console.log('Key up:', e.key, e.keyCode)
         }
     }

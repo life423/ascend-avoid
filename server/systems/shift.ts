@@ -3,7 +3,7 @@ import { PlayerSchema } from "../schema/PlayerSchema.js";
 import { closestFloorPoint, isFloor, jackpotSpot, layoutToString, pickLayout } from "../game/layouts.js";
 import { moveTurbinesOntoFloor } from "./turbines.js";
 import { reshuffleLanes } from "./traffic.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { GAME_CONSTANTS } from "../constants/gameConstants.js";
 
 const { PLAYER_STATE, SHIFT } = GAME_CONSTANTS;
 import { updateJackpot } from "./gems.js";

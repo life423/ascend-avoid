@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { getSprite } from '../utils/sprites'
 import type { SyncedObstacle } from '../types/synced'
 

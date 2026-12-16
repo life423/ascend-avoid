@@ -5,7 +5,7 @@ import { PracticeSchema } from "./PracticeSchema.js";
 import { GustWaveSchema } from './GustWaveSchema.js';
 import { RelicCometSchema, RelicSchema } from './RelicSchema.js';
 import { updateGustWaves } from '../systems/gustWaves.js';
-import { BLACK_HOLE } from "../constants/gameConstants.js";
+import { BLACK_HOLE, GAME_CONSTANTS, PINWHEEL } from "../constants/gameConstants.js";
 import { updateBlackHoles } from '../systems/blackHoles.js';
 import { PlayerSchema } from "./PlayerSchema.js";
 import { ObstacleSchema } from "./ObstacleSchema.js";
@@ -18,43 +18,31 @@ import { CoreSchema } from "./CoreSchema.js";
 import { BotBrain } from "../game/bots.js";
 import { closestFloorPoint, isFloor, randomFloorPoint } from "../game/layouts.js";
 import type { Layout } from "../game/layouts.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
 import { exhaustAngle } from "../game/turbine.js";
-import type { Direction } from "../game/movement.js";
 import { updateLatches } from "../systems/latches.js";
 import { updateTurbines } from "../systems/turbines.js";
-import { updateTraffic, reshuffleLanes, launchObstacle } from "../systems/traffic.js";
+import { updateTraffic, reshuffleLanes, launchObstacle, moveTraffic } from "../systems/traffic.js";
 import { updateInhales, knockOutWithGems, clearCapture, syncInjuryState } from "../systems/inhale.js";
 import { slideBlackHoleRims } from "../game/blackHole.js";
 import { updateFlights } from "../systems/flights.js";
-import { botMouth, bombDanger, balanceBots } from "../systems/bots.js";
+import { balanceBots, updateBots } from "../systems/bots.js";
 import { updateBombs } from "../systems/bombs.js";
 import { updateShift, startGrace, startShift, endShift, fall } from "../systems/shift.js";
-import { GemPickupGrid, collectGems, sprayGems, spreadSettledGems, topUpField } from "../systems/gems.js";
+import { GemPickupGrid, moveGems, collectGems, sprayGems, spreadSettledGems, topUpField } from "../systems/gems.js";
 import { keepApart } from "../systems/bodies.js";
 import { updateSurges } from "../systems/surges.js";
 import { PinwheelSchema } from "./PinwheelSchema.js";
-import { deployWeapon, updateWeapons } from "../systems/weapons.js";
-import { PINWHEEL } from "../constants/gameConstants.js";
+import { updateWeapons } from "../systems/weapons.js";
 import { chooseSpawn, SPAWN_RETRY_MS } from '../game/spawnSafety.js';
 import { fanClearOfHole, partClearOfFan, clearGemPoint } from '../game/arenaPlacement.js';
 import { allWeapons } from '../game/weaponKit.js';
-import { arenaClearance, arenaCornerRadius, constrainArenaPoint } from '../game/arenaBoundary.js';
+import { arenaClearance, constrainArenaPoint } from '../game/arenaBoundary.js';
 import { dropRelic, relicReservesHazard, updateRelic } from '../systems/relic.js';
 import { preservesGiantRoutes } from '../game/giantRoutes.js';
 
 const { WORLD, GEMS, PLAYER_STATE, PUSH, BOTS, SHIFT, TRAFFIC, BALLS, COMETS, BOMBS, TURBINE, SURGE } = GAME_CONSTANTS;
 // The established-room boundary used in the newcomer pacing playtest.
 const ESTABLISHED_ARENA_MS = 5 * 60_000;
-/** Which way each of a bot's decisions steers it */
-const STEER: Record<Direction, { x: number; y: number }> = {
-  up: { x: 0, y: -1 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  right: { x: 1, y: 0 },
-};
-
-
 /**
  * The online world: one big open arena that never stops. Players drop in the moment they join,
  * grab gems, shove each other and dodge traffic crossing the map in every direction. A hit
@@ -267,78 +255,17 @@ class GameState extends Schema {
     updateLatches(this, now, deltaTime);
     updateBombs(this, now, deltaTime);
     updateTurbines(this, now, deltaTime);
-    this.obstacles.forEach((obstacle) => {
-      if (!obstacle.update(deltaTime, this.worldWidth, this.worldHeight)) {
-        // Between waves, traffic that leaves stays out of the world
-        if (this.trafficWave !== "wave" || !launchObstacle(this, obstacle, false)) obstacle.park();
-      }
-    });
-    this.balls.forEach((ball) => {
-      if (!ball.update(deltaTime, this.worldWidth, this.worldHeight, this.trafficWave === "wave")) ball.park();
-    });
-    this.comets.forEach((comet, index) => {
-      if (comet.update(deltaTime, this.worldWidth, this.worldHeight)) return;
-      if (this.trafficWave === "wave") comet.launch(this.worldWidth, this.worldHeight, index >= COMETS.STRAIGHT);
-      else comet.placeAt(-500, -500);
-    });
-
-    const expired: string[] = [];
-    const layout = this.shiftPhase === "shift" ? this.layout : null;
+    moveTraffic(this, deltaTime);
+    moveGems(this, deltaTime, now);
     const width = this.worldWidth, height = this.worldHeight;
-    const inset = Math.max(arenaCornerRadius(width, height), GEMS.RADIUS + 2);
-    this.gems.forEach((gem, id) => {
-      if (!gem.update(deltaTime, width, height, now)) {
-        expired.push(id);
-        return;
-      }
-      gem.unlock(now);
-      const x = gem.x, y = gem.y;
-      // Inside the straight-sided core, projecting onto the rounded boundary is a no-op.
-      if (x < inset || x > width - inset || y < inset || y > height - inset) {
-        const bounded = { x, y };
-        constrainArenaPoint(bounded, width, height, GEMS.RADIUS + 2);
-        if (Math.hypot(bounded.x - x, bounded.y - y) > 1e-6) gem.moveTo(bounded.x, bounded.y);
-      }
-      // During a shift, gems stop at the floor's edge instead of sliding out over the void
-      if (layout && !isFloor(layout, gem.x, gem.y)) {
-        const spot = closestFloorPoint(layout, gem.x, gem.y, 12);
-        gem.moveTo(spot.x, spot.y);
-      }
-    });
-    expired.forEach((id) => this.gems.delete(id));
-    if (!layout && this.time >= this.gemSpreadAt) {
+    if (!(this.shiftPhase === "shift" && this.layout) && this.time >= this.gemSpreadAt) {
       spreadSettledGems(this);
       this.gemSpreadAt = this.time + 250;
     }
 
     syncInjuryState(this);
 
-    // Bots decide on their hops, which then go through the same rules as everyone's
-    this.brains.forEach((brain, id) => {
-      const bot = this.players.get(id);
-      const deciding = bot ? now >= brain.nextThinkAt : false;
-      const move = bot ? brain.think(bot, this, now) : null;
-      if (bot && deciding) {
-        // Bots steer the way they decided (or stop)
-        const way = move ? STEER[move] : { x: 0, y: 0 };
-        bot.steer(way.x, way.y);
-        // Clear out of a lit bomb's blast
-        const escape = bombDanger(this, bot);
-        if (escape) {
-          if (bot.inhaling) bot.stopInhale();
-          bot.steer(escape.x, escape.y);
-        }
-      }
-      if (bot) botMouth(this, bot, now);
-      if (bot && brain.weaponPlan.readyToPlace(this, bot, now) && deployWeapon(this, bot)) brain.weaponPlan.placed();
-      // Between decisions, a bot stops rather than walk off the edge
-      if (bot && this.shiftPhase === "shift") {
-        const way = bot.steering();
-        const reach = bot.width / 2 + 24;
-        if ((way.x || way.y) && !this.isFloorAt(bot.x + bot.width / 2 + way.x * reach, bot.y + bot.height / 2 + way.y * reach)) bot.steer(0, 0);
-      }
-    });
-
+    updateBots(this, now);
 
     // Rim locations and the floor are fixed for the whole movement pass.
     const rims = this.blackHoles.filter(h => this.isFloorAt(h.x, h.y));

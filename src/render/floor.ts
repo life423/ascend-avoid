@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { SHIFT } from '../../server/constants/gameConstants'
 import { FONT, GOLD } from './style'
 import { drawCrystal } from './world'

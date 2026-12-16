@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
 import { TURBINE } from '../../server/constants/gameConstants'
 import { noReturnGap } from '../../server/game/turbine'

@@ -1,6 +1,6 @@
 import { syncInjuryState } from '../systems/inhale.js';
 import { Room, Client } from "colyseus";
-import { GAME_CONSTANTS } from "../constants/serverConstants";
+import { GAME_CONSTANTS } from "../constants/gameConstants";
 import logger from "../utils/logger";
 import { GameState } from "../schema/GameState";
 import { exhale, fireCaptive } from "../systems/inhale";

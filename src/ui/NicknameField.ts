@@ -1,7 +1,7 @@
 import { NAME_ADJUSTED, playerName, setPlayerName } from '../core/PlayerName';
 import { FAMILY_CHANGED, safeNames } from '../core/NameSafety';
 
-export const nicknameHint = 'Anyone can see it. Keep contact details private.';
+const nicknameHint = 'Anyone can see it. Keep contact details private.';
 
 /** Shared inline feedback for entry, the menu and desktop controls. */
 export class NicknameField {

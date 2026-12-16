@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes';
+import type { MultiplayerMode } from '../modes/MultiplayerMode';
 import { EXHALE } from '../../server/constants/gameConstants';
 import { waveArcs } from '../../server/game/gustWave';
 import type { SyncedGustWave } from '../types/synced';

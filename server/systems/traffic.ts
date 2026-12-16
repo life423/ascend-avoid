@@ -1,8 +1,8 @@
 import type { GameState } from "../schema/GameState.js";
 import { ObstacleSchema } from "../schema/ObstacleSchema.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { GAME_CONSTANTS } from "../constants/gameConstants.js";
 
-const { ARENA_RULES, TRAFFIC } = GAME_CONSTANTS;
+const { ARENA_RULES, TRAFFIC, COMETS } = GAME_CONSTANTS;
 
 /**
  * The traffic cycle: calm, then (every minute or three) a "Traffic incoming" warning, then a wave
@@ -86,4 +86,22 @@ function laneIsClear(state: GameState, self: ObstacleSchema, lane: number, start
     if (distance < (apart === 0 ? TRAFFIC.MIN_GAP : TRAFFIC.STAGGER)) clear = false;
   });
   return clear;
+}
+
+/** Integrate traffic only after the other systems have stepped. */
+export function moveTraffic(state: GameState, deltaTime: number): void {
+  state.obstacles.forEach((obstacle) => {
+    if (!obstacle.update(deltaTime, state.worldWidth, state.worldHeight)) {
+      // Between waves, traffic that leaves stays out of the world
+      if (state.trafficWave !== "wave" || !launchObstacle(state, obstacle, false)) obstacle.park();
+    }
+  });
+  state.balls.forEach((ball) => {
+    if (!ball.update(deltaTime, state.worldWidth, state.worldHeight, state.trafficWave === "wave")) ball.park();
+  });
+  state.comets.forEach((comet, index) => {
+    if (comet.update(deltaTime, state.worldWidth, state.worldHeight)) return;
+    if (state.trafficWave === "wave") comet.launch(state.worldWidth, state.worldHeight, index >= COMETS.STRAIGHT);
+    else comet.placeAt(-500, -500);
+  });
 }

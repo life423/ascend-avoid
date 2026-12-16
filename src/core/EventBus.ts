@@ -1,167 +1,27 @@
-/**
- * Event Bus for decoupled communication between game systems
- * Provides a central event system that allows systems to communicate
- * without direct dependencies on each other.
- */
+export const GameEvents = {
+    MULTIPLAYER_CONNECTED: 'multiplayer:connected',
+    MULTIPLAYER_DISCONNECTED: 'multiplayer:disconnected',
+    MULTIPLAYER_STATE_UPDATE: 'multiplayer:stateUpdate',
+    PLAYER_JOINED: 'player:joined',
+} as const;
 
-export interface EventData {
-    [key: string]: any;
-}
-
-export type EventCallback<T = EventData> = (data: T) => void;
-
+/** A bus belongs to one arena session. Discarding that session releases its listeners. */
 export class EventBus {
-    private listeners = new Map<string, Set<EventCallback>>();
-    private onceListeners = new Map<string, Set<EventCallback>>();
-    private debugMode = false;
+    private readonly listeners = new Map<string, Set<(data: unknown) => void>>();
 
-    /**
-     * Subscribe to an event
-     * @param event - Event name to listen for
-     * @param callback - Function to call when event is emitted
-     * @returns Unsubscribe function
-     */
-    on<T = EventData>(event: string, callback: EventCallback<T>): () => void {
-        if (!this.listeners.has(event)) {
-            this.listeners.set(event, new Set());
+    on<T>(event: string, callback: (data: T) => void): void {
+        let listeners = this.listeners.get(event);
+        if (!listeners) {
+            listeners = new Set();
+            this.listeners.set(event, listeners);
         }
-        
-        const typedCallback = callback as EventCallback;
-        this.listeners.get(event)!.add(typedCallback);
-        
-        if (this.debugMode) {
-            console.log(`EventBus: Listener added for '${event}'`);
-        }
-        
-        // Return unsubscribe function
-        return () => this.off(event, typedCallback);
+        listeners.add(callback as (data: unknown) => void);
     }
 
-    /**
-     * Subscribe to an event, but only fire once
-     * @param event - Event name to listen for
-     * @param callback - Function to call when event is emitted
-     * @returns Unsubscribe function
-     */
-    once<T = EventData>(event: string, callback: EventCallback<T>): () => void {
-        if (!this.onceListeners.has(event)) {
-            this.onceListeners.set(event, new Set());
-        }
-        
-        const typedCallback = callback as EventCallback;
-        this.onceListeners.get(event)!.add(typedCallback);
-        
-        if (this.debugMode) {
-            console.log(`EventBus: One-time listener added for '${event}'`);
-        }
-        
-        // Return unsubscribe function
-        return () => this.onceListeners.get(event)?.delete(typedCallback);
-    }
-
-    /**
-     * Unsubscribe from an event
-     * @param event - Event name
-     * @param callback - Callback function to remove
-     */
-    off(event: string, callback: EventCallback): void {
-        this.listeners.get(event)?.delete(callback);
-        this.onceListeners.get(event)?.delete(callback);
-        
-        if (this.debugMode) {
-            console.log(`EventBus: Listener removed for '${event}'`);
-        }
-    }
-
-    /**
-     * Emit an event to all listeners
-     * @param event - Event name to emit
-     * @param data - Data to pass to listeners
-     */
-    emit<T = EventData>(event: string, data?: T): void {
-        if (this.debugMode) {
-            console.log(`EventBus: Emitting '${event}'`, data);
-        }
-
-        // Call regular listeners
-        const listeners = this.listeners.get(event);
-        if (listeners) {
-            listeners.forEach(callback => {
-                try {
-                    callback(data as EventData);
-                } catch (error) {
-                    console.error(`EventBus: Error in listener for '${event}':`, error);
-                }
-            });
-        }
-
-        // Call once listeners and remove them
-        const onceListeners = this.onceListeners.get(event);
-        if (onceListeners) {
-            onceListeners.forEach(callback => {
-                try {
-                    callback(data as EventData);
-                } catch (error) {
-                    console.error(`EventBus: Error in once-listener for '${event}':`, error);
-                }
-            });
-            // Clear once listeners after calling them
-            this.onceListeners.delete(event);
-        }
-    }
-
-    /**
-     * Remove all listeners for a specific event
-     * @param event - Event name to clear
-     */
-    clear(event: string): void {
-        this.listeners.delete(event);
-        this.onceListeners.delete(event);
-        
-        if (this.debugMode) {
-            console.log(`EventBus: All listeners cleared for '${event}'`);
-        }
-    }
-
-    /**
-     * Remove all listeners for all events
-     */
-    dispose(): void {
-        if (this.debugMode) {
-            console.log('EventBus: Disposing all listeners');
-        }
-        
-        this.listeners.clear();
-        this.onceListeners.clear();
-    }
-
-    /**
-     * Get list of events that have listeners
-     * @returns Array of event names
-     */
-    getEvents(): string[] {
-        const events = new Set<string>();
-        this.listeners.forEach((_, event) => events.add(event));
-        this.onceListeners.forEach((_, event) => events.add(event));
-        return Array.from(events);
-    }
-
-    /**
-     * Get number of listeners for an event
-     * @param event - Event name
-     * @returns Number of listeners
-     */
-    getListenerCount(event: string): number {
-        const regular = this.listeners.get(event)?.size || 0;
-        const once = this.onceListeners.get(event)?.size || 0;
-        return regular + once;
-    }
-
-    /**
-     * Enable or disable debug logging
-     * @param enabled - Whether to enable debug mode
-     */
-    setDebugMode(enabled: boolean): void {
-        this.debugMode = enabled;
+    emit(event: string, data: unknown): void {
+        this.listeners.get(event)?.forEach(callback => {
+            try { callback(data); }
+            catch (error) { console.error("Arena listener failed", event, error); }
+        });
     }
 }

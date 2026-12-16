@@ -4,8 +4,7 @@ import { GemSchema } from "../schema/GemSchema.js";
 import { TurbineSchema } from "../schema/TurbineSchema.js";
 import { distanceToRect, distanceToSegment } from "../game/geometry.js";
 import { allWeapons, orbitalPosition, weaponProfile } from '../game/weaponKit.js';
-import { INHALE, SHOCKWAVE, WEAPON_FLEET, WORLD } from '../constants/gameConstants.js';
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { GAME_CONSTANTS, INHALE, SHOCKWAVE, WEAPON_FLEET, WORLD } from "../constants/gameConstants.js";
 import { blackHoleReservesSpace } from '../game/blackHole.js';
 
 import { fitsTurbine, intakePull, turbineBodyPush } from "../game/turbine.js";

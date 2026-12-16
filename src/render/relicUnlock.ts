@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedPlayer } from '../types/synced'
 import { RELIC } from '../../server/constants/gameConstants'
 import { RELIC_STYLE } from './relicComet'

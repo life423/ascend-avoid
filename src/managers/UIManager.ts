@@ -1,27 +1,22 @@
 /**
  * Manages all UI elements and DOM updates, keeping them separate
  * from game logic for better code organization.
- * Now with TypeScript support.
  */
 
+import type GameConfig from '../core/GameConfig';
 import { formatGems } from '../utils/score';
 
 // Interface for configuration options
 interface UIManagerOptions {
   scoreElement: HTMLElement;
   highScoreElement: HTMLElement;
-  config: GameConfig;
-}
-
-// Interface for the GameConfig used by UIManager
-interface GameConfig {
-  getKeys: () => Record<string, string[]>;
+  config: Pick<GameConfig, 'getKeys'>;
 }
 
 export default class UIManager {
   private scoreElement: HTMLElement;
   private highScoreElement: HTMLElement;
-  private config: GameConfig;
+  private config: Pick<GameConfig, 'getKeys'>;
   
   // Game over overlay elements (created on-demand)
   private gameOverOverlay: HTMLElement | null;
@@ -395,105 +390,6 @@ export default class UIManager {
     if (this.loadingOverlay) {
       this.loadingOverlay.style.display = 'none';
     }
-  }
-  
-  /**
-   * Show a notification or error message
-   * @param message - Message to display
-   * @param isError - Whether this is an error message
-   * @param duration - How long to show the message in ms (0 for permanent)
-   */
-  showNotification(message: string, isError: boolean = false, duration: number = 3000): void {
-    // Create notification container if it doesn't exist
-    let notificationContainer = document.querySelector('.notification-container');
-    if (!notificationContainer) {
-      notificationContainer = document.createElement('div');
-      notificationContainer.className = 'notification-container';
-      
-      // Add styles
-      const style = document.createElement('style');
-      style.textContent = `
-        .notification-container {
-          position: fixed;
-          top: 20px;
-          right: 20px;
-          z-index: 1000;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 10px;
-          max-width: 80%;
-        }
-        
-        .notification {
-          padding: 12px 20px;
-          border-radius: 4px;
-          color: white;
-          font-size: 16px;
-          box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
-          animation: slide-in 0.3s ease forwards;
-          transition: opacity 0.3s ease, transform 0.3s ease;
-          opacity: 0;
-          transform: translateX(50px);
-        }
-        
-        .notification.show {
-          opacity: 1;
-          transform: translateX(0);
-        }
-        
-        .notification.info {
-          background-color: var(--primary-color);
-        }
-        
-        .notification.error {
-          background-color: #ff4747;
-        }
-        
-        @keyframes slide-in {
-          from { transform: translateX(50px); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-      `;
-      document.head.appendChild(style);
-      document.body.appendChild(notificationContainer);
-    }
-    
-    // Create notification element
-    const notification = document.createElement('div');
-    notification.className = `notification ${isError ? 'error' : 'info'}`;
-    notification.textContent = message;
-    
-    // Add to container
-    notificationContainer.appendChild(notification);
-    
-    // Trigger animation (after a short delay for the DOM)
-    setTimeout(() => {
-      notification.classList.add('show');
-    }, 10);
-    
-    // Auto-remove after duration (if not permanent)
-    if (duration > 0) {
-      setTimeout(() => {
-        notification.classList.remove('show');
-        
-        // Remove from DOM after fade out
-        setTimeout(() => {
-          if (notification.parentNode) {
-            notification.parentNode.removeChild(notification);
-          }
-        }, 300);
-      }, duration);
-    }
-  }
-  
-  /**
-   * Show an error message
-   * @param message - Error message to display
-   * @param duration - How long to show the message in ms
-   */
-  showError(message: string, duration: number = 5000): void {
-    this.showNotification(message, true, duration);
   }
   
   /**

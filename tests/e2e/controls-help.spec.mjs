@@ -242,3 +242,26 @@ test('held touch aim survives capturing a real peer while walking sideways', asy
     await page.evaluate(() => { window.captureAimEmit('pointerup', 31, 0, 0); window.captureAimEmit('pointerup', 32, 0, 0); });
   } finally { await peer.leave(); }
 });
+
+test('the solo fallback accepts movement and can return to a live arena', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().includes('game loop')) errors.push(message.text());
+  });
+  await start(page);
+  await page.evaluate(() => window.game.initializeGameMode('singlePlayer'));
+  await expect(page.locator('body')).not.toHaveClass(/online-mode/);
+  const playerY = () => page.evaluate(() => window.game.player.y);
+  const initial = await playerY();
+  await page.keyboard.down('ArrowUp');
+  try {
+    await expect.poll(playerY).toBeLessThan(initial);
+  } finally {
+    await page.keyboard.up('ArrowUp');
+  }
+  await page.evaluate(() => window.game.initializeGameMode('multiplayer'));
+  await waitForArena(page);
+  await expect(page.locator('body')).toHaveClass(/online-mode/);
+  expect(errors).toEqual([]);
+});

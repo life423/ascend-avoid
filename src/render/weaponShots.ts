@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes';
+import type { MultiplayerMode } from '../modes/MultiplayerMode';
 import type { SyncedPinwheel } from '../types/synced';
 import { WEAPON_SHOTS } from '../../server/constants/gameConstants';
 import { weaponProfile } from '../../server/game/weaponKit';

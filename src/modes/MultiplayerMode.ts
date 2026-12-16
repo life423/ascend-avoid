@@ -1,498 +1,52 @@
-import { drawCannonHits, type CannonHitEffect } from '../render/cannonHits'
-import { VISIBILITY_CHANGED } from './NameSafety'
-import { drawCombatRewards, type CombatRewardEvent, type CombatRewardEffect } from '../render/combatRewards'
-/**
- * Consolidated game modes implementation using the Strategy Pattern.
- * This file contains the base GameMode class and all its implementations.
- */
-import Player from '../entities/Player'
-import { InputState } from '../types'
-import { GameEvents } from '../constants/client-constants'
-import { ARENA_RULES, BOMBS, CAMERA, EXHALE, GEMS, INHALE, LATCH, RELIC, SHIFT, WORLD, WEAPON_RECIPES } from '../../server/constants/gameConstants'
+import type Game from '../core/Game'
+import { MovementPrediction } from './MovementPrediction'
+import { ArenaCamera } from './ArenaCamera'
+import { drawArena } from '../render/arena'
+import { GemRenderer } from '../render/gems'
+import type { CannonHitEffect } from '../render/cannonHits'
+import { VISIBILITY_CHANGED } from '../core/NameSafety'
+import type { CombatRewardEvent, CombatRewardEffect } from '../render/combatRewards'
+import type { InputState } from '../types'
+import { EventBus, GameEvents } from '../core/EventBus'
+import { BOMBS, CAMERA, EXHALE, INHALE, LATCH, RELIC, WEAPON_RECIPES } from '../../server/constants/gameConstants'
 import { allWeapons } from '../../server/game/weaponKit'
 import { isPracticeLesson } from '../../server/practice/definitions'
-import { sound } from './Sound'
-import type { OnlineSession } from '../managers/MultiplayerManager'
+import { sound } from '../core/Sound'
+import type { MultiplayerManager, OnlineSession } from '../managers/MultiplayerManager'
 import { WeaponPlacement } from '../ui/WeaponPlacement'
-import { drawSurge } from '../render/surge'
 import { breathRate } from '../../server/game/airflow'
-import { CameraRig, InhaleFraming, constrainArenaView, type CameraSubject } from '../../server/game/camera'
-import { ArenaPreview } from './ArenaPreview'
-import { loadedTurnStep, turnStep, walk } from '../../server/game/movement'
-import { puffDrift } from '../../server/game/puffImpulse'
-import { constrainArena } from '../../server/game/arenaBoundary'
-import { traceArena } from '../render/arenaBoundary'
-import { launchDuration, launchPosition, turbineBodyPush } from '../../server/game/turbine'
-import { OnlineControls } from './OnlineControls'
-import type { Breath } from './OnlineControls'
-import type { MultiplayerManager } from '../managers/MultiplayerManager'
+import { constrainArenaView } from '../../server/game/camera'
+import { ArenaPreview } from '../core/ArenaPreview'
+import { loadedTurnStep, turnStep } from '../../server/game/movement'
+import { OnlineControls, type Breath } from '../core/OnlineControls'
 import { Airflow } from '../render/airflow'
-import { bounce } from '../render/creatures'
 import { INTRO, IntroSpark, drawIntro, makeIntroSparks } from '../render/intro'
 import { COMPACT, GOLD } from '../render/style'
-import { ANDROID_FIREFOX_RENDERING } from '../render/browserRendering'
-import { drawBall, drawBomb, drawComet, drawGem, drawLaunchPuff, gemColor, traceGemFace } from '../render/world'
-import { SMOOTHING, SNAP_DISTANCE, View } from '../render/shared'
-import { drawTopBar, drawLeaderboard, drawMinimap, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt, drawCometInbound, minimapLayout } from '../render/hud'
-import { drawGemBursts, drawBlasts, drawBursts, drawTheft } from '../render/effects'
-import { drawPuffs } from '../render/gust'
-import { SHIFT as RIM_SHIFT } from '../../server/constants/gameConstants'
-import { slideBlackHoleRims } from '../../server/game/blackHole'
-import { drawBlackHoles } from '../render/blackHoles'
-import { drawTurbines, drawTurbineFlights } from '../render/turbines'
-import { drawFloor, drawShiftFloor, drawJackpot } from '../render/floor'
-import { captorOf, drawPlayer } from '../render/players'
-import { drawObstacle } from '../render/obstacles'
-import { drawPickups } from '../render/pickups'
-import type { SyncedBlackHole, SyncedGameState, SyncedGem, SyncedObstacle, SyncedPlayer, SyncedTurbine } from '../types/synced'
-import { drawCannon } from '../render/cannon'
-import { drawWeapons } from '../render/weapons'
+import { View } from '../render/shared'
+import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
+import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
+import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { clearIncoming, drawIncoming, noteIncomingLaunch } from '../render/incoming'
 import { weaponRecipe } from '../render/weaponStyle'
-import { drawRelicComet } from '../render/relicComet'
 import { RelicUnlockCue } from '../render/relicUnlock'
 import { RelicCometAim } from '../ui/RelicCometAim'
 import { RelicTutorial } from '../ui/RelicTutorial'
 
-// Forward reference for the Game type to avoid circular dependencies
-interface Game {
-    practiceUI?: import('../practice/PracticeUI').PracticeUI | null
-    joinUI?: { readonly isOpen: boolean; readonly previewEditing: boolean; previewBounds(): DOMRect | undefined } | null
-    inputManager?: { reset(): void } | null
-    responsiveManager: { safeArea: { top: number; right: number; bottom: number; left: number } }
-    gameState: string
-    isMultiplayerMode: boolean
-    score: number
-    highScore: number
-    config: any
-    canvas: HTMLCanvasElement
-    ctx: CanvasRenderingContext2D
-    player: Player
-    obstacleManager: any
-    particleSystem: any
-    uiManager: any
-    scalingInfo: any
-}
-
-// Common interfaces
-interface Obstacle {
-    x: number
-    y: number
-    width: number
-    height: number
-}
-
-// interface ParticleOptions {
-//   x: number;
-//   y: number;
-//   count: number;
-//   minSize: number;
-//   maxSize: number;
-//   minLife: number;
-//   maxLife: number;
-// }
-
-/**
- * Abstract base class for game modes implementing the Strategy Pattern.
- */
-export abstract class GameMode {
-    /**
-     * Reference to the main game controller
-     */
-    protected game: Game
-
-    /**
-     * Whether this mode has been initialized
-     */
-    protected initialized: boolean
-
-    /**
-     * Creates a new GameMode instance
-     * @param game - Reference to the main game controller
-     */
-    constructor(game: Game) {
-        if (this.constructor === GameMode) {
-            throw new Error(
-                'GameMode is an abstract class and cannot be instantiated directly'
-            )
-        }
-
-        this.game = game
-        this.initialized = false
-    }
-
-    /**
-     * Initialize the game mode
-     * @returns A promise that resolves when initialization is complete
-     */
-    async initialize(): Promise<void> {
-        this.initialized = true
-        return Promise.resolve()
-    }
-
-    /**
-     * Update game state for this mode
-     * @param inputState - Current input state
-     * @param deltaTime - Time since last frame in seconds
-     * @param timestamp - Current timestamp for animation
-     */
-    abstract update(
-        inputState: InputState,
-        deltaTime: number,
-        timestamp: number
-    ): void
-
-    /**
-     * Render game elements specific to this mode
-     * @param timestamp - Current timestamp for animation
-     */
-    abstract render(timestamp: number): void
-
-    /**
-     * Handle post-update operations like win/lose detection
-     */
-    abstract postUpdate(): void
-
-    /**
-     * Handle game reset
-     */
-    abstract reset(): void
-
-    /**
-     * Handle complete reset after game over
-     */
-    abstract completeReset(): void
-
-    /**
-     * Clean up resources when switching away from this mode
-     */
-    dispose(): void {
-        // Default implementation is a no-op
-    }
-
-    /** True when the mode draws the whole scene itself; otherwise Game draws the solo scene */
-    drawsOwnScene(): boolean {
-        return false
-    }
-
-    /** True when the mode wants the canvas to fill all the space it has (the online world) */
-    wantsFullCanvas(): boolean {
-        return false
-    }
-
-    /** Drawn on top of the solo scene (the online mode's status line) */
-    renderOverlay(_timestamp: number): void {
-        // Nothing by default
-    }
-}
-
-/**
- * Implementation of single-player game mode.
- */
-export class SinglePlayerMode extends GameMode {
-    /**
-     * Creates a new SinglePlayerMode instance
-     * @param game - Reference to the main game controller
-     */
-    constructor(game: Game) {
-        super(game)
-
-        // Bind methods to maintain proper 'this' context
-        this.handleCollision = this.handleCollision.bind(this)
-        this.checkForWinner = this.checkForWinner.bind(this)
-    }
-
-    /**
-     * Initialize the single player mode
-     */
-    async initialize(): Promise<void> {
-        await super.initialize()
-
-        // Set initial state for single player mode
-        this.game.isMultiplayerMode = false
-
-        // Reset score and state
-        this.reset()
-
-        console.log('SinglePlayerMode initialized')
-        return Promise.resolve()
-    }
-
-    /**
-     * Update game state for single player mode
-     */
-    update(inputState: InputState, deltaTime: number, timestamp: number): void {
-        // Skip if game is not in playing state
-        if (this.game.gameState !== this.game.config.STATE.PLAYING) {
-            return
-        }
-
-        // Update player movement based on input
-        this.updatePlayerMovement(inputState)
-
-        // Update player position
-        if (this.game.player) {
-            this.game.player.move()
-        }
-
-        // Update obstacles using scaling info for responsive sizing
-        if (this.game.obstacleManager) {
-            this.game.obstacleManager.update(
-                timestamp,
-                this.game.score,
-                this.game.scalingInfo
-            )
-
-            // Check for collisions with continuous collision detection (pass deltaTime)
-            const collision = this.game.obstacleManager.checkCollisions(
-                this.game.player,
-                deltaTime
-            )
-            if (collision) {
-                this.handleCollision(collision)
-            }
-        }
-    }
-
-    /**
-     * Update player movement based on input state
-     */
-    private updatePlayerMovement(inputState: InputState): void {
-        if (!this.game.player) return
-
-        // Apply input to player movement
-        this.game.player.setMovementKey('up', inputState.up)
-        this.game.player.setMovementKey('down', inputState.down)
-        this.game.player.setMovementKey('left', inputState.left)
-        this.game.player.setMovementKey('right', inputState.right)
-
-        // Special case for up movement - make it more responsive and scale with screen size
-        if (inputState.up && this.game.player.y > 30) {
-            // Apply an immediate boost when pressing up, scaled by screen size
-            const boostAmount = 30 * this.game.scalingInfo.heightScale
-            this.game.player.y -= boostAmount * 0.1
-        }
-    }
-
-    /**
-     * Handle collision with obstacle
-     */
-    private handleCollision(_obstacle: Obstacle): void {
-        sound.play('impact')
-
-        // Flash screen red
-        if (this.game.uiManager) {
-            this.game.uiManager.flashScreen('#ff0000', 200)
-        }
-
-        // Set game state to game over
-        this.game.gameState = this.game.config.STATE.GAME_OVER
-
-        // Show game over screen
-        if (this.game.uiManager) {
-            this.game.uiManager.showGameOver(
-                this.game.score,
-                this.game.highScore,
-                this.completeReset.bind(this)
-            )
-        }
-    }
-
-    /**
-     * Render single player mode specific elements
-     */
-    render(_timestamp: number): void {
-        // Single player mode doesn't have any mode-specific rendering
-        // All rendering is handled by the main Game.render method
-    }
-
-    /**
-     * Post-update operations for single player mode
-     */
-    postUpdate(): void {
-        // Only run these checks if the game is in PLAYING state
-        if (this.game.gameState !== this.game.config.STATE.PLAYING) return
-
-        // Check for winner
-        this.checkForWinner()
-
-        // Update high score
-        this.updateHighScore()
-    }
-
-    /**
-     * Check if player has reached the winning line
-     */
-    checkForWinner(): void {
-        // Use EXACTLY the same calculation as Game.ts checkForWinner() and drawWinningLine()
-        const BASE_CANVAS_HEIGHT = 550
-        const scaledWinningLine = this.game.config.getWinningLine(
-            this.game.canvas.height,
-            BASE_CANVAS_HEIGHT
-        )
-
-        // Simple check: if player's top touches or crosses the winning line
-        if (
-            this.game.player.y <= scaledWinningLine &&
-            !this.game.player.hasScored
-        ) {
-            // Mark as scored to prevent multiple scoring
-            this.game.player.hasScored = true
-
-            // Increment score
-            this.game.score++
-            if (this.game.uiManager) {
-                this.game.uiManager.updateScore(this.game.score)
-            }
-
-            // Add more obstacles as game progresses
-            this.addObstaclesBasedOnScore()
-
-            // Add visual effects
-            this.addScoreParticles(scaledWinningLine)
-
-            sound.play('gem')
-
-            // Reset player to bottom of screen
-            this.resetPlayerPosition()
-        }
-    }
-
-    /**
-     * Properly reset player position and scoring flags
-     */
-    private resetPlayerPosition(): void {
-        if (!this.game.player) return
-
-        // Reset player to bottom of screen
-        this.game.player.resetPosition()
-
-        // CRITICAL: Reset scoring flag so player can score again
-        this.game.player.hasScored = false
-
-        // Reset last position to current position
-        this.game.player.lastY = this.game.player.y
-    }
-
-    /**
-     * Add celebration particles when scoring
-     */
-    private addScoreParticles(winningLineY: number): void {
-        if (!this.game.player || !this.game.particleSystem) return
-
-        // Number of particles based on score (more particles for higher scores)
-        const particleCount = Math.min(10 + this.game.score * 2, 50)
-
-        // Apply scaling to particle sizes
-        const scaleMultiplier = this.game.scalingInfo?.widthScale || 1
-
-        this.game.particleSystem.createCelebration({
-            x: this.game.player.x + this.game.player.width / 2,
-            y: winningLineY, // Use exact winning line position
-            count: particleCount,
-            minSize: 2 * scaleMultiplier,
-            maxSize: 7 * scaleMultiplier,
-            minLife: 20,
-            maxLife: 40,
-        })
-    }
-
-    /**
-     * Add obstacles based on current score
-     */
-    private addObstaclesBasedOnScore(): void {
-        if (!this.game.obstacleManager) return
-
-        // Add initial obstacles for new game
-        if (this.game.score <= 2) {
-            this.game.obstacleManager.addObstacle()
-        }
-
-        // Add obstacles as score increases (difficulty progression)
-        if (this.game.score % 4 === 0) {
-            this.game.obstacleManager.addObstacle()
-        }
-
-        // On small screens, cap the max number of obstacles
-        if (
-            this.game.scalingInfo.widthScale < 0.7 &&
-            this.game.obstacleManager.getObstacles().length > 7
-        ) {
-            return
-        }
-    }
-
-    /**
-     * Update the high score if needed
-     */
-    private updateHighScore(): void {
-        if (this.game.score > this.game.highScore) {
-            this.game.highScore = this.game.score
-
-            if (this.game.uiManager) {
-                this.game.uiManager.updateHighScore(this.game.highScore)
-            }
-        }
-    }
-
-    /**
-     * Reset game after collision
-     */
-    reset(): void {
-        this.game.score = 0
-
-        if (this.game.uiManager) {
-            this.game.uiManager.updateScore(0)
-        }
-
-        if (this.game.obstacleManager) {
-            this.game.obstacleManager.reset()
-        }
-
-        if (this.game.player) {
-            this.game.player.resetPosition()
-            // Reset scoring flag when game resets
-            this.game.player.hasScored = false
-        }
-
-        // Clear particles
-        if (this.game.particleSystem) {
-            this.game.particleSystem.clear()
-        }
-    }
-
-    /**
-     * Complete reset after game over
-     */
-    completeReset(): void {
-        // Hide any game over UI
-        if (this.game.uiManager) {
-            this.game.uiManager.hideGameOver()
-        }
-
-        // Reset game elements
-        this.reset()
-
-        // Set game state back to playing
-        this.game.gameState = this.game.config.STATE.PLAYING
-    }
-
-    /**
-     * Clean up resources
-     */
-    dispose(): void {
-        console.log('SinglePlayerMode disposed')
-    }
-}
-
-/** Wait this long before trying the server again */
 const RECONNECT_DELAY_MS = 3000
-/** Your drawn position jumps to the server's when they're this far apart (a respawn) */
-const PREDICTION_SNAP = 150
 /** How long the screen shakes when you're hit */
 const SHAKE_MS = 300
 /** Traffic is drawn at most this far ahead (seconds), in case updates stall */
 const MAX_TRAFFIC_LEAD = 0.4
+type BurstEvent = { x: number; y: number; count: number }
+type ImpactEvent = {
+    x?: number; y?: number; size?: number; angle?: number; kind?: string
+    byId?: string; targetId?: string; projectileId?: string
+    out?: boolean; glancing?: boolean; gems?: number
+}
+type CreditEvent = ImpactEvent & {
+    how: string; by?: string; target?: string; earned?: number; surface?: string; struckName?: string
+}
+
 type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'closed'
 type TurnDirection = -1 | 0 | 1
 
@@ -500,13 +54,13 @@ type TurnDirection = -1 | 0 | 1
 let introPlayed = false
 
 /**
- * Online: one big open arena shared by everyone on the site. The server runs the world; this
+ * Online: each match shares one server-authoritative arena. The server runs the world; this
  * mode hops your player the moment you press (telling the server about each hop) and draws the
  * part of the world around you, with a camera that follows you: gems, traffic, players, the
  * bursts when someone is hit or shoved, a leaderboard and a minimap.
  */
-export class MultiplayerMode extends GameMode {
-    constructor(game: Game, readonly session: OnlineSession = { kind: 'play' }) { super(game) }
+export class MultiplayerMode {
+    constructor(readonly game: Game, readonly session: OnlineSession = { kind: 'play' }) {}
     get isPractice(): boolean { return this.session.kind === 'practice' }
     private get showingPreview(): boolean { return this.session.kind === 'play' && this.session.preview === true }
     private practiceReset = -1
@@ -551,9 +105,8 @@ export class MultiplayerMode extends GameMode {
     drawnPositions = new Map<string, { x: number; y: number }>()
     /** Your own position, hopped on your screen right away */
     predicted: { x: number; y: number } | null = null
-    /** The world point at the center of the screen */
-    private camera: { x: number; y: number } | null = null
-    private lastRenderAt = 0
+    private readonly camera = new ArenaCamera()
+    get cameraRig() { return this.camera.rig }
     /** Each player's drawn size, springing toward their real size so growing and shrinking pop */
     drawnSizes = new Map<string, { size: number; speed: number }>()
     contactShapes = new Map<string, { angle:number; amount:number; speed:number; at:number }>()
@@ -563,12 +116,9 @@ export class MultiplayerMode extends GameMode {
     captures = new Map<string, { at: number; x: number; y: number }>()
     /** Creatures just back out of a mouth: when each came out, so it can be seen swelling back to size (see drawPlayer) */
     emerges = new Map<string, number>()
-    /** The camera rig, and the creature's last middle and smoothed velocity it follows */
-    private cameraRig = new CameraRig()
+
     private arenaPreview: ArenaPreview | null = null
-    private inhaleFraming = new InhaleFraming()
-    private cameraFrom: { x: number; y: number } | null = null
-    private cameraVelocity = { x: 0, y: 0 }
+
     /** Each creature's airflow while it inhales (see drawAirflow) */
     flows = new Map<string, Airflow>()
     /** Canvas pixels per screen point (the HUD on phones is laid out in screen points) */
@@ -582,8 +132,6 @@ export class MultiplayerMode extends GameMode {
     knockoutCause: { how: string; by: string; at: number; title?: string } | null = null
     /** Messages at the top right: who joined, who shoved whom off the edge, who took the jackpot */
     notices: { text: string; at: number; strong: boolean; category?: 'weapon' }[] = []
-    /** When each dropping gem was first seen, to draw its fall */
-    private fallingSince = new Map<string, number>()
     /** Whether everyone is protected right now (a shift's grace period) */
     inGrace = false
     /** The joystick, INHALE button and mouse steering (drawn on the canvas) */
@@ -591,14 +139,11 @@ export class MultiplayerMode extends GameMode {
     private weaponPlacement: WeaponPlacement | null = null
     private relicCometAim: RelicCometAim | null = null
     private relicTutorial: RelicTutorial | null = null
-    private haulFrameArea = 0
-    private haulFrameSize = ''
     private relicUnlock = new RelicUnlockCue()
     private relicCometRequestId = 0
     private weaponRecord = '';
     private weaponSeen = new Map<number, { owner: string; phase: string; progress: number }>()
-    /** Your walking velocity */
-    private velocity = { x: 0, y: 0 }
+    private readonly movement = new MovementPrediction()
     /** Holding the button: inhaling (it never changes how you move) */
     private inhaleHeld = false
     private aim = { x: 0, y: -1 }
@@ -625,8 +170,6 @@ export class MultiplayerMode extends GameMode {
     private facing = { x: 0, y: -1 }
     /** The steering last sent to the server */
     private sentSteer = { x: 0, y: 0 }
-    /** Where you were drawn over the last second, to compare with the server (which runs a round trip behind) */
-    private history: { at: number; x: number; y: number }[] = []
     private lastMoveAt = 0
     /** The view as last drawn, to find your player on screen for mouse steering */
     private lastView: View | null = null
@@ -641,7 +184,7 @@ export class MultiplayerMode extends GameMode {
      */
     private clockGap = Infinity
     /** Where each gem is drawn, eased toward the server position as sprayed gems slide */
-    private drawnGems = new Map<string, { x: number; y: number }>()
+    readonly gems = new GemRenderer()
     /** Each player as of the last frame, to spot hits and pickups */
     private lastSeen = new Map<string, { alive: boolean; recovering: boolean; sliding: boolean; gems: number; cx: number; cy: number }>()
     cannonHits: CannonHitEffect[] = []
@@ -662,9 +205,9 @@ export class MultiplayerMode extends GameMode {
     private bestGems = 0
 
     async initialize(): Promise<void> {
-        await super.initialize()
+        // Let a superseding session dispose this one before attaching any listeners.
+        await Promise.resolve()
         if (this.disposed) return
-        this.game.isMultiplayerMode = true
         if (this.showingPreview) introPlayed = true // The join dialog is the opening.
         if (this.isPractice) document.body.classList.remove('intro-playing')
         // Coming from solo: put its game-over screen away; the online world never pauses
@@ -687,16 +230,13 @@ export class MultiplayerMode extends GameMode {
         document.addEventListener('visibilitychange', this.visibilityChanged)
         document.addEventListener('focusin', this.textFocused)
         document.body.classList.add('online-mode')
-        const inputManager = (this.game as any).inputManager
+        const inputManager = this.game.inputManager
         if (inputManager) inputManager.swipesEnabled = false
         // Online, the header shows your gems and the most you've held this visit
         this.game.uiManager?.updateScore(0)
         if (!this.isPractice) this.game.uiManager?.updateHighScore(0)
 
-        const [{ MultiplayerManager }, { EventBus }] = await Promise.all([
-            import('../managers/MultiplayerManager'),
-            import('./EventBus'),
-        ])
+        const { MultiplayerManager } = await import('../managers/MultiplayerManager')
         if (this.disposed) return
         const eventBus = new EventBus()
         this.multiplayerManager = new MultiplayerManager(eventBus, this.session)
@@ -704,12 +244,12 @@ export class MultiplayerMode extends GameMode {
             this.status = 'connected'
             this.clockGap = Infinity // a new world has its own clock
             this.predicted = null
-            this.camera = null
+            this.camera.center = null
             this.resetMotion()
             this.keyboardTurn = null
             this.sentSteer = { x: 2, y: 2 } // force fresh input into the new session
         })
-        eventBus.on(GameEvents.PLAYER_JOINED, (data: any) => {
+        eventBus.on(GameEvents.PLAYER_JOINED, (data: { id: string; name: string }) => {
             if (data?.id && data.id !== this.multiplayerManager?.localSessionId) {
                 this.addNotice(`${String(data.name ?? 'Someone')} joined`)
             }
@@ -730,7 +270,7 @@ export class MultiplayerMode extends GameMode {
         })
         eventBus.on(GameEvents.MULTIPLAYER_STATE_UPDATE, (state: SyncedGameState) => {
             if (typeof state?.time !== 'number') return
-            const me = this.multiplayerManager?.getLocalPlayer() as SyncedPlayer | undefined
+            const me = this.multiplayerManager?.getLocalPlayer() ?? undefined
             if (!this.isPractice && !this.showingPreview && state.relic?.phase !== 'disabled') {
                 this.relicUnlock.update(me, performance.now())
             }
@@ -745,13 +285,13 @@ export class MultiplayerMode extends GameMode {
             this.clockGap = gap < this.clockGap ? gap : this.clockGap + (gap - this.clockGap) * 0.005
         })
         eventBus.on('multiplayer:combatReward', (data: CombatRewardEvent) => this.noteCombatReward(data))
-        eventBus.on('multiplayer:credit', (data: any) => this.noteCredit(data))
+        eventBus.on('multiplayer:credit', (data: CreditEvent) => this.noteCredit(data))
         eventBus.on('multiplayer:weaponTheft', (data: { by: string; byId: string; from: string; fromId: string; kind: string }) => {
             this.addNotice(`${this.nameOf(data.byId, data.by)} stole a ${weaponRecipe(data.kind).name} part from ${this.nameOf(data.fromId, data.from)}!`)
             if (data.byId === this.multiplayerManager?.localSessionId) sound.play('gem')
         })
-        eventBus.on('multiplayer:burst', (data: any) => this.noteBurst(data))
-        eventBus.on('multiplayer:impact', (data: any) => this.noteImpact(data))
+        eventBus.on('multiplayer:burst', (data: BurstEvent) => this.noteBurst(data))
+        eventBus.on('multiplayer:impact', (data: ImpactEvent) => this.noteImpact(data))
         eventBus.on('multiplayer:launch', (data: { byId?: string; id?: string; x?: number; y?: number }) => {
             noteIncomingLaunch(this, data)
             const id = this.multiplayerManager?.localSessionId
@@ -772,7 +312,7 @@ export class MultiplayerMode extends GameMode {
             if (!this.showingPreview) sound.play('surge')
             this.publishActivity(data?.phase === 'warning' ? 'Gem surge incoming — follow the gold marker!' : 'Gem surge! Jackpot in the final seconds.')
         })
-        eventBus.on('multiplayer:blast', (data: any) => this.blasts.push({ x: Number(data?.x) || 0, y: Number(data?.y) || 0, radius: Number(data?.radius) || BOMBS.BLAST_RADIUS, at: performance.now() }))
+        eventBus.on('multiplayer:blast', (data: { x: number; y: number; radius?: number }) => this.blasts.push({ x: Number(data?.x) || 0, y: Number(data?.y) || 0, radius: Number(data?.radius) || BOMBS.BLAST_RADIUS, at: performance.now() }))
         eventBus.on('multiplayer:exhale', (data: { id?: string; x?: number; y?: number; facing?: number; reach?: number; recoil?: number; breathLeft?: number; wallSlideX?: number; wallSlideY?: number }) => {
             this.puffs.push({ by: String(data.id ?? ''), x: Number(data.x) || 0, y: Number(data.y) || 0, facing: Number(data.facing) || 0, reach: Number(data.reach) || 200, recoil: Number(data.recoil) || 0, slideX: Number(data.wallSlideX) || 0, slideY: Number(data.wallSlideY) || 0, at: performance.now() })
             if (data.id === this.multiplayerManager?.localSessionId && typeof data.breathLeft === 'number') {
@@ -784,7 +324,7 @@ export class MultiplayerMode extends GameMode {
         eventBus.on('multiplayer:wallSlip', (data: { id: string; wallSlideX: number; wallSlideY: number }) => {
             this.puffs.push({ by: data.id, x: 0, y: 0, facing: 0, reach: 0, recoil: 0, slideX: data.wallSlideX, slideY: data.wallSlideY, at: performance.now(), slideOnly: true })
         })
-        eventBus.on('multiplayer:jackpot', (data: any) => {
+        eventBus.on('multiplayer:jackpot', (data: { byId: string; by: string; value: number }) => {
             this.addNotice(`${this.nameOf(data?.byId, data?.by)} took the jackpot! +${data?.value ?? ''}`, true)
         })
 
@@ -811,7 +351,7 @@ export class MultiplayerMode extends GameMode {
     }
 
     /** The world as the server last described it, once connected */
-    private worldState(): any {
+    private worldState(): SyncedGameState | null | undefined {
         return this.status === 'connected' ? this.multiplayerManager?.getState() : null
     }
 
@@ -866,9 +406,8 @@ export class MultiplayerMode extends GameMode {
     }
 
     private resetMotion(): void {
-        this.velocity = { x: 0, y: 0 }
+        this.movement.reset()
         this.inhaleHeld = false
-        this.history = []
     }
 
     private sendKeyboardTurn(captive: string, direction: TurnDirection | null): void {
@@ -1039,79 +578,7 @@ export class MultiplayerMode extends GameMode {
         this.localFacing = turn.facing
         this.localSpin = turn.spin
         if (keyboardLoaded) this.facing = { x: Math.cos(turn.facing), y: Math.sin(turn.facing) }
-        const rimFrom = { x: box.x, y: box.y }
-        puffDrift(box, { x: me.puffVx, y: me.puffVy }, deltaTime, state.worldWidth, state.worldHeight)
-        puffDrift(box, { x: me.gustVx, y: me.gustVy }, deltaTime, state.worldWidth, state.worldHeight, EXHALE.REAR_DRAG)
-        walk(box, this.velocity, steer, deltaTime, state.worldWidth, state.worldHeight)
-        // Creatures are solid: stop at anyone you walk into and slide along them, as the server does
-        const myId = this.multiplayerManager?.localSessionId
-        state.players.forEach((other: SyncedPlayer, id: string) => {
-            if (id === myId || other.state !== 'alive') return
-            // Your captive is held where your mouth puts it (inside you), and a captor you're in isn't a wall:
-            // no separation between those two, exactly as on the server (bodies.ts), or you'd be shoved out of
-            // your own captive here and dragged back by the server every frame
-            if (other.capturedBy === myId || me.capturedBy === id) return
-            const at = this.drawnPositions.get(id) ?? { x: other.x, y: other.y }
-            const dx = box.x + box.width / 2 - (at.x + other.width / 2)
-            const dy = box.y + box.height / 2 - (at.y + other.height / 2)
-            const distance = Math.hypot(dx, dy)
-            const overlap = (box.width + other.width) / 2 - distance
-            if (overlap <= -ARENA_RULES.CONTACT_TOUCH || distance < 1e-6) return
-            const nx = dx / distance
-            const ny = dy / distance
-            // The same small contact friction as the server; moving away peels off freely.
-            const speed = Math.hypot(this.velocity.x, this.velocity.y)
-            const toward = -(this.velocity.x * nx + this.velocity.y * ny)
-            if (speed > 1e-6 && toward >= -0.2 * speed) {
-                box.x -= (this.velocity.x + toward * nx) * deltaTime * ARENA_RULES.CONTACT_GRIP
-                box.y -= (this.velocity.y + toward * ny) * deltaTime * ARENA_RULES.CONTACT_GRIP
-            }
-            // Soft bodies: a little squish before pushing back hard
-            const excess = overlap - ARENA_RULES.CONTACT_SQUISH * Math.min(box.width, other.width)
-            if (excess <= 0) return
-            box.x += nx * excess
-            box.y += ny * excess
-            const into = -(this.velocity.x * nx + this.velocity.y * ny)
-            if (into > 0) {
-                this.velocity.x += into * nx
-                this.velocity.y += into * ny
-            }
-        })
-
-        state.turbines.forEach((turbine: SyncedTurbine) => {
-            if (turbine.phase !== 'active') return
-            const push = turbineBodyPush(box, turbine)
-            box.x = Math.max(ARENA_RULES.EDGE_MARGIN, Math.min(state.worldWidth - box.width - ARENA_RULES.EDGE_MARGIN, box.x + push.x))
-            box.y = Math.max(ARENA_RULES.EDGE_MARGIN, Math.min(state.worldHeight - box.height - ARENA_RULES.EDGE_MARGIN, box.y + push.y))
-        })
-
-        const rim = slideBlackHoleRims(box, rimFrom.x, rimFrom.y, state.blackHoles?.filter((h: SyncedBlackHole) => !state.floor || state.floor[Math.floor(h.y / state.worldHeight * RIM_SHIFT.GRID) * RIM_SHIFT.GRID + Math.floor(h.x / state.worldWidth * RIM_SHIFT.GRID)] === '1') ?? [], state.worldWidth, state.worldHeight, deltaTime)
-        box.x = rim.x; box.y = rim.y
-        constrainArena(box, state.worldWidth, state.worldHeight, this.velocity)
-
-        // The server shows where you were about a round trip ago: quietly correct any drift from that
-        this.history.push({ at: now, x: box.x, y: box.y })
-        while (this.history.length > 1 && now - this.history[0].at > 1000) this.history.shift()
-        const lag = (this.multiplayerManager?.roundTripMs ?? 0) + 50
-        const then = this.history.find((entry) => entry.at >= now - lag) ?? this.history[0]
-        const driftX = me.x - then.x
-        const driftY = me.y - then.y
-        const drift = Math.hypot(driftX, driftY)
-        if (drift > PREDICTION_SNAP) {
-            box.x = me.x
-            box.y = me.y
-            this.history = []
-        } else if (drift > 1) {
-            const fixX = driftX * 0.1
-            const fixY = driftY * 0.1
-            box.x += fixX
-            box.y += fixY
-            for (const entry of this.history) {
-                entry.x += fixX
-                entry.y += fixY
-            }
-        }
-        this.predicted = { x: box.x, y: box.y }
+        this.predicted = this.movement.advance(this, state, me, box, steer, now, deltaTime)
     }
 
     /** Mirror ordinary server breath drain and refill, including the accepted puff's cost. */
@@ -1124,11 +591,6 @@ export class MultiplayerMode extends GameMode {
         if (inhaling) return { phase: 'inhaling', left: this.stamina }
         if (this.stamina < 1) return { phase: 'recovering', back: this.stamina }
         return { phase: 'ready' }
-    }
-
-    /** The online mode always draws the whole scene itself */
-    drawsOwnScene(): boolean {
-        return true
     }
 
     /** The world is bigger than the screen, so the canvas takes all the space it has */
@@ -1164,7 +626,7 @@ export class MultiplayerMode extends GameMode {
             this.weaponPlacement?.update(state, localId, false)
             if (!haulingPractice) this.game.practiceUI?.layout(canvasBox, safe, this.controls?.touchBounds() ?? [])
         }
-        let view = this.updateCamera(canvas, canvasBox, state, me, timestamp)
+        let view = this.camera.update(this, canvas, canvasBox, state, me, timestamp)
         if (!CAMERA.LOCKED && timestamp < this.shakeUntil) {
             const strength = ((this.shakeUntil - timestamp) / SHAKE_MS) * 8
             view.x += (Math.random() - 0.5) * 2 * strength
@@ -1193,110 +655,7 @@ export class MultiplayerMode extends GameMode {
         const leaderId = this.leaderId(state)
         this.inGrace = state.shiftPhase === 'grace'
 
-        ctx.save()
-        ctx.setTransform(
-            view.scale, 0, 0, view.scale,
-            canvas.width / 2 - view.x * view.scale,
-            canvas.height / 2 - view.y * view.scale
-        )
-        drawFloor(ctx, state, view)
-        ctx.save()
-        ctx.beginPath()
-        traceArena(ctx, 0, 0, state.worldWidth, state.worldHeight)
-        ctx.clip()
-        drawShiftFloor(this, ctx, state, view, timestamp)
-        const margin = 120
-        const left = view.x - view.width / 2 - margin
-        const right = view.x + view.width / 2 + margin
-        const top = view.y - view.height / 2 - margin
-        const bottom = view.y + view.height / 2 + margin
-        drawBlackHoles(this, ctx, state, timestamp)
-        if (this.isPractice && state.practice?.objectiveKind && state.practice.objectiveKind !== 'placement') {
-            const objective = state.practice
-            const target = state.players.get(objective.targetId)
-            const x = target ? target.x + target.width / 2 : objective.objectiveX
-            const y = target ? target.y + target.height / 2 : objective.objectiveY
-            const radius = target ? target.width / 2 + 14 : objective.objectiveKind === 'hole' ? 80 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 14 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 14 : 24
-            ctx.save(); ctx.strokeStyle = objective.lesson === 'defense' ? '#ff9b88' : '#c0fff0'; ctx.lineWidth = 2 / view.scale
-            ctx.setLineDash([8 / view.scale, 5 / view.scale]); ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke(); ctx.restore()
-        }
-        drawTurbines(this, ctx, state, timestamp)
-        drawCannon(this, ctx, state, timestamp)
-        this.drawGems(ctx, state, left, right, top, bottom, timestamp)
-        drawGemBursts(this, ctx)
-        drawJackpot(this, ctx, state, localId, timestamp)
-        drawSurge(this, ctx, state, timestamp)
-        const lead = this.trafficLead(timestamp)
-        state.obstacles.forEach((obstacle: SyncedObstacle) => {
-            const x = obstacle.x + (obstacle.vx ?? 0) * lead
-            const y = obstacle.y + (obstacle.vy ?? 0) * lead
-            if (x > right || x + obstacle.width < left || y > bottom || y + obstacle.height < top) return
-            drawObstacle(this, ctx, { x, y, width: obstacle.width, height: obstacle.height, variant: obstacle.variant }, timestamp)
-        })
-        const rolling = state.trafficWave === 'wave'
-        state.balls?.forEach((ball: any) => {
-            // Out of the world between traffic waves (and rolling straight out as one ends)
-            const r = ball.radius
-            if (ball.x < -r || ball.y < -r || ball.x > state.worldWidth + r || ball.y > state.worldHeight + r) return
-            const x = rolling ? bounce(ball.x, (ball.vx ?? 0) * lead, r, state.worldWidth - r) : ball.x + (ball.vx ?? 0) * lead
-            const y = rolling ? bounce(ball.y, (ball.vy ?? 0) * lead, r, state.worldHeight - r) : ball.y + (ball.vy ?? 0) * lead
-            if (x + ball.radius < left || x - ball.radius > right || y + ball.radius < top || y - ball.radius > bottom) return
-            drawBall(ctx, x, y, ball.radius)
-        })
-        state.bombs?.forEach((bomb: any) => {
-            if (bomb.x < -100) return // in someone's mouth, or about to turn up again
-            const x = bomb.x + (bomb.vx ?? 0) * lead
-            const y = bomb.y + (bomb.vy ?? 0) * lead
-            const reach = BOMBS.BLAST_RADIUS + 20
-            if (x + reach < left || x - reach > right || y + reach < top || y - reach > bottom) return
-            const fuseLeft = bomb.explodesAt > 0 ? bomb.explodesAt - this.worldNow(state, timestamp) : null
-            drawBomb(ctx, x, y, bomb.radius, fuseLeft, timestamp)
-        })
-        state.comets?.forEach((comet: any) => {
-            const x = comet.x + (comet.vx ?? 0) * lead
-            const y = comet.y + (comet.vy ?? 0) * lead
-            const reach = comet.radius * 6
-            if (x + reach < left || x - reach > right || y + reach < top || y - reach > bottom) return
-            drawComet(ctx, x, y, comet.radius, comet.vx ?? 0, comet.vy ?? 0)
-        })
-        drawWeapons(this, ctx, state, timestamp)
-        const present = new Set<string>()
-        state.players.forEach((player: SyncedPlayer, sessionId: string) => {
-            present.add(sessionId)
-            if (captorOf(state, player, sessionId)) return // held in a mouth: its captor draws it there (see drawPlayer)
-            drawPlayer(this, ctx, player, sessionId, sessionId === localId, sessionId === leaderId, timestamp)
-        })
-        if (!this.isPractice || state.practice?.lesson === 'asteroid') drawRelicComet(this, ctx, state, timestamp)
-        for (const id of this.drawnPositions.keys()) {
-            if (!present.has(id)) this.drawnPositions.delete(id)
-        }
-        for (const id of this.drawnSizes.keys()) {
-            if (!present.has(id)) this.drawnSizes.delete(id)
-        }
-        for(const id of this.contactShapes.keys())if(!present.has(id))this.contactShapes.delete(id)
-        for (const id of this.flows.keys()) {
-            if (!present.has(id)) this.flows.delete(id)
-        }
-        for (const id of this.gemPops.keys()) {
-            if (!present.has(id)) this.gemPops.delete(id)
-        }
-        for (const id of this.captures.keys()) {
-            if (!present.has(id)) this.captures.delete(id)
-        }
-        for (const id of this.emerges.keys()) {
-            if (!present.has(id)) this.emerges.delete(id)
-        }
-
-        drawTheft(this, ctx, state, timestamp)
-        drawTurbineFlights(this, ctx, state, timestamp)
-        drawBlasts(this, ctx, timestamp)
-        drawPuffs(this, ctx, timestamp)
-        drawCannonHits(this, ctx, state, timestamp)
-        drawBursts(this, ctx, timestamp)
-        drawPickups(this, ctx, me, timestamp, localId === leaderId)
-        // Return gems and shatter fragments stay visible above bodies and other world effects.
-        drawCombatRewards(this, ctx, state, timestamp)
-        ctx.restore()
+        drawArena(this, ctx, canvas, state, view, localId, leaderId, me, timestamp)
 
         // Screen-space overlays: hidden while the opening plays, then fading in
         ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -1346,15 +705,15 @@ export class MultiplayerMode extends GameMode {
         if (hud > 0) {
             ctx.globalAlpha = hud
             if (!this.isPractice) {
-            if (COMPACT.matches) drawTopBar(this, ctx, canvas, state, me)
-            drawMinimap(this, ctx, canvas, state, view, localId, leaderId)
-            drawCometInbound(this, ctx, canvas, state, timestamp)
-            drawLeaderboard(this, ctx, canvas, state, localId, leaderId)
-            drawNotices(this, ctx, canvas)
-            drawShiftChip(this, ctx, canvas, state, timestamp)
-            drawTrafficChip(this, ctx, canvas, state, timestamp)
-            drawBanner(this, ctx, canvas)
-            drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
+                if (me && COMPACT.matches) drawTopBar(this, ctx, canvas, state, me)
+                drawMinimap(this, ctx, canvas, state, view, localId, leaderId)
+                drawCometInbound(this, ctx, canvas, state, timestamp)
+                drawLeaderboard(this, ctx, canvas, state, localId, leaderId)
+                drawNotices(this, ctx, canvas)
+                drawShiftChip(this, ctx, canvas, state, timestamp)
+                drawTrafficChip(this, ctx, canvas, state, timestamp)
+                drawBanner(this, ctx, canvas)
+                drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
             }
             const loaded = Boolean(me?.gulping)
             if (loaded && !this.wasLoaded) sound.play('ready')
@@ -1380,110 +739,6 @@ export class MultiplayerMode extends GameMode {
             ctx.globalAlpha = 1
         }
         ctx.restore()
-    }
-
-    /**
-     * Follow your player. Every screen sees the same amount of world (WORLD.VIEW_AREA), shaped
-     * to the screen within the aspect limits; a screen outside them sees less, never more.
-     */
-    private updateCamera(canvas: HTMLCanvasElement, canvasBox: DOMRect, state: SyncedGameState, me: SyncedPlayer, timestamp: number): View {
-        const aspect = Math.min(WORLD.MAX_VIEW_ASPECT, Math.max(WORLD.MIN_VIEW_ASPECT, canvas.width / canvas.height))
-        // The soft-follow rig (game/camera): it leads your movement a little (and your facing, more while
-        // inhaling), follows on a spring, and zooms by how big you should look and the threat horizon
-        const dt = this.lastRenderAt ? (timestamp - this.lastRenderAt) / 1000 : 0
-        let subject: CameraSubject | null = null
-        if (me && me.state === 'alive') {
-            const position = this.predicted ?? me
-            const middleX = position.x + me.width / 2
-            const middleY = position.y + me.height / 2
-            if (this.cameraFrom && dt > 0) {
-                const blend = 1 - Math.exp(-10 * Math.min(0.1, dt))
-                this.cameraVelocity.x += ((middleX - this.cameraFrom.x) / dt - this.cameraVelocity.x) * blend
-                this.cameraVelocity.y += ((middleY - this.cameraFrom.y) / dt - this.cameraVelocity.y) * blend
-            }
-            this.cameraFrom = { x: middleX, y: middleY }
-            subject = { x: middleX, y: middleY, vx: this.cameraVelocity.x, vy: this.cameraVelocity.y, width: me.width, facing: this.localFacing, inhaling: Boolean(me.inhaling) }
-        }
-        this.cameraRig.update(subject, dt)
-        const short = this.cameraRig.short || 600
-        let scale = Math.max(canvas.width / (canvas.width >= canvas.height ? short * aspect : short), canvas.height / (canvas.width >= canvas.height ? short : short / aspect))
-        this.camera = this.cameraRig.short ? { x: this.cameraRig.x, y: this.cameraRig.y } : (this.camera ?? { x: state.worldWidth / 2, y: state.worldHeight / 2 })
-        let framing = this.camera
-        if (this.isPractice && state.practice?.lesson === 'asteroid' && ['hook', 'tow'].includes(state.practice.stage)) {
-            // The carrier and real cargo take priority; the cargo's cyan arrow points to a distant relay.
-            const position = this.predicted ?? me, radius = me.width / 2 + 20, cargo = state.relic, cargoRadius = RELIC.RADIUS + 20
-            const left = Math.min(position.x + me.width / 2 - radius, cargo.x - cargoRadius)
-            const right = Math.max(position.x + me.width / 2 + radius, cargo.x + cargoRadius)
-            const top = Math.min(position.y + me.height / 2 - radius, cargo.y - cargoRadius)
-            const bottom = Math.max(position.y + me.height / 2 + radius, cargo.y + cargoRadius)
-            const pixels = canvas.width / Math.max(1, canvasBox.width), margin = 12 * pixels
-            const controls = this.controls?.touchBounds() ?? [], portrait = canvas.height > canvas.width
-            const toolbarTop = Math.min(canvas.height - margin, ...controls.map(b => (b.top - canvasBox.top) * pixels - margin))
-            const reserve = portrait ? Math.min(canvas.height * .4, 230 * pixels) : Math.min(canvas.width * .35, 260 * pixels)
-            const areas = portrait ? [
-                { left: margin, right: canvas.width - margin, top: margin, bottom: Math.max(margin + 1, toolbarTop - reserve) },
-                { left: margin, right: canvas.width - margin, top: margin + reserve, bottom: toolbarTop },
-            ] : [
-                { left: margin, right: canvas.width - reserve - margin, top: margin, bottom: canvas.height - margin },
-                { left: reserve + margin, right: canvas.width - margin, top: margin, bottom: canvas.height - margin },
-            ]
-            areas.push({ left: margin, right: canvas.width - margin, top: margin, bottom: canvas.height - margin })
-            const key = `${canvas.width}/${canvas.height}`
-            if (key !== this.haulFrameSize) { this.haulFrameSize = key; this.haulFrameArea = 0 }
-            let fallback: View | null = null
-            for (const index of [this.haulFrameArea, ...areas.map((_, i) => i).filter(i => i !== this.haulFrameArea)]) {
-                const area = areas[index]
-                // A giant's ordinary wide camera can be below the map-fill floor; frame this private pair directly.
-                const fit = Math.min((area.right - area.left) / (right - left), (area.bottom - area.top) / (bottom - top))
-                if (!(fit > 0)) continue
-                const minX = right - (area.right - canvas.width / 2) / fit, maxX = left - (area.left - canvas.width / 2) / fit
-                const minY = bottom - (area.bottom - canvas.height / 2) / fit, maxY = top - (area.top - canvas.height / 2) / fit
-                const candidate = constrainArenaView({
-                    // Use all valid pan space: centering the pair can needlessly hit a rounded-map corner.
-                    x: Math.max(minX, Math.min(maxX, state.worldWidth / 2)),
-                    y: Math.max(minY, Math.min(maxY, state.worldHeight / 2)),
-                    width: canvas.width / fit, height: canvas.height / fit, scale: fit,
-                }, state.worldWidth, state.worldHeight, subject ?? undefined)
-                fallback = candidate
-                const x = (world: number) => canvas.width / 2 + (world - candidate.x) * candidate.scale
-                const y = (world: number) => canvas.height / 2 + (world - candidate.y) * candidate.scale
-                if (x(left) >= area.left - 1 && x(right) <= area.right + 1 && y(top) >= area.top - 1 && y(bottom) <= area.bottom + 1) {
-                    this.haulFrameArea = index; this.lastRenderAt = timestamp
-                    return this.inhaleFraming.update(candidate, null, dt, state.worldWidth, state.worldHeight)
-                }
-            }
-            if (fallback) { this.lastRenderAt = timestamp; return this.inhaleFraming.update(fallback, null, dt, state.worldWidth, state.worldHeight) }
-        }
-        if (this.isPractice && state.practice?.objectiveKind && state.practice.objectiveKind !== 'placement') {
-            const objective = state.practice, target = state.players.get(objective.framingTargetId || objective.targetId)
-            const x = target ? target.x + target.width / 2 : objective.objectiveX
-            const y = target ? target.y + target.height / 2 : objective.objectiveY
-            const radius = target ? target.width / 2 + 30 : objective.objectiveKind === 'hole' ? 96 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 30 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 30 : 44
-            if (objective.objectiveKind === 'hole' || objective.lesson === 'combat' || objective.lesson === 'asteroid' || objective.lesson === 'defense' || objective.lesson === 'basics' && objective.stage === 'capture') {
-                // Fit both subjects in the visible arena below the lesson, not behind its panel.
-                const playerX = me.x + me.width / 2, playerY = me.y + me.height / 2, playerRadius = me.width / 2 + 24
-                const left = Math.min(playerX - playerRadius, x - radius), right = Math.max(playerX + playerRadius, x + radius)
-                const top = Math.min(playerY - playerRadius, y - radius), bottom = Math.max(playerY + playerRadius, y + radius)
-                const box = canvas.getBoundingClientRect(), pixels = canvas.width / Math.max(1, box.width)
-                const margin = 12 * pixels
-                const panelBottom = Math.max(margin, ((this.game.practiceUI?.occupiedBottom ?? box.top) - box.top + 12) * pixels)
-                const arenaBottom = Math.min(canvas.height - margin, ((this.game.practiceUI?.actionsTop ?? Infinity) - box.top - 12) * pixels)
-                scale = Math.min(scale, (canvas.width - 2 * margin) / (right - left), Math.max(1, arenaBottom - panelBottom) / (bottom - top))
-                const minX = right - (canvas.width / 2 - margin) / scale, maxX = left + (canvas.width / 2 - margin) / scale
-                const minY = bottom - (arenaBottom - canvas.height / 2) / scale, maxY = top - (panelBottom - canvas.height / 2) / scale
-                framing = { x: Math.max(minX, Math.min(maxX, framing.x)), y: Math.max(minY, Math.min(maxY, framing.y)) }
-            } else {
-                scale = Math.min(scale, canvas.width / (2 * (Math.abs(x - this.camera.x) + radius)), canvas.height / (2 * (Math.abs(y - this.camera.y) + radius)))
-            }
-        }
-        const width = canvas.width / scale
-        const height = canvas.height / scale
-        this.lastRenderAt = timestamp
-
-        // Every viewport stays filled with playable map, including held death views and ultrawide screens.
-        const contained = constrainArenaView({ ...framing, width, height, scale }, state.worldWidth, state.worldHeight, subject ?? undefined)
-        // Tutorial objective framing takes precedence; ordinary play gets a bounded pan, never inhale zoom.
-        return this.inhaleFraming.update(contained, this.isPractice ? null : subject, dt, state.worldWidth, state.worldHeight)
     }
 
     /**
@@ -1539,12 +794,15 @@ export class MultiplayerMode extends GameMode {
     private noteCombatReward(data: CombatRewardEvent): void {
         if (!data || !Number.isFinite(data.x + data.y + data.size) || !data.eventId || this.rewardSeen.has(data.eventId)) return
         this.rewardSeen.add(data.eventId)
-        if (this.rewardSeen.size > 256) this.rewardSeen.delete(this.rewardSeen.values().next().value!)
+        if (this.rewardSeen.size > 256) {
+            const oldest = this.rewardSeen.values().next()
+            if (!oldest.done) this.rewardSeen.delete(oldest.value)
+        }
         this.rewardEffects.push({ ...data, at: performance.now() })
         if (this.rewardEffects.length > 24) this.rewardEffects.shift()
     }
 
-    private noteCredit(data: any): void {
+    private noteCredit(data: CreditEvent): void {
         const localId = this.multiplayerManager?.localSessionId
         const targetIsYou = data?.targetId === localId
         const target = targetIsYou ? 'you' : String(data?.target ?? 'someone')
@@ -1631,7 +889,7 @@ export class MultiplayerMode extends GameMode {
     }
 
     /** A pile of gems burst out somewhere: draw it, and shake the screen if it was big and close */
-    private noteBurst(data: any): void {
+    private noteBurst(data: BurstEvent): void {
         const x = Number(data?.x)
         const y = Number(data?.y)
         const count = Number(data?.count) || 0
@@ -1643,7 +901,7 @@ export class MultiplayerMode extends GameMode {
     }
 
     /** A bump connected: a shockwave, and a jolt for the two players involved */
-    private noteImpact(data: any): void {
+    private noteImpact(data: ImpactEvent): void {
         const x = Number(data?.x)
         const y = Number(data?.y)
         const size = Number(data?.size) || 20
@@ -1754,97 +1012,6 @@ export class MultiplayerMode extends GameMode {
         }
     }
 
-    private drawGems(
-        ctx: CanvasRenderingContext2D,
-        state: SyncedGameState,
-        left: number,
-        right: number,
-        top: number,
-        bottom: number,
-        timestamp: number
-    ): void {
-        const present = new Set<string>()
-        const localId = this.multiplayerManager?.localSessionId
-        const clock = this.worldNow(state, timestamp)
-        const gemsByColor = ANDROID_FIREFOX_RENDERING
-            ? new Map<string, { x: number; y: number; radius: number }[]>()
-            : null
-        state.gems?.forEach((gem: SyncedGem, id: string) => {
-            present.add(id)
-            let drawn = this.drawnGems.get(id)
-            const flying = gem.launchAt > 0 ? clock - gem.launchAt : -1
-            if (flying >= 0 && flying < launchDuration(gem.launchSpeed) * 1000) {
-                // Fired out of a turbine: exactly on its path (the same for everyone), with a short trail and a puff as it leaves
-                const at = (ms: number) => launchPosition(gem.launchX, gem.launchY, gem.launchAngle, gem.launchSpeed, Math.max(0, ms) / 1000, state.worldWidth, state.worldHeight)
-                const here = at(flying)
-                drawn = { x: here.x, y: here.y }
-                this.drawnGems.set(id, drawn)
-                if (flying < 260) drawLaunchPuff(ctx, gem.launchX, gem.launchY, gem.launchAngle, flying / 260)
-                for (let back = 2; back >= 1; back--) {
-                    const ghost = at(flying - back * 35)
-                    ctx.globalAlpha = 0.25 / back
-                    drawGem(ctx, ghost.x, ghost.y, GEMS.RADIUS * (1 - back * 0.15))
-                }
-                ctx.globalAlpha = 1
-            } else if (!drawn || Math.hypot(gem.x - drawn.x, gem.y - drawn.y) > SNAP_DISTANCE) {
-                drawn = { x: gem.x, y: gem.y }
-                this.drawnGems.set(id, drawn)
-            } else {
-                drawn.x += (gem.x - drawn.x) * SMOOTHING
-                drawn.y += (gem.y - drawn.y) * SMOOTHING
-            }
-            if (drawn.x < left || drawn.x > right || drawn.y < top || drawn.y > bottom) return
-            if (gem.expiring && Math.floor(timestamp / 120) % 2) return // blinking before it vanishes
-            const phase = Number(id.slice(1)) || 0
-            const radius = (GEMS.RADIUS + Math.min(6, (gem.value - 1) * 1.2)) * (1 + 0.08 * Math.sin(timestamp / 180 + phase))
-            if (gem.falling) {
-                // Still dropping: a shadow that grows as it comes down
-                const since = this.fallingSince.get(id) ?? timestamp
-                this.fallingSince.set(id, since)
-                const fall = Math.min(1, (timestamp - since) / SHIFT.DROP_MS)
-                ctx.fillStyle = `rgba(0, 0, 0, ${0.15 + 0.3 * fall})`
-                ctx.beginPath()
-                ctx.ellipse(drawn.x, drawn.y + radius * 0.6, radius * (0.4 + 0.8 * fall), radius * (0.2 + 0.35 * fall), 0, 0, Math.PI * 2)
-                ctx.fill()
-                drawGem(ctx, drawn.x, drawn.y - (1 - fall) * 90, radius, gemColor(id))
-                return
-            }
-            this.fallingSince.delete(id)
-            if (gem.locked && gem.owner === localId) {
-                // Your own spilled gem: faded until you can grab it back
-                ctx.globalAlpha = 0.35
-                drawGem(ctx, drawn.x, drawn.y, radius, gemColor(id))
-                ctx.globalAlpha = 1
-                return
-            }
-            const color = gemColor(id)
-            if (gemsByColor) {
-                let gems = gemsByColor.get(color)
-                if (!gems) {
-                    gems = []
-                    gemsByColor.set(color, gems)
-                }
-                gems.push({ x: drawn.x, y: drawn.y, radius })
-            } else {
-                drawGem(ctx, drawn.x, drawn.y, radius, color)
-            }
-        })
-        if (gemsByColor?.size) {
-            // One opaque fill per color for ordinary gems. Preserve the full art for special states.
-            ctx.save()
-            for (const [color, gems] of gemsByColor) {
-                ctx.beginPath()
-                for (const { x, y, radius } of gems) traceGemFace(ctx, x, y, radius)
-                ctx.fillStyle = color
-                ctx.fill()
-            }
-            ctx.restore()
-        }
-        for (const id of this.drawnGems.keys()) {
-            if (!present.has(id)) this.drawnGems.delete(id)
-        }
-    }
-
     /** Whether anyone is stealing gems from this player right now */
     private beingRobbed(state: SyncedGameState, id: string): boolean {
         let robbed = false
@@ -1886,14 +1053,12 @@ export class MultiplayerMode extends GameMode {
         return this.introStart !== null && this.introSparks.length > 0
     }
 
-    private trackKnockout(me: SyncedPlayer): void {
+    private trackKnockout(me: SyncedPlayer | undefined): void {
         if (me && me.state !== 'alive') {
             if (this.knockedOutAt === null) this.knockedOutAt = performance.now()
         } else {
             if (this.knockedOutAt !== null) {
-                this.cameraRig = new CameraRig()
-                this.cameraFrom = null
-                this.cameraVelocity = { x: 0, y: 0 }
+                this.camera.resetTracking()
             }
             this.knockedOutAt = null
         }
@@ -1928,11 +1093,11 @@ export class MultiplayerMode extends GameMode {
         this.multiplayerManager?.disconnect()
         this.multiplayerManager = null
         this.drawnPositions.clear()
-        this.drawnGems.clear()
+        this.gems.clear()
         this.controls?.dispose()
         this.controls = null
         document.body.classList.remove('online-mode')
-        const inputManager = (this.game as any).inputManager
+        const inputManager = this.game.inputManager
         if (inputManager) inputManager.swipesEnabled = true
         // Hand the header back to solo's scores
         this.game.uiManager?.updateScore(this.game.score)

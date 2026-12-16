@@ -13,7 +13,7 @@ Ascend Avoid is a real-time multiplayer arena game for desktop and mobile. Inhal
 
 ## Inside the arena
 
-- **Multiplayer physics.** A [Colyseus room](server/rooms/GameRoom.ts) advances the [game simulation](server/schema/GameState.ts) at 30 ticks per second. The server decides collisions, captures and gem transfers. The TypeScript client [predicts local movement](src/core/GameModes.ts) between updates and draws the arena with Canvas 2D.
+- **Multiplayer physics.** A [Colyseus room](server/rooms/GameRoom.ts) advances the [game simulation](server/schema/GameState.ts) at 30 ticks per second. The server decides collisions, captures and gem transfers. The TypeScript client [predicts local movement](src/modes/MovementPrediction.ts) between updates and draws the arena with Canvas 2D.
 - **One set of rules.** [Bots](server/game/bots.ts) make their own steering and aiming decisions under the same rules as human players. [Private tutorials](server/rooms/TutorialRoom.ts) reuse the live room's simulation so the moves you practice work in a match.
 - **Touch and desktop controls.** [Input handling](src/core/OnlineControls.ts) maps the joystick, mouse and keyboard to the same actions. The [Android app](android/) opens the hosted game in a fullscreen WebView.
 

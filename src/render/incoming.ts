@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes';
+import type { MultiplayerMode } from '../modes/MultiplayerMode';
 import type { SyncedGameState, SyncedPlayer } from '../types/synced';
 import { firstImpact, playerFlightShot, PLAYER_SHOT_WARNING_S, type IncomingShot } from '../../server/game/incomingShot';
 import { inView } from './shared';

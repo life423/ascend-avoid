@@ -1,7 +1,7 @@
+import type { SyncedGameState, SyncedPlayer } from '../types/synced';
 import type { PracticeLesson } from '../../server/practice/definitions';
 import { Client, Room } from 'colyseus.js';
-import { EventBus } from '../core/EventBus';
-import { GameEvents } from '../constants/client-constants';
+import { type EventBus, GameEvents } from '../core/EventBus';
 import { GAME } from '../../server/constants/gameConstants';
 import { NAME_EVENT, playerName, replaceRestrictedName } from '../core/PlayerName';
 import { FAMILY_CHANGED, publicName, safeNames, visibleName } from '../core/NameSafety';
@@ -31,9 +31,9 @@ export class MultiplayerManager {
     private getWebSocketUrl(): string {
         // Check if we're in production (built version)
         // Use a more reliable way to detect production
-        const isProd = process.env.NODE_ENV === 'production' || 
+        const isProd = process.env.NODE_ENV === 'production' ||
                       (typeof import.meta !== 'undefined' && (import.meta as any).env?.PROD);
-        
+
         if (isProd) {
             // In production, use same origin as the page
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -77,12 +77,11 @@ export class MultiplayerManager {
             this.setupRoomHandlers();
             this.eventBus.emit(GameEvents.MULTIPLAYER_CONNECTED, { roomId: room.id, sessionId: room.sessionId });
             return true;
-        } catch (error) {
+        } catch {
             if (generation !== this.generation || this.disposed) return false;
             this.generation++; // Invalidates a successful response arriving after the timeout.
             // An expired private reconnection may create a new private lesson, never a live room.
             this.reconnectionToken = '';
-            this.eventBus.emit(GameEvents.MULTIPLAYER_ERROR, { type: 'connection', message: error instanceof Error ? error.message : 'Connection failed' });
             return false;
         } finally {
             if (timeout) clearTimeout(timeout);
@@ -174,19 +173,14 @@ export class MultiplayerManager {
             this.eventBus.emit(GameEvents.PLAYER_JOINED, { ...data, name: display(data.id, data.name) });
         });
 
-        onMessage('playerLeft', (data) => {
-            console.log('Player left:', data);
-            this.eventBus.emit(GameEvents.PLAYER_LEFT, data);
-        });
-
-        onMessage('pong', (data: any) => {
+        onMessage('pong', (data: { t: number }) => {
             const sample = performance.now() - Number(data?.t);
             if (!(sample >= 0 && sample < 5000)) return;
             this.roundTripMs = this.roundTripMs === 0 ? sample : this.roundTripMs * 0.7 + sample * 0.3;
         });
         this.startPinging();
 
-        for (const type of ['capture', 'partCollected', 'weaponAssembled', 'weaponPlaced', 'gustHit']) onMessage(type, () => {});
+        for (const type of ['playerLeft', 'capture', 'partCollected', 'weaponAssembled', 'weaponPlaced', 'gustHit']) onMessage(type, () => {});
 
         // Moments worth showing everyone: who shoved whom off the edge, who took the jackpot
         onMessage('combatReward', (data) => this.eventBus.emit('multiplayer:combatReward', data));
@@ -209,16 +203,10 @@ export class MultiplayerManager {
         onMessage('exhale', (data) => this.eventBus.emit('multiplayer:exhale', data));
         onMessage('wallSlip', (data) => this.eventBus.emit('multiplayer:wallSlip', data));
 
-
         // Handle errors
         this.room.onError((code, message) => {
             if (!current()) return;
             console.error('Room error:', code, message);
-            this.eventBus.emit(GameEvents.MULTIPLAYER_ERROR, {
-                type: 'room',
-                code,
-                message
-            });
         });
 
         // Handle disconnect
@@ -229,7 +217,6 @@ export class MultiplayerManager {
             this.room = null;
             console.log('Left room:', code);
             this.eventBus.emit(GameEvents.MULTIPLAYER_DISCONNECTED, { code });
-            this.room = null;
             this.client = null;
         });
     }
@@ -253,17 +240,17 @@ export class MultiplayerManager {
     /**
      * Get local player data
      */
-    getLocalPlayer(): any {
+    getLocalPlayer(): SyncedPlayer | undefined | null {
         if (!this.room || !this.room.state) {
             return null;
         }
-        
+
         // Return the player with our session ID
         const players = this.room.state.players;
         if (players && this.room.sessionId) {
             return players.get(this.room.sessionId);
         }
-        
+
         return null;
     }
 
@@ -293,11 +280,11 @@ export class MultiplayerManager {
             const old = this.room; this.room = null;
             void old.leave();
         }
-        
+
         if (this.client) {
             this.client = null;
         }
-        
+
         this.reconnectionToken = '';
     }
 
@@ -321,7 +308,7 @@ export class MultiplayerManager {
     }
 
     /** The synchronized game state from the server, or null when not connected */
-    getState(): any {
+    getState(): SyncedGameState | null {
         return this.room ? this.room.state : null;
     }
 

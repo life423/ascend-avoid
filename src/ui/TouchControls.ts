@@ -101,13 +101,13 @@ export default class TouchControls {
         }
 
         // Handle window resize to show/hide controls dynamically
-        window.addEventListener('resize', this.handleResize.bind(this))
+        window.addEventListener('resize', this.handleResize)
     }
 
     /**
      * Handle window resize and adjust controls for the screen size
      */
-    handleResize(): void {
+    private readonly handleResize = (): void => {
         // Always show touch controls on small screens regardless of touch support
         // This ensures they're available on all mobile devices
         const isSmallScreen = window.innerWidth < 1200 // 1200px matches CSS breakpoint
@@ -418,21 +418,13 @@ export default class TouchControls {
         }
     }
 
-    /**
-     * Draw the touch controls - empty method to match Game's expectations
-     * Since we're using DOM elements, no actual canvas drawing is needed
-     */
-    draw(): void {
-        // No canvas drawing needed - controls are DOM elements
-        // This method exists to match the Game class expectations
-    }
 
     /**
      * Clean up resources
      */
     dispose(): void {
         // Remove window resize listener
-        window.removeEventListener('resize', this.handleResize.bind(this))
+        window.removeEventListener('resize', this.handleResize)
 
         // Clean up button event listeners
         if (this.buttonElements) {

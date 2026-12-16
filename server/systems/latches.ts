@@ -1,7 +1,7 @@
 import type { GameState } from "../schema/GameState.js";
 import { PlayerSchema } from "../schema/PlayerSchema.js";
 import { airflowQuality, latchSizeFactor } from "../game/airflow.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { GAME_CONSTANTS } from "../constants/gameConstants.js";
 
 const { PLAYER_STATE, INHALE, LATCH } = GAME_CONSTANTS;
 

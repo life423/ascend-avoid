@@ -315,38 +315,6 @@
     row-gap: var(--space-xs);
 }
 
-.mode-switch[hidden] {
-    display: none; /* Solo is off the page for now: everyone plays online */
-}
-
-.mode-switch {
-    display: inline-flex;
-    border: 1px solid var(--accent-primary);
-    border-radius: 999px;
-    overflow: hidden;
-}
-
-.mode-option {
-    padding: 4px 14px;
-    border: 0;
-    background: transparent;
-    color: var(--text-light);
-    font: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.mode-option.active {
-    background: var(--accent-primary);
-    color: var(--primary-dark);
-}
-
-.mode-option:focus-visible {
-    outline: 2px solid var(--accent-secondary);
-    outline-offset: -2px;
-}
-
 /* ============================================
    CANVAS FRAME
    The canvas's own box, beside the How to Play panel on desktop. The online world fills it;
@@ -537,10 +505,9 @@ body.online-mode .touch-controls-area {
     }
 }
 
-
 /* ============================================
    PHONES AND TABLETS, ONLINE: the arena fills the screen. Score, players, leaderboard, minimap
-   and controls are drawn over it (see GameModes); the menu button floats top right.
+   and controls are drawn over it (see MultiplayerMode); the menu button floats top right.
    ============================================ */
 @media (max-width: 1199px) {
     body.online-mode .app-header {

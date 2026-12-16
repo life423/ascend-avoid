@@ -65,7 +65,7 @@ const population = ['size-pull-after', 'peer-33'].map(label => {
   const counts = Object.fromEntries(Object.keys(samples[0].counts).map(key => [key, samples.reduce((sum, r) => sum + r.counts[key], 0)]));
   return { label, runs:samples.length, secondsPerRun:600, counts };
 });
-const sources = ['server/constants/gameConstants.ts','server/game/cannon.ts','server/game/botAim.ts',
+const sources = ['server/constants/gameConstants.ts','server/constants/world.ts','server/constants/combat.ts','server/constants/weapons.ts','server/game/cannon.ts','server/game/botAim.ts',
   'server/game/movement.ts','server/game/airflow.ts','server/systems/inhale.ts','server/systems/flights.ts',
   'server/schema/PlayerSchema.ts','scripts/peer-damage-study.cjs','scripts/movement-rivalry.cjs'];
 const report = {

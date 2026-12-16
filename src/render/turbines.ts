@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { GEMS, TURBINE } from '../../server/constants/gameConstants'
 import { exhaustAngle } from '../../server/game/turbine'
 import { drawExhaustWind, drawGem, drawIntakeWind, drawTurbineBody, drawTurbineWarning } from './world'

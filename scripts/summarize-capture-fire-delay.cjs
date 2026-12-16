@@ -51,7 +51,7 @@ const populations=[0,1000,1500,2000].map(delayMs=>{
   return {delayMs,minutes:30,counts,totalKnockoutsPerMinute:+(counts.knockouts/30).toFixed(3),
     perSeed:runs.map(r=>({seed:r.seed,counts:r.counts}))};
 });
-const sources=['server/constants/gameConstants.ts','server/systems/inhale.ts','server/game/botAim.ts',
+const sources=['server/constants/gameConstants.ts','server/constants/world.ts','server/constants/combat.ts','server/constants/weapons.ts','server/systems/inhale.ts','server/game/botAim.ts',
   'scripts/peer-damage-study.cjs','scripts/movement-rivalry.cjs','scripts/capture-fire-delay-network.mjs'];
 const report={generatedAt:new Date().toISOString(),baseRevision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
   objective:'Preserve rewarding total knockouts and add a readable capture-to-shot beat. Lower knockout count is not the success criterion. Shorter kills are timing observations, not automatic failures.',
