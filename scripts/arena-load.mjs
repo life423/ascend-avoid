@@ -1,4 +1,4 @@
-// Production rules on loopback only. Usage after build:server: node scripts/arena-load.mjs 24:96 32:96 48:96
+// Production rules on loopback only. Usage after build:server: node scripts/arena-load.mjs 30:30 30:31 30:60
 import { fork } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,7 +29,7 @@ async function serve(limit) {
   const { Server } = require('colyseus');
   const { WebSocketTransport } = require('@colyseus/ws-transport');
   const { GameRoom } = require('./dist/rooms/GameRoom.js');
-  const { GAME } = require('./dist/constants/gameConstants.js');
+  const { registerPublicArena } = require('./dist/rooms/publicArena.js');
   const transport = new WebSocketTransport({ pingInterval: 5000, pingMaxRetries: 3 });
   const server = new Server({ transport, greet: false });
   const rooms = new Set(),
@@ -50,7 +50,7 @@ async function serve(limit) {
       super.onDispose();
     }
   }
-  server.define(GAME.ROOM_NAME, MeasuredRoom);
+  registerPublicArena(server, MeasuredRoom);
   await server.listen(0, loopback);
   // Count the WS connection bytes at the transport, excluding HTTP, TLS and internet routing.
   const bytes = () =>
@@ -263,10 +263,10 @@ if (process.send) {
 } else {
   const seconds = Number(process.env.SAMPLE_SECONDS || 15);
   if (!(seconds >= 5 && seconds <= 60)) throw Error('Sample for 5–60 seconds');
-  for (const pair of role ? [role, ...args] : ['48:48']) {
+  for (const pair of role ? [role, ...args] : ['30:30']) {
     const [limit, total] = pair.split(':').map(Number);
-    if (![24, 32, 48].includes(limit) || !Number.isInteger(total) || total < 1 || total > 500)
-      throw Error('Use limit:clients, e.g. 32:96');
+    if (![24, 30, 32, 48].includes(limit) || !Number.isInteger(total) || total < 1 || total > 500)
+      throw Error('Use limit:clients, e.g. 30:90');
     await trial(limit, total, seconds);
   }
 }

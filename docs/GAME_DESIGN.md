@@ -4,10 +4,13 @@
 
 Drew wants welcome screens to cost zero playing seats and established players to
 stay in their arenas. Draw the entry preview locally. Connect to a public arena only
-after Play, and keep Tutorial private. Preserve the current 48-seat cap and automatic
-bot replacement while comparing room density and server cost. The [admission study](ARENA_ADMISSION.md)
-records the local tests, proposed placement strategy and open decisions. No live
-rollout or Azure resize is part of this change.
+after Play, and keep Tutorial private. The local distribution branch caps each public
+arena at **30 humans**, including direct links. Favor the open arena with the fewest
+humans and pending reservations. At 25 or more in every open arena, briefly group
+arrivals to give a new arena human opponents. Let a lone overflow arrival start after
+at most 1.8 seconds of intentional waiting. Bots still fill occupied arenas to 20 total creatures.
+An ordinary arrival never moves an established player. See [arena admission](ARENA_ADMISSION.md)
+for burst handling, limits and tests. No live rollout or Azure resize is part of this change.
 
 ## December 14 game menu
 

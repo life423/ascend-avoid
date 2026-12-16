@@ -32,7 +32,7 @@ export const OBSTACLE = {
 // Game settings
 export const GAME = {
   WINNING_LINE: 40,
-  MAX_PLAYERS: 48,
+  MAX_PLAYERS: 30, // hard human seat limit, including direct arena links
   STATE_UPDATE_RATE: 1000 / 30, // 30 updates per second
   ROOM_NAME: "game_room",
   MAX_OBSTACLES: 12,

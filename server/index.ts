@@ -30,8 +30,7 @@ function inlineScriptHashes(indexFile: string): string[] {
   }
 }
 import { TutorialRoom } from "./rooms/TutorialRoom";
-import { GameRoom } from "./rooms/GameRoom";
-import { GAME_CONSTANTS } from "./constants/serverConstants";
+import { registerPublicArena } from "./rooms/publicArena";
 import config from "./config";
 import logger from "./utils/logger";
 import { publicCorsOrigins, redirectPublicDocuments } from "./http/publicDomain";
@@ -114,7 +113,7 @@ const gameServer = new Server({
 });
 
 // Register your game room
-gameServer.define(GAME_CONSTANTS.GAME.ROOM_NAME, GameRoom);
+registerPublicArena(gameServer);
 gameServer.define("tutorial_room", TutorialRoom);
 
 // Colyseus monitor: a dashboard that can inspect and shut down rooms, so development only

@@ -15,46 +15,100 @@ The public server rejects the retired spectator handshake. A tab still running t
 welcome client at an eventual rollout may need a refresh. A fresh page uses the new client.
 Avoid a rollout during a busy match. Server replacement can interrupt in-memory rooms.
 
-**Unchanged** — 48 public seats, bot fill to 20, current first-available matchmaking,
-game physics and tutorial isolation. Connected players keep their arena when anyone joins
-or leaves. This change adds no reconnect reservation or migration.
+## Public arena placement
 
-The [browser regression](../tests/e2e/arena-admission.spec.mjs) starts 20 players and 28
-Chromium welcome tabs. It verifies zero matchmaking requests and zero WebSockets for the
-tabs. Player 21 still joins the original arena. 27 tabs press Play together, filling the room
-to 48. The final player enters a second arena. The [network suite](../scripts/multiplayer-smoke.mjs)
-also exercises bot replacement and return, a refused legacy spectator connection, an open
-seat after departure and a direct join without displacing other players.
+The December 15 distribution branch sets a hard **30-human limit per public
+arena**, including direct links. This supersedes the 32-seat proposal. The limit
+applies independently to each arena. A new human takes the place of a bot until
+20 humans are playing. There are 19 bots for a lone human, none at 20 or more
+humans, and none after the last person leaves.
 
-## Proposed next matchmaking experiment
+- Colyseus counts connected people and pending reservations. Its native seat check
+  enforces the limit and releases abandoned reservations. Private lessons, preview
+  screens and bots do not enter the public room count.
+- Standard Play favors the unlocked public room with the fewest occupied seats.
+  The earliest created room wins ties. In rooms with 29, 17 and 4 people the next
+  ten ordinary arrivals all go to the room with four, assuming nobody leaves.
+- A valid link still reaches its requested arena. A full or closed link falls
+  back once with a temporary notice. There are no extra seats reserved for links.
+  Nobody already playing changes rooms, loses progress or gets reset by a join.
+- The [registration helper](../server/rooms/publicArena.ts) orders normal Play
+  reservations within one server process. Each decision sees the previous
+  reservation, even while a new arena is still initializing. Socket handshakes,
+  private lessons and game updates proceed independently. The server uses the
+  existing Colyseus entry points and native reservation retries.
+- Keep the first human's start immediate. While a public arena has fewer than
+  25 humans or reservations, route ordinary arrivals without an intentional delay.
+  If pending requests exceed all remaining seats, a new room is already necessary.
+  Open it early so newcomers can play together.
+- When all open arenas have 25–29 seats taken, allow **350 ms** for a group of
+  three to arrive. Three start a fresh arena together. If the group falls short,
+  use open seats. A pair can start a room when just one seat is left.
+- When all arenas are full, one arrival waits up to **1.8 seconds** for a second
+  person or a vacancy. A pair can start immediately. Otherwise the solo player
+  starts with bots when time runs out. No minimum number of humans is required.
+  These are local tuning choices for grouping. They exclude network, initialization
+  and handshake time. The clock starts at the server's receipt of each Play request.
+- Requests awaiting a decision consume no seat. A new arrival, disconnect or
+  departure wakes the decision early. A closed socket leaves the waiting count.
+  The server rechecks occupancy and Colyseus owns the final seat reservation.
+  The existing Joining… state covers this short wait. People arriving at different
+  times have no group guarantee. There is no migration or public reconnect reservation.
 
-This is a plan. Do not change the public cap or deploy a new placement policy based on
-the short load tests alone.
+With 300 ms of simulated room initialization, the default matchmaker with sorting
+alone split one local 24-client burst into rooms of 11, 11, 1 and 1. The new path
+kept all 24 together. The [reservation test](../server/tests/arena-distribution.unit.ts)
+covers slow initialization, bursts, full rooms and disposal after expiry.
+The [network suite](../scripts/multiplayer-smoke.mjs) checks ties, human counts
+behind equal bot-filled rosters, bot replacement, direct links and departures.
+The [28-tab regression](../tests/e2e/arena-admission.spec.mjs) confirms zero idle
+requests or sockets, then fills 30 seats and checks full-link fallback.
 
-1. Compare 32 as the normal admission target with today's 48. Keep a small explicit
-   allowance for direct room links up to a separately tested hard ceiling. Start by testing
-   32 with no extra seats, then 32 plus four reserved for links. The latter is unmeasured.
-2. Count playing clients and short pending Play reservations on the server. Exclude bots,
-   tutorials and welcome screens. Recheck the seat atomically and retry a full or closed
-   room using normal matchmaking. Honor a valid explicit link first.
-3. For ordinary arrivals, favor the least populated **already open** arena below target.
-   Break ties by creation time. Open one new room only when every eligible arena has reached
-   target. Serialize concurrent room creation within the process. Never move, reset, or
-   split established players. Leave the existing bot fill rule alone.
-4. Example with target 32 and 29, 17 and 4 people in three rooms — the next ten arrivals
-   go to the room with four. A lone player can still briefly open a new room at 33 or 65.
-   An immediate match, no migration and no queue make that unavoidable when arrivals are
-   sparse. For bursts, try keeping a group together by routing a simultaneous group of
-   four to a new room when only one seat remains. Compare 31 + 4 with 32 + 3. Count
-   only arrivals already pending, without adding a deliberate wait for a second player.
-5. Exercise simultaneous joins, departures, links, reconnects, empty-room disposal and
-   surges around 32, 64 and 96. Check occupancy, active human opponents, room lifetime,
-   newcomer survival, early encounters and portrait warning visibility. Strong server
-   timing alone cannot establish whether 48 feels crowded.
-6. Compare server cost per player-hour, patch gaps and input delay with those gameplay
-   observations. Test with humans before selecting a permanent cap.
+## Local queue verification
 
-## Local stress results
+Real loopback clients filled an arena to 25. Three arrivals at 0, 90 and 190 ms
+landed together in a new room. With 29, 17 and 4 humans, ten more all joined the
+quietest arena. With a full arena, two arrivals 650 ms apart entered the same room
+in 709 ms from the first request. A lone overflow arrival took 1,851 ms including
+the handshake. A separate test freed a seat during the wait and the newcomer
+joined that arena.
+
+### Bursts with a 30-human cap
+
+The local load test used the same 0.5 vCPU and 1 GiB server quota, waves of five
+clients, 12-second samples and real WebSocket updates. The first policy opened
+a room only when currently pending arrivals needed it. The second includes early
+grouping and the short queue. Counts depend on arrival timing. CPU, simulation
+steps and p95 gaps here are for the second policy.
+
+| Humans | First placement | With queue | Bots | Cores | Steps/s | p95 gap (ms) |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | 1 | 1 | 19 | 0.14 | 30.1 | 51 |
+| 30 | 30 | 25 + 5 | 15 | 0.33 | 28.3 | 56 |
+| 31 | 30 + 1 | 25 + 6 | 14 | 0.25 | 29.6 | 52 |
+| 60 | 30 + 30 | 26 + 26 + 8 | 12 | 0.39 | 28.3 | 61 |
+| 61 | 30 + 27 + 4 | 26 + 26 + 9 | 11 | 0.34 | 28.9 | 54 |
+| 90 | 30 + 30 + 30 | 27 + 26 + 26 + 11 | 9 | 0.42 | 27.5 | 88 |
+| 91 | 30 + 30 + 30 + 1 | 27 + 26 + 26 + 12 | 8 | 0.47 | 22.3 | 112 |
+| 96 | 30 + 30 + 29 + 7 | 27 + 26 + 26 + 17 | 3 | 0.44 | 27.1 | 94 |
+| 100 | 30 + 30 + 29 + 11 | 27 + 26 + 26 + 21 | 0 | 0.43 | 26.3 | 97 |
+
+All nine queue runs completed with zero dropped clients or missing ping replies.
+The 91-person repeat produced the same room counts, 26.7 steps/s and a 93 ms p95
+gap. In the original policy a repeat at 91 gave 30 + 30 + 29 + 2. With either
+policy a sufficiently isolated arrival can be the only human for a while.
+
+A more populated new arena comes at a cost. At 30, the queued sample ran two
+arenas and 15 bots instead of one all-human arena. The 90–100 samples missed
+the 30 steps/s target. Treat the timing as a local comparison. Some runs shared
+a host with other tests and simulated arrivals are much more regular than real
+players. Keep an eye on human counts, time to join and CPU before changing spend.
+
+```sh
+SERVER_VCPU=0.5 SAMPLE_SECONDS=12 node scripts/arena-load.mjs 30:1 30:30 30:31 30:60 30:61 30:90 30:91 30:96 30:100
+```
+
+## Earlier load tests with the previous admission policy
 
 These measurements are the baseline. See the [CPU and network comparison](ARENA_PERFORMANCE.md)
 for the optimized build, deterministic replay and extra tests at the third arena boundary.

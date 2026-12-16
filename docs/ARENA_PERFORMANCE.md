@@ -9,11 +9,10 @@ down from 0.34 cores and 3.23 MB/s in the original 16-second sample. A second
 The single-human case still runs 19 bots. That case used 0.15 → 0.13 cores.
 A welcome screen still uses no arena seat or gameplay socket.
 
-The first expensive transition near two full rooms occurs at **97** players under
-the current 48-seat policy. Player 97 starts a third arena with 19 bots. The arena
-simulation still misses its target under that load. Keep the proposed
-[matchmaking experiment](ARENA_ADMISSION.md#proposed-next-matchmaking-experiment)
-separate. These runs say nothing about how crowded a 48-player arena feels.
+The first expensive transition near two full rooms occurred at **97** players under
+the previous 48-seat policy. Player 97 starts a third arena with 19 bots. The arena
+simulation still misses its target under that load. See the separate
+[30-seat matchmaking study](ARENA_ADMISSION.md#public-arena-placement) for the new limits. These runs say nothing about how crowded a 48-player arena feels.
 
 ## What changed
 

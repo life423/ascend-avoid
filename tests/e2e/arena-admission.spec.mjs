@@ -38,11 +38,19 @@ test('28 idle welcome tabs do not split 20 players and the next arrival', async 
     }
     expect([requests, sockets]).toEqual([0, 0]);
     assert.equal(await join(21), original);
-    const arrivals = await Promise.all(pages.slice(0, 27).map(play));
-    expect(arrivals.every(id => id === original)).toBe(true);
-    expect(await play(pages[27])).not.toBe(original);
-    expect([requests, sockets]).toEqual([28, 28]);
-    await expect.poll(() => peers[0].state.players.size).toBe(48);
+    // Small waves fill the last seats without triggering the early group opening.
+    for (const page of pages.slice(0, 9)) expect(await play(page)).toBe(original);
+    await expect.poll(() => peers[0].state.players.size).toBe(30);
+    // A link to a full arena falls back once, keeping the original thirty together.
+    await pages[9].goto('/?room=' + original);
+    const overflow = await play(pages[9]);
+    expect(overflow).not.toBe(original);
+    expect(await pages[9].evaluate(() => window.game.currentGameMode.notices
+      .some(n => n.text.includes('full or closed')))).toBe(true);
+    const remaining = await Promise.all(pages.slice(10).map(play));
+    expect(remaining.every(id => id === overflow)).toBe(true);
+    expect([requests, sockets]).toEqual([29, 28]);
+    expect(peers[0].state.players.size).toBe(30);
     expect(peers.every(room => room.state.players.has(room.sessionId))).toBe(true);
   } finally {
     await context.close();
