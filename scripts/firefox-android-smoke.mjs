@@ -64,6 +64,7 @@ function sampleArena() {
         rendered: !!mode?.renderView && canvas?.width > 0 && canvas?.height > 0,
         room: manager?.getRoom()?.id ?? null,
         time: state?.time ?? 0,
+        reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         previewX: mode?.renderView?.x,
         play: play?.getBoundingClientRect().toJSON() ?? null,
         controls: mode?.controls?.touchBounds() ?? [],
@@ -107,10 +108,20 @@ try {
     assert(preview.touchPoints > 0, 'the Firefox session is touch capable');
     assert.equal(preview.attributes?.alpha, false, 'the game canvas uses an opaque context');
     assert.equal(preview.attributes?.willReadFrequently, true, 'the game canvas selected the Android Firefox software path');
-    await observe('the local preview animates before joining', value => !value.room && value.previewX !== preview.previewX);
     assert.equal(preview.player, null, 'watching the arena does not spawn a player');
+    assert(Number.isFinite(preview.previewX), 'the preview has a camera position');
+    // Firefox can report reduced motion when Android disables animation scales.
+    // Check the requested behavior in both modes before tapping Play.
+    await execute(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+    const readyToPlay = preview.reducedMotion
+        ? await execute(sampleArena)
+        : await observe('the local preview animates before joining', value => value.previewX !== preview.previewX);
+    assert(readyToPlay.rendered && readyToPlay.play && Number.isFinite(readyToPlay.previewX));
+    if (preview.reducedMotion) assert.equal(readyToPlay.previewX, preview.previewX, 'reduced motion keeps the preview still');
+    assert.equal(readyToPlay.room, null, 'the preview never reserves a room');
+    assert.equal(readyToPlay.player, null, 'the preview stays local until Play');
 
-    await touch([move(middle(preview.play)), down, up]);
+    await touch([move(middle(readyToPlay.play)), down, up]);
     const playing = await observe('Play connects to a public room', value => value.room && !value.play && value.player?.alive && value.controls.length === 2);
     await observe('the live server advances after Play', value => value.room === playing.room && value.time > playing.time);
 
@@ -147,6 +158,7 @@ try {
         userAgent: preview.userAgent,
         touchPoints: preview.touchPoints,
         canvas: preview.attributes,
+        reducedMotion: preview.reducedMotion,
         arenaTimeAdvancedMs: released.time - playing.time,
         joystickDisplacement: Math.round((moved.player.x - playing.player.x) * direction),
         inhalePressedAndReleased: true,
