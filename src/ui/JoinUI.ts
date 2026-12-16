@@ -4,7 +4,6 @@ import { NicknameField } from './NicknameField';
 import { openSafety } from './SafetyDialog';
 import { sound } from '../core/Sound';
 import { recoverAndroidFullscreen } from './androidFullscreen';
-import { ARENA_LINK_EVENT, arenaLinkNotice } from '../network/arenaLink';
 import './join.css';
 
 export type JoinDestination = 'play' | 'tutorial';
@@ -86,9 +85,6 @@ export class JoinUI {
         this.status = element('.join-status');
         element('.join-safety').addEventListener('click', () => openSafety(false));
         element('.join-terms button').addEventListener('click', () => openSafety(false, true));
-        window.addEventListener(ARENA_LINK_EVENT, () => {
-            if (!this.busy) this.status.textContent = arenaLinkNotice();
-        });
 
         this.form.addEventListener('submit', event => {
             event.preventDefault();
@@ -127,7 +123,7 @@ export class JoinUI {
         this.keyboard.checked = !this.mouse.checked;
         this.play.textContent = returning ? 'Play' : 'Play now';
         this.tutorial.hidden = returning;
-        this.status.textContent = arenaLinkNotice();
+        this.status.textContent = '';
         this.fitViewport();
         this.dialog.showModal();
         (window.visualViewport ?? window).addEventListener('resize', this.fitViewport);

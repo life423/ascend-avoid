@@ -1,5 +1,14 @@
 # Ascend Avoid
 
+## December 15 welcome screen and arena admission — local branch
+
+Drew wants welcome screens to cost zero playing seats and established players to
+stay in their arenas. Draw the entry preview locally. Connect to a public arena only
+after Play, and keep Tutorial private. Preserve the current 48-seat cap and automatic
+bot replacement while comparing room density and server cost. The [admission study](ARENA_ADMISSION.md)
+records the local tests, proposed placement strategy and open decisions. No live
+rollout or Azure resize is part of this change.
+
 ## December 14 game menu
 
 Keep practice first. Settings use aligned, full-width rows with visible

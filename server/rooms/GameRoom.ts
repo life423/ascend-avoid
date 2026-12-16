@@ -6,7 +6,6 @@ import { GameState } from "../schema/GameState";
 import { exhale, fireCaptive } from "../systems/inhale";
 import { beginSurge } from "../systems/surges";
 import { spawnWeapon, deployWeapon, initializeWeaponSets } from "../systems/weapons";
-import { balanceBots } from "../systems/bots";
 import { allWeapons, weaponKinds } from '../game/weaponKit';
 import { checkNickname } from '../game/nickname';
 import { enableRelic, fireRelicComet, placeRelicForTest } from '../systems/relic.js';
@@ -31,17 +30,11 @@ interface JoinOptions {
   name?: unknown;
   /** Older clients send the name under this key */
   playerName?: unknown;
-  spectator?: unknown;
 }
 
-/**
- * The shared online world. The server runs everything; browsers ask for hops. Players drop in
- * when they join and come back two seconds after a hit (see GameState). A passive connection
- * watches the same room before entering play. The room closes when the last connection leaves.
- */
+/** Public seats are for play. The welcome animation runs entirely on the device. */
 export class GameRoom extends Room<GameState> {
   maxClients: number = GAME_CONSTANTS.GAME.MAX_PLAYERS;
-  private spectators = new Set<string>();
   private readonly moderation = moderationFor(ownerMonitorStore);
   private readonly reports = new Map<string, number[]>();
   private stopWatchingNames?: () => void;
@@ -327,18 +320,6 @@ export class GameRoom extends Room<GameState> {
       }
     });
 
-    this.onMessage("joinArena", (client, data: { name?: unknown }) => {
-      if (!this.allowMessage(client) || !this.spectators.has(client.sessionId)) return;
-      const { name } = checkNickname(data?.name);
-      if (!name) {
-        client.send("joinArenaResult", { ok: false, reason: "invalid-name" });
-        return;
-      }
-      this.spectators.delete(client.sessionId);
-      this.state.botPreview = this.spectators.size > 0;
-      this.enterArena(client, name);
-    });
-
     logger.info(`Room ${this.roomId} created (world ${this.state.worldWidth}×${this.state.worldHeight})`);
   }
 
@@ -407,18 +388,14 @@ export class GameRoom extends Room<GameState> {
     return false;
   }
 
-  onAuth(_client: Client, _options: Record<string, unknown>, request?: IncomingMessage): boolean | { owner: boolean } {
+  onAuth(_client: Client, options: Record<string, unknown>, request?: IncomingMessage): boolean | { owner: boolean } {
+    // Stale clients must reload instead of holding a seat or spawning a phantom player.
+    if (options.spectator === true) return false;
     // Only the authenticated private owner cookie can exclude an owner's own sessions.
     return { owner: isOwnerRequest(request) };
   }
 
   onJoin(client: Client, options: JoinOptions = {}): void {
-    if (options.spectator === true) {
-      this.spectators.add(client.sessionId);
-      this.state.botPreview = true;
-      balanceBots(this.state, Date.now());
-      return;
-    }
     this.enterArena(client, checkNickname(options.name ?? options.playerName).name);
   }
 
@@ -444,11 +421,6 @@ export class GameRoom extends Room<GameState> {
   onLeave(client: Client, _consented?: boolean): void | Promise<void> {
     this.messageBudgets.delete(client.sessionId);
     this.reports.delete(client.sessionId);
-    if (this.spectators.delete(client.sessionId)) {
-      this.state.botPreview = this.spectators.size > 0;
-      balanceBots(this.state, Date.now());
-      return;
-    }
     this.presenceMonitor.end(this.roomId, client.sessionId);
     const player = this.state.players.get(client.sessionId);
     if (!player) return;

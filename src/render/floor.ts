@@ -7,7 +7,7 @@ import type { SyncedGameState } from '../types/synced'
 import { traceArena } from './arenaBoundary'
 
 /** The arena floor: a faint grid, and the wall around the world */
-export function drawFloor(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, state: SyncedGameState, view: View) : void {
+export function drawFloor(ctx: CanvasRenderingContext2D, state: Pick<SyncedGameState, "worldWidth" | "worldHeight">, view: View) : void {
     const left = Math.max(0, view.x - view.width / 2)
     const right = Math.min(state.worldWidth, view.x + view.width / 2)
     const top = Math.max(0, view.y - view.height / 2)

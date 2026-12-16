@@ -64,7 +64,7 @@ function sampleArena() {
         rendered: !!mode?.renderView && canvas?.width > 0 && canvas?.height > 0,
         room: manager?.getRoom()?.id ?? null,
         time: state?.time ?? 0,
-        hasBots: [...(state?.players?.values() ?? [])].some(p => p.isBot),
+        previewX: mode?.renderView?.x,
         play: play?.getBoundingClientRect().toJSON() ?? null,
         controls: mode?.controls?.touchBounds() ?? [],
         width: state?.worldWidth ?? 0,
@@ -102,17 +102,17 @@ const canInhale = value => value.player?.alive && !value.player.injured && !valu
 
 try {
     await command(`${sessionPath}/url`, 'POST', { url: arena }, 30000);
-    const preview = await observe('the live bot arena renders behind the join screen', value => value.rendered && value.room && value.hasBots && value.play);
+    const preview = await observe('the local arena renders without a seat', value => value.rendered && !value.room && value.play);
     assert.match(preview.userAgent, /Android.*Mobile.*Firefox\//);
     assert(preview.touchPoints > 0, 'the Firefox session is touch capable');
     assert.equal(preview.attributes?.alpha, false, 'the game canvas uses an opaque context');
     assert.equal(preview.attributes?.willReadFrequently, true, 'the game canvas selected the Android Firefox software path');
-    await observe('WebSocket state advances before joining', value => value.room === preview.room && value.time > preview.time);
+    await observe('the local preview animates before joining', value => !value.room && value.previewX !== preview.previewX);
     assert.equal(preview.player, null, 'watching the arena does not spawn a player');
 
     await touch([move(middle(preview.play)), down, up]);
-    const playing = await observe('Play admits a player into the watched room', value => value.room === preview.room && !value.play && value.player?.alive && value.controls.length === 2);
-    assert(playing.time >= preview.time, 'the player joins the running arena');
+    const playing = await observe('Play connects to a public room', value => value.room && !value.play && value.player?.alive && value.controls.length === 2);
+    await observe('the live server advances after Play', value => value.room === playing.room && value.time > playing.time);
 
     const direction = playing.player.x < playing.width / 2 ? 1 : -1;
     const stick = middle(playing.controls[0]);
@@ -147,7 +147,7 @@ try {
         userAgent: preview.userAgent,
         touchPoints: preview.touchPoints,
         canvas: preview.attributes,
-        arenaTimeAdvancedMs: released.time - preview.time,
+        arenaTimeAdvancedMs: released.time - playing.time,
         joystickDisplacement: Math.round((moved.player.x - playing.player.x) * direction),
         inhalePressedAndReleased: true,
     };

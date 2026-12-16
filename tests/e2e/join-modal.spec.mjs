@@ -50,23 +50,20 @@ const arena = page => page.evaluate(() => {
     time: state?.time ?? 0,
     worldWidth: state?.worldWidth ?? 0,
     rendered: Boolean(mode?.renderView),
-    renderedBot: [...(state?.players?.values() ?? [])].some(bot => bot.isBot && mode?.drawnPositions?.has(bot.sessionId)),
+    previewX: mode?.renderView?.x ?? null,
     player: player ? { name: player.name, x: player.x, state: player.state } : null,
     lesson: state?.practice?.enabled ? state.practice.lesson : null,
     sequence: Boolean(state?.practice?.sequence),
   };
 });
 
-async function seeLivePreview(page) {
+async function seeLocalPreview(page) {
   await expect(joinScreen(page)).toBeVisible();
   await expect(page.locator('canvas.game-canvas')).toBeVisible();
-  await expect.poll(async () => {
-    const state = await arena(page);
-    return state.rendered && state.renderedBot && state.worldWidth > 0;
-  }).toBe(true);
-  const time = (await arena(page)).time;
-  await expect.poll(async () => (await arena(page)).time).toBeGreaterThan(time);
-  expect((await arena(page)).player).toBeNull();
+  await expect.poll(async () => (await arena(page)).rendered).toBe(true);
+  const { previewX } = await arena(page);
+  await expect.poll(async () => (await arena(page)).previewX).not.toBe(previewX);
+  expect(await arena(page)).toMatchObject({player:null, roomId:null, time:0});
 }
 
 test('free-form nickname stays private until accepted, including a menu or toolbar rename', async ({ page, hasTouch }, info) => {
@@ -166,12 +163,13 @@ test('nickname correction stays reachable in narrow portrait and landscape', asy
   await page.screenshot({ path: info.outputPath('menu-landscape.png'), scale: 'css' });
 });
 
-test('live arena preview waits for Play and remembers the chosen name and steering', async ({ page }) => {
-  const errors = [];
+test('local arena preview waits for Play and remembers the chosen name and steering', async ({ page }) => {
+  const errors = [], requests = [], sockets = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('request', r => { if (r.url().includes('/matchmake/')) requests.push(r.url()); });
+  page.on('websocket', socket => sockets.push(socket.url()));
   await page.goto('/');
-  await seeLivePreview(page);
-  const watchedRoom = (await arena(page)).roomId;
+  await seeLocalPreview(page);
   const desktopSteering = await page.evaluate(() => matchMedia('(pointer: fine)').matches);
   await expect(tutorial(page)).toBeVisible();
   if (desktopSteering) {
@@ -184,15 +182,19 @@ test('live arena preview waits for Play and remembers the chosen name and steeri
   }
   await nameField(page).fill('Ridge Runner');
   expect((await arena(page)).player).toBeNull();
-  await page.screenshot({ path: test.info().outputPath('first-visit.png'), scale: 'css' });
+  expect(requests).toEqual([]);
+  expect(sockets).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('first-visit.png'), scale: 'css', animations: 'disabled' });
   await play(page).click();
   await expect(joinScreen(page)).toBeHidden();
   await expect.poll(async () => (await arena(page)).player?.name).toBe('Ridge Runner');
-  expect((await arena(page)).roomId).toBe(watchedRoom);
+  expect((await arena(page)).roomId).toBeTruthy();
+  expect(requests).toHaveLength(1);
+  expect(sockets).toHaveLength(1);
   expect((await arena(page)).lesson).toBeNull();
 
   await page.reload();
-  await seeLivePreview(page);
+  await seeLocalPreview(page);
   await expect(nameField(page)).toHaveValue('Ridge Runner');
   if (desktopSteering) await expect(steering(page, 'Mouse')).toBeChecked();
   await expect(play(page, true)).toBeVisible();
@@ -204,9 +206,42 @@ test('live arena preview waits for Play and remembers the chosen name and steeri
   expect(errors).toEqual([]);
 });
 
+test('reduced motion keeps the welcome camera still, and Tutorial opens only a private room', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const calls = [];
+  page.on('request', r => { if (r.url().includes('/matchmake/')) calls.push(new URL(r.url()).pathname); });
+  await page.goto('/');
+  await expect.poll(async () => (await arena(page)).rendered).toBe(true);
+  const before = await arena(page);
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect((await arena(page)).previewX).toBe(before.previewX);
+  expect(calls).toEqual([]);
+  await tutorial(page).click();
+  await expect(joinScreen(page)).toBeHidden();
+  expect(calls).toEqual(['/matchmake/create/tutorial_room']);
+});
+
+test('failed Play stays local and a retry reserves a single seat', async ({page}) => {
+  const calls = [];
+  await page.route('**/matchmake/joinOrCreate/game_room', route => {
+    calls.push(route.request().url());
+    return calls.length === 1 ? route.abort() : route.continue();
+  });
+  await page.goto('/');
+  await seeLocalPreview(page);
+  await play(page).click();
+  await expect(page.locator('.join-status')).toContainText('Try again');
+  await seeLocalPreview(page);
+  expect(calls).toHaveLength(1);
+  await play(page).click();
+  await expect(joinScreen(page)).toBeHidden();
+  await expect.poll(async () => (await arena(page)).player?.state).toBe('alive');
+  expect(calls).toHaveLength(2);
+});
+
 test('Tutorial enters the first private lesson directly from a fresh preview', async ({ page }) => {
   await page.goto('/');
-  await seeLivePreview(page);
+  await seeLocalPreview(page);
   await nameField(page).fill('First Lesson');
   await tutorial(page).click();
   await expect(joinScreen(page)).toBeHidden();
@@ -220,7 +255,7 @@ test('leaving the initial preview without choosing still returns to Play only', 
   await page.goto('/');
   await expect(tutorial(page)).toBeVisible();
   await page.reload();
-  await seeLivePreview(page);
+  await seeLocalPreview(page);
   await expect(play(page, true)).toBeVisible();
   await expect(tutorial(page)).toHaveCount(0);
 });
@@ -228,7 +263,7 @@ test('leaving the initial preview without choosing still returns to Play only', 
 test('the phone join screen leads to ordinary joystick movement', async ({ page, browserName, hasTouch }) => {
   test.skip(!hasTouch, 'exercises touch controls');
   await page.goto('/');
-  await seeLivePreview(page);
+  await seeLocalPreview(page);
   const bounds = await joinScreen(page).evaluate(dialog => {
     const rect = dialog.getBoundingClientRect();
     return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight;

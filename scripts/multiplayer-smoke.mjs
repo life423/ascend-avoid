@@ -59,52 +59,39 @@ async function capture(captor, join) {
   return kid;
 }
 
-test('passive clients watch the same bot-filled room and enter only once', { timeout: 15000 }, async t => {
-  const first = await new Client(url).create('game_room', {
-    spectator: true, name: 'Ignored', testBots: 2, testFieldGems: 0, testCalm: true,
-  });
-  const second = await new Client(url).joinById(first.roomId, { spectator: true });
-  t.after(async () => { await Promise.allSettled([first, second].filter(room => room.connection.isOpen).map(room => room.leave())); });
-  const joined = [], left = [], results = [];
-  second.onMessage('playerJoined', data => joined.push(data));
-  second.onMessage('playerLeft', data => left.push(data));
-  first.onMessage('joinArenaResult', data => results.push(data));
-  first.onMessage('playerJoined', () => {});
-  const bots = room => [...(room.state.players?.values() ?? [])].filter(p => p.isBot);
-  await until(() => bots(first).length === 2 && bots(second).length === 2, 'bot preview arrives for both spectators');
-  const initialBotIds = bots(second).map(bot => bot.sessionId);
-  assert.equal(first.state.players.size, 2);
-  assert.equal(second.state.players.size, 2);
-  assert.equal(me(first), undefined);
-  assert.equal(me(second), undefined);
-
-  first.send('steer', { x: 1, y: 0 });
-  first.send('inhale');
-  first.send('tap');
-  first.send('joinArena', { name: '<>' });
-  await until(() => results.length === 1, 'invalid name is rejected after passive inputs');
-  assert.deepEqual(results[0], { ok: false, reason: 'invalid-name' });
-  first.send('joinArena', { name: 'pilot@example.org' });
-  await until(() => results.length === 2, 'contact information rejected at Play');
-  assert.deepEqual(results[1], { ok: false, reason: 'invalid-name' });
-  assert.equal(me(first), undefined);
-  assert.equal(joined.length, 0);
-  assert.deepEqual(bots(second).map(bot => bot.sessionId), initialBotIds);
-
-  first.send('joinArena', { name: ' <Pilot> ' });
-  first.send('joinArena', { name: 'Duplicate' });
-  await until(() => me(first)?.name === 'Pilot' && second.state.players.get(first.sessionId)?.name === 'Pilot',
-    'both clients see the same admitted player');
-  assert.equal(first.state.players.size, 2);
-  assert.equal(bots(first).length, 1);
-  assert.equal(me(first).state, 'alive');
-  assert(me(first).spawnProtected);
-  assert.equal(me(first).inhaling, false);
-  assert.deepEqual(joined, [{ id: first.sessionId, name: 'Pilot' }]);
-
-  await first.leave();
-  await until(() => bots(second).length === 2 && !second.state.players.has(first.sessionId), 'spectator preview survives the last active player leaving');
-  assert.deepEqual(left, [{ id: first.sessionId }]);
+test('entry consumes no seats until Play, then fills, overflows and reuses seats without moving incumbents', { timeout: 30000 }, async t => {
+  const clients = [];
+  t.after(() => Promise.allSettled(clients.filter(r => r.connection.isOpen).map(r => r.leave())));
+  async function enter(index) {
+    const room = await new Client(url).joinOrCreate('game_room', {name:'Pilot ' + index});
+    room.onMessage('*', () => {});
+    clients.push(room);
+    await until(() => me(room), 'first playable snapshot');
+    return room;
+  }
+  const first = await enter(1);
+  const botCount = () => [...first.state.players.values()].filter(p => p.isBot).length;
+  assert.equal(botCount(), 19);
+  const incumbent = first.sessionId;
+  for (let i = 2; i <= 20; i++) assert.equal((await enter(i)).roomId, first.roomId);
+  await until(() => botCount() === 0, 'all bots yield to people');
+  // Reject stale clients before admission, without spawning a phantom player or holding a seat.
+  await assert.rejects(new Client(url).joinById(first.roomId, { spectator: true }), /auth failed/i);
+  for (let i = 21; i <= 48; i++) assert.equal((await enter(i)).roomId, first.roomId);
+  await until(() => first.state.players.size === 48, 'all 48 seats available to players');
+  const overflow = await enter(49);
+  assert.notEqual(overflow.roomId, first.roomId);
+  assert.equal(overflow.state.players.size, 20);
+  await clients[1].leave();
+  await until(() => first.state.players.size === 47, 'one seat free');
+  const refill = await new Client(url).joinById(first.roomId, {name:'Ridge Runner'});
+  clients.push(refill);
+  refill.onMessage('*', () => {});
+  await until(() => first.state.players.has(refill.sessionId), 'explicit link can fill an open seat');
+  assert.equal(me(first).sessionId, incumbent);
+  assert(me(overflow));
+  await Promise.all(clients.slice(2,32).map(room => room.leave()));
+  await until(() => first.state.players.size === 20 && botCount() === 2, 'bots backfill departures');
 });
 
 scenario('instant join, safe spawn, shared names, whole arena and dormant hazards', async (a, join) => {
