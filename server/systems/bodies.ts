@@ -1,6 +1,6 @@
 import type { GameState } from "../schema/GameState.js";
 import { PlayerSchema } from "../schema/PlayerSchema.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { GAME_CONSTANTS } from "../constants/gameConstants.js";
 
 const { ARENA_RULES, PLAYER_STATE } = GAME_CONSTANTS;
 

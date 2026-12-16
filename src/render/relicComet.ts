@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
 import { RELIC } from '../../server/constants/gameConstants'
 import { inView, segmentInView } from './shared'

@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
 import { INJURY_CRACKS, SHELL_PIECES, shellPlate } from './injury'
 import { PLAYER_COLORS } from '../../server/constants/gameConstants'

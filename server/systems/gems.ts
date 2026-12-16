@@ -1,10 +1,10 @@
 import type { Box } from "../game/movement.js";
 import type { GameState } from "../schema/GameState.js";
-import { arenaClearance } from '../game/arenaBoundary.js';
+import { arenaClearance, arenaCornerRadius, constrainArenaPoint } from '../game/arenaBoundary.js';
 import { PlayerSchema } from "../schema/PlayerSchema.js";
 import { GemSchema } from "../schema/GemSchema.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
-import { randomFloorPoint } from '../game/layouts.js';
+import { GAME_CONSTANTS } from "../constants/gameConstants.js";
+import { randomFloorPoint, closestFloorPoint, isFloor } from '../game/layouts.js';
 import { gemClearOfHoles, clearGemPoint } from '../game/arenaPlacement.js';
 
 const { GEMS, PLAYER_STATE, SHIFT } = GAME_CONSTANTS;
@@ -199,4 +199,32 @@ export function sprayGems(state: GameState, centerX: number, centerY: number, to
     gem.spray(angle, speed, now, owner, ownerDelayMs);
     state.gems.set(`g${state.nextGemId++}`, gem);
   }
+}
+
+/** Advance loose gems before the pickup grid is rebuilt. */
+export function moveGems(state: GameState, deltaTime: number, now: number): void {
+  const expired: string[] = [];
+  const layout = state.shiftPhase === "shift" ? state.layout : null;
+  const width = state.worldWidth, height = state.worldHeight;
+  const inset = Math.max(arenaCornerRadius(width, height), GEMS.RADIUS + 2);
+  state.gems.forEach((gem, id) => {
+    if (!gem.update(deltaTime, width, height, now)) {
+      expired.push(id);
+      return;
+    }
+    gem.unlock(now);
+    const x = gem.x, y = gem.y;
+    // Inside the straight-sided core, projecting onto the rounded boundary is a no-op.
+    if (x < inset || x > width - inset || y < inset || y > height - inset) {
+      const bounded = { x, y };
+      constrainArenaPoint(bounded, width, height, GEMS.RADIUS + 2);
+      if (Math.hypot(bounded.x - x, bounded.y - y) > 1e-6) gem.moveTo(bounded.x, bounded.y);
+    }
+    // During a shift, gems stop at the floor's edge instead of sliding out over the void
+    if (layout && !isFloor(layout, gem.x, gem.y)) {
+      const spot = closestFloorPoint(layout, gem.x, gem.y, 12);
+      gem.moveTo(spot.x, spot.y);
+    }
+  });
+  expired.forEach((id) => state.gems.delete(id));
 }

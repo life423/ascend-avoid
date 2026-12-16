@@ -205,7 +205,7 @@ export class PracticeUI {
         : this.touch ? 'Relic delivered. Tap Aim asteroid, choose TARGET on the map, then tap Launch asteroid.'
         : 'Relic delivered. Open Aim asteroid. Use WASD/arrows to aim at TARGET, then press Space or Enter. You can also click the target.';
     }
-    if (v.lesson === 'basics') return v.stage === 'grow' ? (this.touch ? 'Use the left stick to gather gems. Soft bodies squish; keep moving.' : 'Use WASD or arrows in Keyboard mode. In Mouse mode, follow the cursor. Gather gems and slide past the soft body.')
+    if (v.lesson === 'basics') return v.stage === 'grow' ? (this.touch ? 'Drag anywhere on the left half to move. Collect all four gems.' : 'Use WASD or arrows in Keyboard mode. In Mouse mode, follow the cursor. Gather gems and slide past the soft body.')
       : `${hold} toward the smaller healthy rival to capture it.`;
     if (v.lesson === 'combat') {
       if (v.stage === 'aim' && ['ready'].includes(v.phase)) return (this.touch

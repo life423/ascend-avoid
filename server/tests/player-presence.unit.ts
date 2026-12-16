@@ -372,7 +372,8 @@ async function roomLifecycle(): Promise<void> {
   room.receive('updateName', viewer, { name: 'pilot@example.org' });
   assert.equal((await monitor.snapshot()).active[0].name, 'Newname');
   assert.equal(room.state.players.get('viewer')?.name, 'Newname');
-  const player = room.state.players.get('viewer')!;
+  const player = room.state.players.get('viewer');
+  assert(player, 'viewer joined the room');
   for (let i = 0; i < 3; i++) {
     now += 3_000;
     knockOutWithGems(room.state, player, now);

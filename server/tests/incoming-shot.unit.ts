@@ -35,7 +35,8 @@ import { GameState } from '../schema/GameState.js';
 {
  const p={x:1270,y:-30,width:60,height:60,state:'alive',flying:true,flightKind:'missile',flightHit:false,
   flightAgeMs:1000,flightVx:-1600,flightVy:0,flightRemainingMs:1600,launchedBy:'shooter'};
- const shot=playerFlightShot(p,'ammo','defender')!;
+ const shot=playerFlightShot(p,'ammo','defender');
+ assert(shot, 'player flight yields a shot');
  const hit=firstImpact(target,[shot],PLAYER_SHOT_WARNING_S,true);
  assert(hit&&hit.seconds>.85&&hit.seconds<1,'a slowing live bullet warns well before the old half-second limit');
  const expected=-Math.log(1-.35*(1300-50)/1600)/.35;
@@ -65,7 +66,8 @@ import { GameState } from '../schema/GameState.js';
  const dodge=new BotProjectileDodge(()=>0);
  assert.equal(dodge.move(bot,s,100000),undefined,'bots notice the public warning before reacting');
  assert.equal(dodge.move(bot,s,100200),undefined,'no instant bot dodge');
- assert(['up','down'].includes(dodge.move(bot,s,100300)!),'bots can sidestep player missiles even when assembled weapons are disabled');
+ const sidestep = dodge.move(bot,s,100300);
+ assert(sidestep === 'up' || sidestep === 'down','bots can sidestep player missiles even when assembled weapons are disabled');
  assert.equal(bot.velocity().x,0,'choosing a dodge does not secretly move or accelerate the bot');
 }
 {
@@ -162,5 +164,6 @@ console.log('Player warning passed: exact launch history, hidden edge launches, 
   }
   state.time = 1900;
   bot.observeAim(defender, state, 1900);
-  assert(['up', 'down'].includes(bot.move(defender, state, 1900)!), 'bot can sidestep sustained hidden aim before release');
+  const sidestep = bot.move(defender, state, 1900);
+  assert(sidestep === 'up' || sidestep === 'down', 'bot can sidestep sustained hidden aim before release');
 }

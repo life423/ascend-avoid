@@ -3,8 +3,9 @@
  * Handles canvas scaling, UI adjustments, and performance optimizations
  * based on device/screen size and capabilities
  */
-import { CANVAS, DEVICE_SETTINGS } from '../../server/constants/gameConstants'
-import { ScalingInfo } from '../types'
+import { CANVAS } from '../../server/constants/gameConstants'
+import type Game from '../core/Game'
+import type { ScalingInfo } from '../types'
 import { recoverAndroidFullscreen } from '../ui/androidFullscreen'
 
 // Define types for ResponsiveManager
@@ -31,26 +32,12 @@ interface DeviceProfile {
     webGL: boolean
 }
 
-// Game interface (minimal for type safety)
-interface Game {
-    currentGameMode?: { wantsFullCanvas?(): boolean } | null
-    particleSystem?: {
-        setMaxParticles: (max: number) => void
-    } | null
-    config?: {
-        deviceTier?: string
-        targetFPS?: number
-    }
-    [key: string]: any // Allow additional properties
-}
-
 export default class ResponsiveManager {
     game: Game
     canvas: HTMLCanvasElement | null
     baseCanvasWidth: number
     baseCanvasHeight: number
     isDesktop: boolean
-    deviceSettings: any
     scalingInfo: ScalingInfo
     capabilities: DeviceCapabilities
     onResize?: (
@@ -80,9 +67,6 @@ export default class ResponsiveManager {
 
         // Current device settings
         this.isDesktop = this.detectDesktop()
-        this.deviceSettings = this.isDesktop
-            ? DEVICE_SETTINGS.DESKTOP
-            : DEVICE_SETTINGS.MOBILE
 
         // Scaling information
         this.scalingInfo = {
@@ -156,16 +140,7 @@ export default class ResponsiveManager {
             const style = getComputedStyle(root)
             for (const side of ['top', 'right', 'bottom', 'left'] as const) this.safeArea[side] = parseFloat(style.getPropertyValue(`--arena-safe-${side}`)) || 0
         }
-        // Re-check device type
-        const wasDesktop = this.isDesktop
         this.isDesktop = this.detectDesktop()
-
-        // Update device settings if device type changed
-        if (wasDesktop !== this.isDesktop) {
-            this.deviceSettings = this.isDesktop
-                ? DEVICE_SETTINGS.DESKTOP
-                : DEVICE_SETTINGS.MOBILE
-        }
 
         // Resize canvas
         this.resizeCanvas()
@@ -197,19 +172,7 @@ export default class ResponsiveManager {
      * @returns Whether the current viewport is desktop sized
      */
     detectDesktop(): boolean {
-        // Use a more practical detection method that works with browser automation
-        const isWideScreen = window.innerWidth >= 800 // Lower threshold to match browser viewport
-        const hasLargeHeight = window.innerHeight >= 500
-
-        // Consider desktop if screen is both wide and tall enough
-        // This is more reliable than pointer detection which can fail in automation
-        const isDesktopSize = isWideScreen && hasLargeHeight
-
-        console.log(
-            `Desktop detection: width=${window.innerWidth}, height=${window.innerHeight}, isDesktop=${isDesktopSize}`
-        )
-
-        return isDesktopSize
+        return window.innerWidth >= 800 && window.innerHeight >= 500
     }
 
     /**
@@ -279,10 +242,6 @@ export default class ResponsiveManager {
      * Apply performance settings based on detected capabilities
      */
     applyPerformanceSettings(): void {
-        console.log(
-            `Applying performance settings for ${this.capabilities.deviceTier} tier device`
-        )
-
         // Update scalingInfo with performance considerations
         this.scalingInfo.reducedResolution =
             this.capabilities.deviceTier === 'low'
@@ -293,7 +252,6 @@ export default class ResponsiveManager {
             if (this.game.particleSystem) {
                 const maxParticles = this.capabilities.maxParticles
                 this.game.particleSystem.setMaxParticles(maxParticles)
-                console.log(`Set max particles to ${maxParticles}`)
             }
 
             // Update rendering quality
@@ -317,13 +275,6 @@ export default class ResponsiveManager {
                 this.game.config.deviceTier = this.capabilities.deviceTier
                 this.game.config.targetFPS = this.capabilities.targetFPS
             }
-        }
-
-        // Apply FPS throttling for lower-end devices
-        if (this.capabilities.targetFPS < 60) {
-            console.log(
-                `Throttling FPS to target ${this.capabilities.targetFPS} FPS`
-            )
         }
     }
 

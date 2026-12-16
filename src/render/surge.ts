@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes';
+import type { MultiplayerMode } from '../modes/MultiplayerMode';
 import type { SyncedGameState } from '../types/synced';
 import { SURGE } from '../../server/constants/gameConstants';
 import { FONT, GOLD } from './style';

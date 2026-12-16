@@ -1,7 +1,7 @@
 import type { GameState } from "../schema/GameState.js";
 import { BombSchema } from "../schema/BombSchema.js";
 import { randomFloorPoint } from "../game/layouts.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { GAME_CONSTANTS } from "../constants/gameConstants.js";
 
 const { GEMS, PLAYER_STATE, BOMBS } = GAME_CONSTANTS;
 import { knockOutWithGems } from "./inhale.js";

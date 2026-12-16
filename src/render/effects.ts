@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { ARENA_RULES } from '../../server/constants/gameConstants'
 import { INHALE_LOOK, suctionPower } from './airflow'
 import { BURST_MS } from './shared'

@@ -1,5 +1,5 @@
 import { constrainArenaPoint } from '../../server/game/arenaBoundary';
-import type { MultiplayerMode } from '../core/GameModes';
+import type { MultiplayerMode } from '../modes/MultiplayerMode';
 import type { SyncedGameState, SyncedWeaponPart, SyncedPinwheel } from '../types/synced';
 import { PINWHEEL, SHOCKWAVE, WEAPON_FLEET, WEAPON_SHOTS } from '../../server/constants/gameConstants';
 import { COMPACT, FONT, roundedRect } from './style';

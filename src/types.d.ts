@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 /** Shared client contracts and browser globals. Network types are generated in types/synced.ts. */
 
 export interface GameObject {
@@ -5,7 +7,7 @@ export interface GameObject {
     y: number
     width: number
     height: number
-    update(deltaTime: number, ...args: any[]): void
+    update(time: number, score: number, scalingInfo?: ScalingInfo): void
     render(ctx: CanvasRenderingContext2D, scalingInfo?: ScalingInfo | number): void
 }
 
@@ -53,46 +55,9 @@ export interface PerformanceStats {
     frameCount: number
 }
 
-export interface GameConfig {
-    STATE?: {
-        READY: string
-        WAITING: string
-        STARTING: string
-        PLAYING: string
-        PAUSED: string
-        GAME_OVER: string
-    }
-    WINNING_LINE?: number
-    DEBUG_MODE?: boolean
-    DESKTOP_MODE?: boolean
-    OBSTACLE_MIN_WIDTH_RATIO?: number
-    OBSTACLE_MAX_WIDTH_RATIO?: number
-    MAX_CARS?: number
-    KEYS?: {
-        UP: string[]
-        DOWN: string[]
-        LEFT: string[]
-        RIGHT: string[]
-        RESTART: string[]
-        SHOOT?: string[]
-    }
-}
-
 declare global {
     interface Window {
-        game?: {
-            onResize?: (
-                widthScale: number,
-                heightScale: number,
-                isDesktop: boolean
-            ) => void
-            pause?: () => void
-            resume?: () => void
-            restart?: () => void
-            toggleMultiplayer?: () => void
-            getStats?: () => PerformanceStats
-            [key: string]: any
-        }
-        devicePixelRatio: number
+        game?: import('./core/Game').default
+        drawerUI?: import('./ui/DrawerUI').DrawerUI
     }
 }

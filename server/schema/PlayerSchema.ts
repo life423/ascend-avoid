@@ -1,9 +1,8 @@
 import * as schema from "@colyseus/schema";
 const { Schema, type } = schema;
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { CANNON, EXHALE, GAME_CONSTANTS } from "../constants/gameConstants.js";
 import { loadedTurnStep, turnStep, walk } from "../game/movement.js";
 import { breathRate } from "../game/airflow.js";
-import { CANNON, EXHALE } from "../constants/gameConstants.js";
 import { addBodyGrowth, bodyGrowthForGems, bodyMass, bodyWidthForGrowth, maximumBodyGrowth } from '../game/creatureSize.js';
 import { puffDrift } from '../game/puffImpulse.js';
 import { constrainArena } from '../game/arenaBoundary.js';

@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes';
+import type { MultiplayerMode } from '../modes/MultiplayerMode';
 import type { SyncedGameState } from '../types/synced';
 import { FONT } from './style';
 import { formatGems } from '../utils/score';

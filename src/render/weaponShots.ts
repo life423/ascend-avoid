@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes';
+import type { MultiplayerMode } from '../modes/MultiplayerMode';
 import type { SyncedPinwheel } from '../types/synced';
 import { WEAPON_SHOTS } from '../../server/constants/gameConstants';
 import { weaponProfile } from '../../server/game/weaponKit';
@@ -17,6 +17,7 @@ export function drawWeaponBolts(mode: MultiplayerMode, ctx: CanvasRenderingConte
     const armed = time - bolt.bornAt >= WEAPON_SHOTS.ARM_MS;
     const color = own ? WEAPON_OWNERSHIP.mint : WEAPON_OWNERSHIP.hostile;
     const radius = Math.max(profile.radius * .5, 2.5 * unit), length = Math.max(24, 11 * unit);
+    if (!own) mode.controls?.revealBody(x, y, length / 2);
     ctx.save(); ctx.translate(x, y); ctx.rotate(bolt.angle); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // Paired friendly trails versus a single hostile trail provide a quiet shape cue too.
     for (const offset of own ? [-2 * unit, 2 * unit] : [0]) {

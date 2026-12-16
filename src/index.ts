@@ -1,53 +1,16 @@
 /**
  * Main application entry point.
- * Handles initialization, polyfills and responsive behavior.
+ * Handles initialization and responsive behavior.
  */
 
-// Styles imported via index.css
-
-// Import core game components
 import Game from './core/Game'
 import { DrawerUI } from './ui/DrawerUI'
 import { DesktopChrome } from './ui/DesktopChrome'
 
-// Helper function for device detection
-function detectDevice() {
-    return {
-        isTouchDevice: 'ontouchstart' in window || navigator.maxTouchPoints > 0,
-        isMobile: window.innerWidth < 768,
-        isTablet: window.innerWidth >= 768 && window.innerWidth < 1200,
-        isDesktop: window.innerWidth >= 1200,
-        isLandscape: window.innerWidth > window.innerHeight,
-    }
-}
-
 // Wait for DOM to load
 document.addEventListener('DOMContentLoaded', () => {
-    console.log('Initializing Ascend Avoid game...')
-
-    // Show initial loading indicator if it exists
-    const loader = document.querySelector('.loader')
-
-    // Detect device capabilities for initial setup
-    const deviceInfo = detectDevice()
-    console.log(
-        `Device detected: ${
-            deviceInfo.isDesktop
-                ? 'Desktop'
-                : deviceInfo.isTablet
-                ? 'Tablet'
-                : 'Mobile'
-        }`
-    )
-    console.log(`Touch support: ${deviceInfo.isTouchDevice ? 'Yes' : 'No'}`)
-
-    // Apply any device-specific initial body classes
-    const body = document.body
-    if (deviceInfo.isDesktop) {
-        body.classList.add('desktop-layout')
-    }
-
-    // Canvas management is now handled by ResponsiveManager in Game.ts
+    const loader = document.querySelector<HTMLElement>('.loader')
+    if (window.innerWidth >= 1200) document.body.classList.add('desktop-layout')
 
     // Initialize drawer UI (always present)
     const drawerUI = new DrawerUI()
@@ -58,11 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const game = new Game()
 
     // Store references for debugging and future use
-    ;(window as any).game = game
-    ;(window as any).drawerUI = drawerUI
-
-    // Everyone starts with a view of the online arena.
-    setupModeSwitch()
+    window.game = game
+    window.drawerUI = drawerUI
 
     // Keep arena gestures from scrolling the page; menu/tutorial content remains scrollable.
     initializeTouchScrollGuard()
@@ -70,52 +30,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // Remove loading indicator after initialization
     if (loader) {
         setTimeout(() => {
-            ;(loader as HTMLElement).style.opacity = '0'
+            loader.style.opacity = '0'
             setTimeout(() => loader.remove(), 300)
         }, 300)
     }
-
-    console.log('Game initialized successfully')
 })
-
-
-type GameModeName = 'singlePlayer' | 'multiplayer'
-
-/**
- * The Solo | Online switch in the header. Online (the default) is the shared game: you
- * play solo until someone else is on the site, then a match starts for everyone.
- * Solo stays offline, and for now stays off the page too (the switch is hidden in
- * index.html), so nobody lands in it by accident; its code is all still here.
- */
-function setupModeSwitch(): void {
-    document.querySelectorAll<HTMLButtonElement>('.mode-option').forEach((button) => {
-        button.addEventListener('click', () => setGameMode(button.dataset.mode as GameModeName))
-    })
-    showMode('multiplayer')
-}
-
-async function setGameMode(mode: GameModeName): Promise<void> {
-    const game = (window as any).game
-    if (!game) return
-    const current: GameModeName = game.isMultiplayerMode ? 'multiplayer' : 'singlePlayer'
-    if (mode === current) return
-    showMode(mode)
-    try {
-        await game.switchGameMode(mode)
-    } catch (err) {
-        console.error('Failed to switch game mode:', err)
-    }
-    showMode(game.isMultiplayerMode ? 'multiplayer' : 'singlePlayer')
-}
-
-/** Highlight the active side of the switch */
-function showMode(mode: GameModeName): void {
-    document.querySelectorAll<HTMLButtonElement>('.mode-option').forEach((button) => {
-        const active = button.dataset.mode === mode
-        button.classList.toggle('active', active)
-        button.setAttribute('aria-pressed', String(active))
-    })
-}
 
 /** Keep the arena fixed while preserving scrolling in the menu and tutorial dialogs. */
 function initializeTouchScrollGuard(): void {

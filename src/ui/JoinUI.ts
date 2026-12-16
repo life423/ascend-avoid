@@ -55,7 +55,7 @@ export class JoinUI {
                         <kbd>Space</kbd><span>Hold to inhale · Tap to shoot when loaded</span>
                     </p>
                 </fieldset>
-                <p class="join-touch" hidden>Left stick to move · Hold INHALE</p>
+                <p class="join-touch" hidden>Drag on the left to move · Hold INHALE</p>
                 <div class="join-actions">
                     <button type="submit" class="join-play" autofocus>Play now</button>
                     <button type="submit" class="join-tutorial">Tutorial</button>

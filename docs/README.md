@@ -9,6 +9,7 @@
 | Follow a match from input to collision | [GameRoom](../server/rooms/GameRoom.ts) accepts input. [GameState](../server/schema/GameState.ts) advances the world through the [simulation systems](../server/systems/). |
 | Trace a capture and launch | [Inhale](../server/systems/inhale.ts) handles capture. [Flights](../server/systems/flights.ts) uses [cannon physics](../server/game/cannon.ts) to check for impacts along the flight path. |
 | Change movement or balance | [Movement](../server/game/movement.ts), [constants](../server/constants/gameConstants.ts), [growth accounting](GROWTH_ACCOUNTING.md) and [game design](GAME_DESIGN.md) |
+| Follow a frame | [Game](../src/core/Game.ts) runs the [current mode](../src/modes/). [Movement prediction](../src/modes/MovementPrediction.ts) and the [camera](../src/modes/ArenaCamera.ts) feed the [arena renderer](../src/render/arena.ts). The HUD and touch controls draw last. |
 | Work on the client | [Input](../src/core/OnlineControls.ts), [networking](../src/managers/MultiplayerManager.ts), [Canvas rendering](../src/render/) and [menus](../src/ui/) |
 | Add a tutorial | [Lesson definitions](../server/practice/definitions.ts), [scenario controller](../server/practice/PracticeController.ts) and [practice UI](../src/practice/PracticeUI.ts) |
 | Check nickname handling | [Server validation](../server/game/nickname.ts), [local safety settings](../src/core/NameSafety.ts) and [two-player tests](../tests/e2e/name-safety.spec.mjs) |

@@ -759,7 +759,17 @@ The user explicitly corrected a misclicked “too punishing” answer. Their act
 
 ## Mobile action label layout (local follow-up)
 
-INHALE and its PUFF helper are measured as one vertically centered block with an eight-pixel gap. Each line is centered by its actual ink bounds and scales down to fit the circular control. Cooldown, insufficient-breath, loading, queued, fire and spit states use the same centering. The joystick remains unchanged.
+INHALE and its PUFF helper are measured as one vertically centered block with an eight-pixel gap. Each line is centered by its actual ink bounds and scales down to fit the circular control. Cooldown, insufficient-breath, fire and spit states use the same centering.
+
+### Touch visibility and joystick placement (December 16, 2026)
+
+Keep the joystick visible and preserve both touch areas, stick travel, aiming and tap/hold timing. Draw the knob as a hollow ring and leave a gap in the base outline wherever it would cross the knob. When a creature, flying player or hostile bolt overlaps a control, clear that control’s interior immediately. Use the on-screen pose including camera movement and the dragged knob. Keep the action label and breath ring legible. Restore the tint after a 50 ms pause over 160 ms, or immediately with reduced motion. Gems alone never trigger the fade.
+
+Keep a visible joystick at rest. A new player had trouble finding it, so the welcome screen and first lesson now explain that dragging on the left half moves the creature. Gathering the four gems checks that the learner can steer. There is no extra tutorial step.
+
+Keep the original lower-left home position, one stick radius plus 28 pixels from each safe edge. At rest, center the knob and align the action button on the same horizontal line, mirroring the side inset where space allows. Only a new left-side press can relocate the stick. Keep the action button fixed and return the stick home immediately on release or cancellation. Fit the drawing inside the safe area and clear of the action ring. Only extreme starts should move the center inward. The input still uses the actual press point, the original dead zone and the same distance to full speed. Reserve the knob’s whole range when positioning the tutorial toolbar so dragging does not move the toolbar.
+
+Camera, incoming warnings, matchmaking and combat stay the same. Browser captures can show what the overlay hides. Actual thumb coverage still needs a physical playtest.
 
 
 ## Current follow-up after release 68e1674

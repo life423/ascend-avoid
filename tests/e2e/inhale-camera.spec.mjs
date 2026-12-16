@@ -44,7 +44,10 @@ test('giant inhale gains forward view with identical zoom, then returns; touch r
    if(orientation){const{width,height}=page.viewportSize();await page.setViewportSize({width:height,height:width});}
    const landscape=page.viewportSize().width>page.viewportSize().height;
    await input.move(landscape?0:1,landscape?1:0);await page.waitForTimeout(2400);await input.stop();
-   await place(page,2100,2100);await page.waitForTimeout(300);
+   // A 712 × 1138 tablet shows the full arena height. Its rounded corners leave
+   // only 86 units of pan from center. Start a little behind center on the aim
+   // axis so both orientations can exercise the full 100-unit assertion.
+   await place(page,landscape?2100:1980,landscape?1980:2100);await page.waitForTimeout(300);
    const before=await read(page);check(before);
    expect(Math.abs(before.p.facing-(landscape?Math.PI/2:0))).toBeLessThan(.03);
    await page.screenshot({path:test.info().outputPath(`inhale-before-${orientation}.png`),scale:'css'});

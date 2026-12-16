@@ -47,13 +47,20 @@ export function openSafety(inGame: boolean, rulesOnly = false): void {
     const dialog = document.createElement('dialog');
     dialog.className = 'safety-dialog';
     dialog.setAttribute('aria-labelledby', 'safety-title');
-    dialog.innerHTML = `<header><h2 id="safety-title" tabindex="-1"></h2><button type="button">Done</button></header>
-        <div class="safety-body"><p role="status"></p><div class="safety-view"></div></div>`;
-    const heading = dialog.querySelector('h2')!;
-    const view = dialog.querySelector<HTMLElement>('.safety-view')!;
-    const status = dialog.querySelector('p')!;
-    const done = dialog.querySelector('button')!;
-    done.onclick = () => dialog.close();
+    const header = document.createElement('header');
+    const heading = document.createElement('h2');
+    heading.id = 'safety-title';
+    heading.tabIndex = -1;
+    const done = button('Done', () => dialog.close());
+    header.append(heading, done);
+    const body = document.createElement('div');
+    body.className = 'safety-body';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const view = document.createElement('div');
+    view.className = 'safety-view';
+    body.append(status, view);
+    dialog.append(header, body);
     dialog.onkeydown = dialog.onkeyup = event => event.stopPropagation();
     let busy = false;
     dialog.oncancel = event => { if (busy) event.preventDefault(); };

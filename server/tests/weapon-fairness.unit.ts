@@ -13,7 +13,7 @@ function setup(gems = 5000, bot = false) {
   const s = new GameState(0); s.botFill = 0; s.weaponsOn = true; s.surgesOn = false; s.setTurbines('off'); s.time = 1000;
   const owner = s.addPlayer('owner', 'Owner', NOW), p = s.addPlayer('target', 'Target', NOW);
   owner.placeAt(100, 100); p.setGems(gems, 4200, 4200); owner.spawnProtected = p.spawnProtected = false; p.isBot = bot;
-  const credits: any[] = [], impacts: any[] = [];
+  const credits: Record<string, unknown>[] = [], impacts: Record<string, unknown>[] = [];
   s.onEvent = (type, data) => { if (type === 'credit') credits.push(data); if (type === 'impact') impacts.push(data); };
   return { s, owner, p, credits, impacts };
 }

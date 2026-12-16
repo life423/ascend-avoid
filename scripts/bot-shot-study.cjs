@@ -71,7 +71,7 @@ const hash = path => crypto.createHash('sha256').update(fs.readFileSync(path)).d
 const report = { date: '2026-11-25', localOnly: true, repeats, attempts: rows.length,
   invalidLaunches: rows.filter(r => r.fired && !r.launch.visible).length,
   method: 'Seeded isolated 30Hz encounters with actual capture, full bot decisions, normal body turning, fire, movement, flight and swept impact. Standard 60-unit bullets; two shooter widths, three target widths, three initial body-edge gaps, still/sideways/650ms reversing movement, random starting facing. No cover, other targets, weapons, traffic, windup, tuning changes or physical-device latency. No-fire attempts are separate from misses. This deliberately balanced sample is not the live-match miss probability or a human-fun measure.',
-  sourceSha256: Object.fromEntries(['server/game/botAim.ts','server/game/bots.ts','server/systems/bots.ts','server/constants/gameConstants.ts','scripts/bot-shot-study.cjs'].map(p => [p, hash(p)])),
+  sourceSha256: Object.fromEntries(['server/game/botAim.ts','server/game/bots.ts','server/systems/bots.ts','server/constants/gameConstants.ts','server/constants/world.ts','server/constants/combat.ts','server/constants/weapons.ts','scripts/bot-shot-study.cjs'].map(p => [p, hash(p)])),
   summary, rows };
 fs.writeFileSync('docs/playtests/bot-shot-accuracy-2026-11-25.json', JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify({ attempts: rows.length, invalidLaunches: report.invalidLaunches }));

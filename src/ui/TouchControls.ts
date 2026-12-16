@@ -101,13 +101,13 @@ export default class TouchControls {
         }
 
         // Handle window resize to show/hide controls dynamically
-        window.addEventListener('resize', this.handleResize.bind(this))
+        window.addEventListener('resize', this.handleResize)
     }
 
     /**
      * Handle window resize and adjust controls for the screen size
      */
-    handleResize(): void {
+    private readonly handleResize = (): void => {
         // Always show touch controls on small screens regardless of touch support
         // This ensures they're available on all mobile devices
         const isSmallScreen = window.innerWidth < 1200 // 1200px matches CSS breakpoint
@@ -119,10 +119,8 @@ export default class TouchControls {
 
         // Show controls if it's a small screen AND NOT on a large display
         if (isSmallScreen && !isLargeDisplay) {
-            console.log('Showing touch controls on small screen')
             this.show()
         } else {
-            console.log('Hiding touch controls on large screen')
             this.hide()
         }
     }
@@ -238,13 +236,7 @@ export default class TouchControls {
         Object.keys(this.buttonElements).forEach(key => {
             const button = this.buttonElements[key]
 
-            // Skip if button doesn't exist (like removed shield button)
-            if (!button) {
-                console.log(
-                    `Skipping event listeners for missing button: ${key}`
-                )
-                return
-            }
+            if (!button) return
 
             // Touch start - activate button
             button.addEventListener(
@@ -327,11 +319,7 @@ export default class TouchControls {
     ): void {
         const button = this.buttonElements[key]
 
-        // Skip if button doesn't exist
-        if (!button) {
-            console.log(`Cannot activate non-existent button: ${key}`)
-            return
-        }
+        if (!button) return
 
         if (isActive) {
             sound.unlock()
@@ -342,10 +330,7 @@ export default class TouchControls {
             // Trigger action based on button
             if (key === 'restart') {
                 this.game.resetGame()
-            } else if (key === 'boost' || key === 'missile') {
-                // GameBoy style buttons - only boost and missile
-                console.log(`Action button pressed: ${key}`)
-            } else {
+            } else if (key !== 'boost' && key !== 'missile') {
                 this.player.setMovementKey(key, true)
             }
         } else {
@@ -377,9 +362,6 @@ export default class TouchControls {
                 setTimeout(() => {
                     if (this.container && this.container.parentNode) {
                         this.container.parentNode.removeChild(this.container)
-                        console.log(
-                            'Touch controls removed from DOM for larger screen'
-                        )
                     }
                 }, 100)
             }
@@ -400,9 +382,6 @@ export default class TouchControls {
             this.container.style.display = 'flex'
         } else {
             // If container was removed from DOM, recreate it
-            console.log(
-                'Touch controls container was removed, recreating for small screen'
-            )
             this.createControlElements()
             this.setupTouchListeners()
 
@@ -418,21 +397,13 @@ export default class TouchControls {
         }
     }
 
-    /**
-     * Draw the touch controls - empty method to match Game's expectations
-     * Since we're using DOM elements, no actual canvas drawing is needed
-     */
-    draw(): void {
-        // No canvas drawing needed - controls are DOM elements
-        // This method exists to match the Game class expectations
-    }
 
     /**
      * Clean up resources
      */
     dispose(): void {
         // Remove window resize listener
-        window.removeEventListener('resize', this.handleResize.bind(this))
+        window.removeEventListener('resize', this.handleResize)
 
         // Clean up button event listeners
         if (this.buttonElements) {

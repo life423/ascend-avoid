@@ -76,8 +76,13 @@ test('short Help fits, has reachable actions and keeps keyboard focus inside', a
   await expect(dialog.locator('button, input, a[href], [tabindex="0"]').last()).toBeFocused();
   await page.keyboard.press('Tab'); await expect(close).toBeFocused();
   const sound = dialog.getByRole('button', { name: 'Mute sound effects', exact: true });
-  await sound.focus(); await page.keyboard.press('Space');
-  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  if (await page.evaluate(() => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) {
+    await expect(sound).toHaveCount(0);
+  } else {
+    await sound.focus(); await page.keyboard.press('Space');
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  }
   await close.focus();
   await page.screenshot({ path: test.info().outputPath('short-help.png') });
   await page.keyboard.press('Escape'); await expect(dialog).toBeHidden();
@@ -236,4 +241,27 @@ test('held touch aim survives capturing a real peer while walking sideways', asy
     await page.screenshot({ path: test.info().outputPath('touch-loaded-aim.png') });
     await page.evaluate(() => { window.captureAimEmit('pointerup', 31, 0, 0); window.captureAimEmit('pointerup', 32, 0, 0); });
   } finally { await peer.leave(); }
+});
+
+test('the solo fallback accepts movement and can return to a live arena', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().includes('game loop')) errors.push(message.text());
+  });
+  await start(page);
+  await page.evaluate(() => window.game.initializeGameMode('singlePlayer'));
+  await expect(page.locator('body')).not.toHaveClass(/online-mode/);
+  const playerY = () => page.evaluate(() => window.game.player.y);
+  const initial = await playerY();
+  await page.keyboard.down('ArrowUp');
+  try {
+    await expect.poll(playerY).toBeLessThan(initial);
+  } finally {
+    await page.keyboard.up('ArrowUp');
+  }
+  await page.evaluate(() => window.game.initializeGameMode('multiplayer'));
+  await waitForArena(page);
+  await expect(page.locator('body')).toHaveClass(/online-mode/);
+  expect(errors).toEqual([]);
 });

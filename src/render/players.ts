@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { visibleName } from '../core/NameSafety'
 import { CANNON, GEMS, INHALE, PLAYER_COLORS } from '../../server/constants/gameConstants'
 import { drawBreath, drawCreature, drawDizzy, drawProjectile, mouthOf } from './creatures'
@@ -92,6 +92,7 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
     const top = drawn.y + (player.height - size) / 2
     const centerX = drawn.x + player.width / 2
     const centerY = drawn.y + player.height / 2
+    mode.controls?.revealBody(centerX, centerY, size / 2)
     const facing = isLocal ? mode.localFacing : (player.facing ?? -Math.PI / 2)
     const heading = player.flying ? Math.atan2(player.flightVy, player.flightVx) : facing
     const view = ANDROID_FIREFOX_RENDERING && !isLocal && !held ? mode.renderView : null

@@ -1,12 +1,13 @@
+import type { Direction } from "../game/movement.js";
+import { deployWeapon } from "./weapons.js";
 import type { GameState } from "../schema/GameState.js";
 import { PlayerSchema } from "../schema/PlayerSchema.js";
 import { BotBrain } from "../game/bots.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { CANNON, EXHALE, GAME_CONSTANTS } from "../constants/gameConstants.js";
 import { cannonImpactSpeed, launchSpeed } from "../game/cannon.js";
 import { botShotView, botShotVisible, cannonTargetAppeal, leaderShotOpportunity } from '../game/botAim.js';
 import { exhale, fireCaptive, stealWeight, injuryVulnerable } from "./inhale.js";
 import { botPreyAvailable, botSuctionThreat } from '../game/botTargets.js';
-import { CANNON, EXHALE } from '../constants/gameConstants.js';
 import { waveIntercepts } from '../game/gustWave.js';
 import { blackHoleIsLethal } from '../game/blackHole.js';
 
@@ -154,7 +155,7 @@ function robbersOf(state: GameState, id: string) : number {
 }
 
 /** Which way a bot should run to get clear of a lit bomb about to go off (null when it's safe) */
-export function bombDanger(state: GameState, bot: PlayerSchema) : { x: number; y: number } | null {
+function bombDanger(state: GameState, bot: PlayerSchema) : { x: number; y: number } | null {
   const cx = bot.x + bot.width / 2;
   const cy = bot.y + bot.height / 2;
   let escape: { x: number; y: number } | null = null;
@@ -258,4 +259,40 @@ function removeBot(state: GameState) : void {
   });
   state.brains.delete(pick.id);
   state.players.delete(pick.id);
+}
+
+/** Which way each of a bot's decisions steers it */
+const STEER: Record<Direction, { x: number; y: number }> = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+/** Produce bot inputs before the shared movement pass. */
+export function updateBots(state: GameState, now: number): void {
+  state.brains.forEach((brain, id) => {
+    const bot = state.players.get(id);
+    const deciding = bot ? now >= brain.nextThinkAt : false;
+    const move = bot ? brain.think(bot, state, now) : null;
+    if (bot && deciding) {
+      // Bots steer the way they decided (or stop)
+      const way = move ? STEER[move] : { x: 0, y: 0 };
+      bot.steer(way.x, way.y);
+      // Clear out of a lit bomb's blast
+      const escape = bombDanger(state, bot);
+      if (escape) {
+        if (bot.inhaling) bot.stopInhale();
+        bot.steer(escape.x, escape.y);
+      }
+    }
+    if (bot) botMouth(state, bot, now);
+    if (bot && brain.weaponPlan.readyToPlace(state, bot, now) && deployWeapon(state, bot)) brain.weaponPlan.placed();
+    // Between decisions, a bot stops rather than walk off the edge
+    if (bot && state.shiftPhase === "shift") {
+      const way = bot.steering();
+      const reach = bot.width / 2 + 24;
+      if ((way.x || way.y) && !state.isFloorAt(bot.x + bot.width / 2 + way.x * reach, bot.y + bot.height / 2 + way.y * reach)) bot.steer(0, 0);
+    }
+  });
 }

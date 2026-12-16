@@ -1,6 +1,6 @@
 import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
 import { inView } from './shared'
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { ARENA_RULES, INHALE, LATCH } from '../../server/constants/gameConstants'
 import { cleanAir, latchSizeFactor, streamLook } from '../../server/game/airflow'
 import { moveSpeed } from '../../server/game/movement'

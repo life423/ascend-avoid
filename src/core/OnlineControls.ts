@@ -5,6 +5,7 @@ import { sound } from './Sound'
 import { EXHALE } from '../../server/constants/gameConstants'
 import { mouseControlEnabled, MOUSE_CONTROL_EVENT } from './MouseControl'
 import type { Bounds } from '../practice/layout'
+import type { View } from '../render/shared'
 export type ControlEvent = 'inhale' | 'exhale' | 'cancel' | 'tap'
 
 /**
@@ -20,11 +21,22 @@ export type Breath = { phase: 'ready' } | { phase: 'inhaling'; left: number } | 
 
 /** How far (px) the joystick's knob travels from its center */
 const STICK_RADIUS = 68
+const MIN_STICK_RADIUS = 40
+const HOME_PADDING = 28
+const CONTROL_GAP = 12
 /** Pushed less than this share of the way, the joystick doesn't steer */
 const DEAD_ZONE = 0.25
 /** The button's radius (px) */
 const BUTTON_RADIUS = 50
 const FONT = 'Montserrat, system-ui, sans-serif'
+const OUTLINE = 'rgba(3, 13, 24, 0.9)'
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+/** Clear immediately for moving objects. Ease the fill back after a brief gap between frames. */
+function revealAmount(elapsed: number): number {
+    if (reducedMotion.matches) return elapsed === 0 ? 1 : 0
+    return Math.max(0, Math.min(1, 1 - (elapsed - 50) / 160))
+}
 
 /** Whether a key went to a text box (the drawer's name box, say), so it shouldn't steer, inhale or toggle anything */
 function isTyping(e: KeyboardEvent): boolean {
@@ -61,7 +73,9 @@ export class OnlineControls {
     // Short landscape/windows need room for the arena and DOM controls too.
     // Minimum visible diameters stay 80px for the stick and 56px for the action.
     private get controlScale(): number { return Math.min(1, (this.canvas.width - this.insets.left - this.insets.right) / 320, (this.canvas.height - this.insets.top - this.insets.bottom) / 480) }
-    private get stickRadius(): number { return Math.max(40, STICK_RADIUS * this.controlScale) }
+    private get stickRadius(): number { return Math.max(MIN_STICK_RADIUS, STICK_RADIUS * this.controlScale) }
+    // Both controls use the original lower-left joystick inset, even during a drag.
+    private get homeInset(): number { return this.stickRadius + HOME_PADDING }
     private readonly finePointer = window.matchMedia('(pointer: fine)')
     get followsMouse(): boolean { return this.finePointer.matches && mouseControlEnabled() }
     get steeringWithTouch(): boolean {
@@ -69,27 +83,89 @@ export class OnlineControls {
         return !!stick && Math.hypot(stick.x - stick.originX, stick.y - stick.originY) >= DEAD_ZONE * this.stickRadius
     }
 
-    private stickLayout() {
-        const radius = this.stickRadius, knob = Math.min(28, radius / 2)
-        const x = this.stick ? Math.max(this.insets.left + radius + knob, Math.min(this.canvas.width / 2 - radius - knob, this.stick.originX)) : this.insets.left + radius + 28
-        const y = this.stick ? Math.max(this.insets.top + radius + knob, Math.min(this.canvas.height - this.insets.bottom - radius - knob, this.stick.originY)) : this.canvas.height - this.insets.bottom - radius - 28
-        let dx = this.stick ? this.stick.x - this.stick.originX : 0, dy = this.stick ? this.stick.y - this.stick.originY : 0
-        const length = Math.hypot(dx, dy)
-        if (length > radius) { dx *= radius / length; dy *= radius / length }
-        return { x, y, radius, knob, dx, dy }
+    private stickLayout(action = this.actionLayout()) {
+        const { width, height } = this.canvas
+        const { left, top, bottom } = this.insets
+        const travel = this.stickRadius
+        const stick = this.stick
+        if (!stick) {
+            const knob = Math.min(28, travel / 2)
+            return { x: left + this.homeInset, y: height - bottom - this.homeInset,
+                radius: travel, knob, reach: travel + knob, dx: 0, dy: 0 }
+        }
+
+        // Anchor the base once per press. Only move it inward where even the
+        // smallest ring would run off the screen or cover the action button.
+        const margin = MIN_STICK_RADIUS + 3
+        const y = Math.max(top + margin, Math.min(height - bottom - margin, stick.originY))
+        const clearance = action.radius + CONTROL_GAP
+        const gapX = Math.sqrt(Math.max(0, (clearance + MIN_STICK_RADIUS) ** 2 - (y - action.y) ** 2))
+        const x = Math.max(left + margin, Math.min(stick.originX, width / 2, action.x - gapX))
+
+        // Fit the artwork only. Input always uses the real touch origin and full
+        // travel, including the dead zone. A drag never moves the base or toolbar.
+        // A viewport can transiently collapse on rotation. Never pass a negative radius to Canvas.
+        const space = Math.max(MIN_STICK_RADIUS, Math.min(
+            x - left - 3, y - top - 3, height - bottom - y - 3,
+            Math.hypot(x - action.x, y - action.y) - clearance,
+        ))
+        const radius = Math.min(travel, space)
+        const knob = Math.min(28, radius / 2)
+        const limit = Math.min(radius, space - knob)
+        const dx = stick.x - stick.originX, dy = stick.y - stick.originY
+        const scale = limit / Math.max(travel, Math.hypot(dx, dy))
+        return { x, y, radius, knob, reach: limit + knob, dx: dx * scale, dy: dy * scale }
     }
 
     private actionLayout() {
         const radius = Math.max(28, BUTTON_RADIUS * this.controlScale)
-        return { x: this.canvas.width - this.insets.right - radius - 24, y: this.canvas.height - this.insets.bottom - radius - 30, radius }
+        const { width, height } = this.canvas
+        const { left, right, bottom } = this.insets
+        const inset = this.homeInset
+        // Mirror the resting stick. On very narrow screens give the two rims room.
+        const minX = left + inset + this.stickRadius + radius + CONTROL_GAP
+        const x = Math.min(width - right - radius - 3, Math.max(width - right - inset, minX))
+        return { x, y: height - bottom - inset, radius }
+    }
+
+    private touchFrame?: {
+        view: View
+        time: number
+        stick: ReturnType<OnlineControls['stickLayout']>
+        action: ReturnType<OnlineControls['actionLayout']>
+    }
+    private stickOverlap = -Infinity
+    private actionOverlap = -Infinity
+
+    beginTouchFrame(view: View, time: number): void {
+        if (!this.touchDevice) return
+        const action = this.actionLayout()
+        this.touchFrame = { view, time, stick: this.stickLayout(action), action }
+    }
+
+    /** Use the rendered pose, including camera motion and the stick's moving knob. */
+    revealBody(x: number, y: number, radius: number): void {
+        const frame = this.touchFrame
+        if (!frame) return
+        const { view, time, stick, action } = frame
+        const sx = this.canvas.width / 2 + (x - view.x) * view.scale
+        const sy = this.canvas.height / 2 + (y - view.y) * view.scale
+        const reach = radius * view.scale + 6
+        if ((sx - stick.x) ** 2 + (sy - stick.y) ** 2 <= (reach + stick.radius) ** 2 ||
+            (sx - stick.x - stick.dx) ** 2 + (sy - stick.y - stick.dy) ** 2 <= (reach + stick.knob) ** 2) {
+            this.stickOverlap = time
+        }
+        if ((sx - action.x) ** 2 + (sy - action.y) ** 2 <= (reach + action.radius) ** 2) {
+            this.actionOverlap = time
+        }
     }
 
     /** CSS-space footprints include the stick's full knob travel, avoiding movement-induced jumps. */
     touchBounds(): Bounds[] {
         if (!this.touchDevice) return []
         const box = this.canvas.getBoundingClientRect(), sx = box.width / this.canvas.width, sy = box.height / this.canvas.height
-        const stick = this.stickLayout(), action = this.actionLayout()
-        return [{ ...stick, reach: stick.radius + stick.knob + 1 }, { ...action, reach: action.radius + 24 }].map(c => ({
+        const action = this.actionLayout(), stick = this.stickLayout(action)
+        return [{ ...stick, reach: stick.reach + 1 }, { ...action, reach: action.radius + 24 }].map(c => ({
             left: box.left + (c.x - c.reach) * sx, right: box.left + (c.x + c.reach) * sx,
             top: box.top + (c.y - c.reach) * sy, bottom: box.top + (c.y + c.reach) * sy,
         }))
@@ -110,6 +186,8 @@ export class OnlineControls {
     }
 
     reset(preserveMovement = false): void {
+        this.touchFrame = undefined
+        this.stickOverlap = this.actionOverlap = -Infinity
         if (!preserveMovement) {
             this.stick = null
             this.mouse = null
@@ -210,7 +288,7 @@ export class OnlineControls {
               ? '#a0e6ff'
               : share > 0.25
                 ? '#ffd166'
-                : `rgba(255, 107, 107, ${0.75 + 0.25 * Math.sin(timestamp / 60)})`
+                : reducedMotion.matches ? '#ff8585' : `rgba(255, 107, 107, ${0.75 + 0.25 * Math.sin(timestamp / 60)})`
         ctx.save()
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
@@ -232,23 +310,27 @@ export class OnlineControls {
             ctx.restore()
             return
         }
-        this.drawStick(ctx, timestamp)
+        const frame = this.touchFrame?.time === timestamp ? this.touchFrame : undefined
+        const action = frame?.action ?? this.actionLayout()
+        this.drawStick(ctx, timestamp, frame?.stick ?? this.stickLayout(action))
+        const { x, y, radius: r } = action
 
-        // The button: lit while you inhale, dimmed while you catch your breath
-        const { x, y, radius: r } = this.actionLayout()
+        // Fade only the interior. The rim, breath meter and labels stay readable over a rival.
+        const reveal = revealAmount(timestamp - this.actionOverlap)
+        const pulse = reducedMotion.matches ? 0 : Math.sin(timestamp / 90)
         ctx.fillStyle = inhaling
-            ? `rgba(160, 230, 255, ${0.16 + 0.1 * Math.sin(timestamp / 90)})`
-            : recovering
-              ? 'rgba(20, 30, 40, 0.55)'
-              : 'rgba(6, 22, 34, 0.72)'
+            ? `rgba(128, 229, 255, ${(0.14 + 0.04 * pulse) * (1 - reveal)})`
+            : `rgba(6, 22, 34, ${0.04 + (recovering ? 0.23 : 0.34) * (1 - reveal)})`
         ctx.beginPath()
         ctx.arc(x, y, r, 0, Math.PI * 2)
         ctx.fill()
-        // A glowing teal ring
-        ctx.lineWidth = 4
-        ctx.strokeStyle = release ? '#ffd47d' : recovering ? 'rgba(255, 255, 255, 0.15)' : 'rgba(79, 209, 197, 0.95)'
+        ctx.lineWidth = 5
+        ctx.strokeStyle = OUTLINE
+        ctx.stroke()
+        ctx.lineWidth = 3
+        ctx.strokeStyle = release ? '#ffd47d' : recovering ? '#637787' : inhaling ? '#328383' : '#54dfcf'
         ctx.shadowColor = release ? 'rgba(255, 212, 125, 0.35)' : 'rgba(79, 209, 197, 0.65)'
-        ctx.shadowBlur = recovering ? 0 : 16
+        ctx.shadowBlur = recovering ? 0 : 8
         ctx.stroke()
         ctx.shadowBlur = 0
         // Its rim: your breath while you inhale or catch it
@@ -260,7 +342,9 @@ export class OnlineControls {
             ctx.stroke()
         }
         // Center the complete label block, including its helper, rather than centering only INHALE.
-        ctx.fillStyle = release ? '#ffd47d' : recovering ? 'rgba(255, 255, 255, 0.4)' : low ? breathColor : '#ffffff'
+        ctx.fillStyle = release ? '#ffd47d' : recovering ? '#b6c6d2' : low ? '#ff9999' : '#ffffff'
+        ctx.strokeStyle = OUTLINE
+        ctx.lineJoin = 'round'
         ctx.textBaseline = 'alphabetic'
         const helper = r < 40 ? '' : release ? 'HOLD AGAIN' : this.action === 'INJURED' ? 'MOVE TO ESCAPE' : this.action === 'CAPTURED' ? '' : this.action === 'INHALE' ? this.puffCooldown > 0 ? `PUFF ${this.puffCooldown.toFixed(1)}s` : this.puffNeedsBreath ? `NEED ${PUFF_COST} BREATH` : `PUFF −${PUFF_COST}` : ''
         const lines = [{ text: release ? 'LET GO' : this.action, weight: 800, size: 17 }, ...(helper ? [{ text: helper, weight: 600, size: 10 }] : [])]
@@ -277,7 +361,11 @@ export class OnlineControls {
         let top = y - (measured.reduce((sum, line) => sum + line.height, 0) + gap) / 2
         for (const line of measured) {
             ctx.font = line.font
-            ctx.fillText(line.text, x + (line.metrics.actualBoundingBoxLeft - line.metrics.actualBoundingBoxRight) / 2, top + line.metrics.actualBoundingBoxAscent)
+            const tx = x + (line.metrics.actualBoundingBoxLeft - line.metrics.actualBoundingBoxRight) / 2
+            const ty = top + line.metrics.actualBoundingBoxAscent
+            ctx.lineWidth = line.size >= 14 ? 3.5 : 2.5
+            ctx.strokeText(line.text, tx, ty)
+            ctx.fillText(line.text, tx, ty)
             top += line.height + gap
         }
         const aim = this.aimVector()
@@ -289,27 +377,37 @@ export class OnlineControls {
         ctx.restore()
     }
 
-    private drawStick(ctx: CanvasRenderingContext2D, timestamp: number): void {
-        const { x, y, radius, knob, dx, dy } = this.stickLayout()
-        const drawStick = (x: number, y: number, knobX: number, knobY: number, alpha: number) => {
-            ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.35})`
+    private drawStick(ctx: CanvasRenderingContext2D, timestamp: number, layout: ReturnType<OnlineControls['stickLayout']>): void {
+        const { x, y, radius, knob, dx, dy } = layout
+        const reveal = revealAmount(timestamp - this.stickOverlap)
+        const active = !!this.stick
+        const hint = !active && !this.touchedOnce && !reducedMotion.matches ? 0.10 * Math.sin(timestamp / 300) : 0
+        ctx.beginPath()
+        ctx.arc(x, y, radius, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(198, 231, 255, ${(active ? 0.08 : 0.05) * (1 - reveal)})`
+        ctx.fill()
+        // The base rim would cut straight across the hollow knob at full travel.
+        const distance = Math.hypot(dx, dy)
+        if (distance > radius - knob) {
+            const angle = Math.atan2(dy, dx)
+            const gap = Math.acos(Math.min(1, (distance ** 2 + radius ** 2 - knob ** 2) / (2 * distance * radius)))
             ctx.beginPath()
-            ctx.arc(x, y, radius, 0, Math.PI * 2)
-            ctx.fill()
-            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
-            ctx.lineWidth = 2
-            ctx.stroke()
-            ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.9, alpha * 1.8)})`
-            ctx.beginPath()
-            ctx.arc(knobX, knobY, knob, 0, Math.PI * 2)
-            ctx.fill()
+            ctx.arc(x, y, radius, angle + gap, angle - gap + 2 * Math.PI)
         }
-        if (this.stick) {
-            drawStick(x, y, x + dx, y + dy, 0.4)
-        } else {
-            // Where thumbs usually land; it pulses until the first touch
-            drawStick(x, y, x, y, this.touchedOnce ? 0.18 : 0.24 + 0.14 * Math.sin(timestamp / 300))
-        }
+        ctx.strokeStyle = `rgba(218, 242, 255, ${active ? 0.55 : 0.38 + hint})`
+        ctx.lineWidth = 2
+        ctx.stroke()
+
+        ctx.beginPath()
+        ctx.arc(x + dx, y + dy, knob, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(222, 246, 255, ${(active ? 0.2 : 0.12) * (1 - reveal)})`
+        ctx.fill()
+        ctx.lineWidth = 4.5
+        ctx.strokeStyle = OUTLINE
+        ctx.stroke()
+        ctx.lineWidth = 2.5
+        ctx.strokeStyle = `rgba(232, 249, 255, ${active ? 0.96 : 0.72 + hint})`
+        ctx.stroke()
     }
 
     private toCanvas(e: PointerEvent): { x: number; y: number } {

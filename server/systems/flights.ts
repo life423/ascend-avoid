@@ -1,7 +1,6 @@
 import type { GameState } from "../schema/GameState.js";
 import type { PlayerSchema } from "../schema/PlayerSchema.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
-import { CANNON } from "../constants/gameConstants.js";
+import { CANNON, GAME_CONSTANTS } from "../constants/gameConstants.js";
 import { circleEntry, blackHoleIsLethal } from "../game/blackHole.js";
 import { arenaExit } from '../game/arenaBoundary.js';
 import { cannonImpactSpeed, flightStep, impactGems, missileMassAfterImpact, sweptHit, lethalPlayerImpact } from "../game/cannon.js";

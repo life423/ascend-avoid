@@ -2,9 +2,8 @@ import type { GameState } from "../schema/GameState.js";
 import { PlayerSchema } from "../schema/PlayerSchema.js";
 import { airflowQuality, bodyPullScale, cleanAir, drainRamp, innerBodyPullBoost, lethalShare, pressureBuildSeconds, retreatPull, scaleDrain } from "../game/airflow.js";
 import { moveSpeed } from "../game/movement.js";
-import { GAME_CONSTANTS } from "../constants/serverConstants.js";
+import { CANNON, EXHALE, GAME_CONSTANTS } from "../constants/gameConstants.js";
 
-import { CANNON, EXHALE } from "../constants/gameConstants.js";
 import { canCatch, launchSpeed, captureHoldMs, shooterMassContribution, captureGrowthTransfer } from "../game/cannon.js";
 import { GustWaveSchema } from '../schema/GustWaveSchema.js';
 import { bodyMass } from '../game/creatureSize.js';

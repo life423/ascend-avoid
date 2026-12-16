@@ -79,8 +79,8 @@ export class AimWarning {
     let view: ArenaView | undefined;
     const active = new Set<string>();
     for (const id of state.players.keys()) {
-      const shooter = state.players.get(id)!;
-      if (!shooter.gulping) continue;
+      const shooter = state.players.get(id);
+      if (!shooter?.gulping) continue;
       view ??= typeof camera === 'function' ? camera() : camera;
       const aim = projectedAim(state, id, shooter, targetId, target, view);
       if (!aim) continue;

@@ -3,7 +3,7 @@
  * Moved to entities/ directory and converted to TypeScript for better organization.
  */
 
-import { ANDROID_FIREFOX_RENDERING } from '../render/browserRendering';
+import { ANDROID_FIREFOX_RENDERING, requireContext2D } from '../render/browserRendering';
 
 // Define interface for a star object
 interface Star {
@@ -36,7 +36,7 @@ export default class Background {
    */
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = requireContext2D(canvas);
     this.atlas = this.createAtlas();
     
     // Stars for background
@@ -76,7 +76,7 @@ export default class Background {
   private createAtlas(): HTMLCanvasElement {
     const atlas = document.createElement('canvas');
     atlas.width = CELL * SIZES; atlas.height = CELL * COLORS.length;
-    const ctx = atlas.getContext('2d')!;
+    const ctx = requireContext2D(atlas);
     // Blur each tiny sprite once, never the main canvas during animation. This avoids
     // hundreds of per-frame blur operations on Firefox's slower Canvas2D paths.
     COLORS.forEach((color, row) => {

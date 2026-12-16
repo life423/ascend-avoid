@@ -1,4 +1,4 @@
-import type { MultiplayerMode } from '../core/GameModes'
+import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { FONT, GOLD } from './style'
 import { PICKUP_TEXT_MS } from './shared'
 import type { SyncedPlayer } from '../types/synced'
@@ -8,7 +8,7 @@ import { pickupLabels } from './pickupReadability'
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Readable gain/loss counters above the name and, for the leader, crown and gem score. */
-export function drawPickups(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, me: SyncedPlayer, timestamp: number, isLeader = false) : void {
+export function drawPickups(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, me: SyncedPlayer | undefined, timestamp: number, isLeader = false) : void {
     mode.pickups = mode.pickups.filter((pickup) => timestamp - pickup.at < PICKUP_TEXT_MS)
     if (!me || mode.pickups.length === 0) return
     const position = mode.predicted ?? me
