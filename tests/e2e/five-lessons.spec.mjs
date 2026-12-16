@@ -25,13 +25,13 @@ for (const lesson of LESSONS) {
           });
           expect(visible,'the outlined aiming rival must be visible below the lesson panel').toBe(true);
         }
-        if (['waiting','resolving'].includes(v.phase)&&['aim','shatter','wound','steal','finish','rear-cover','injured-escape','shoot','place'].includes(v.stage)) await page.screenshot({path:test.info().outputPath(`${lesson}-${v.stage}.png`),scale:'css'});
+        if (['waiting','resolving'].includes(v.phase)&&['aim','shatter','lead','wound','steal','finish','rear-cover','injured-escape','shoot','place'].includes(v.stage)) await page.screenshot({path:test.info().outputPath(`${lesson}-${v.stage}.png`),scale:'css'});
       }});
       expect(result.completed.split(',')).toContain(lesson);
       await expect.poll(()=>page.evaluate(id=>JSON.parse(localStorage.getItem('ascend.practice.v2')).lessons[id],lesson)).toBe('completed');
       expect(result.me.injured).toBe(false);
       expect(result.failures).toBe(0);
-      if(lesson==='combat')expect([...visited]).toEqual(expect.arrayContaining(['aim','shatter','wound','approach','steal','finish']));
+      if(lesson==='combat')expect([...visited]).toEqual(expect.arrayContaining(['aim','shatter','lead','wound','approach','steal','finish']));
       if(lesson==='defense')expect([...visited]).toEqual(['rear-cover','injured-escape']);
       await expect(page.getByRole('button',{name:'Play now',exact:true})).toBeVisible();
     } finally { await input.close(); }

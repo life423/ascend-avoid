@@ -1,11 +1,45 @@
 # Ascend Avoid — current work and next-session handoff
 
-Updated December 14, 2026. Domain configuration and release record is below. The prior
+Updated December 16, 2026. Domain configuration and release record is below. The prior
 November 9 gameplay checkpoint identified release `eea3b81` (PR #93), including
 the relic comet, true-scale minimap body outlines, and the
 90-second black-hole lifetime with safe relocation retries. The complete earlier
 request inventory is preserved in [TODO_HISTORY.md](TODO_HISTORY.md).
 Historical sections below record earlier checkpoints.
+
+## December 16 · phone aiming follow-up
+
+- [x] Investigate aiming a captured player at a rival on a phone. A player
+  reported difficulty lining up shots. Drew finds he has to push the left
+  stick almost to the edge to get the direction he wants. Reproduce this
+  with short and long throws, stationary and moving targets, and varying
+  creature sizes. Check the dead zone, direction changes, retained right-thumb
+  aim, turn lag and which direction the server uses at release.
+- [x] Compare [ten joystick designs and input systems](TOUCH_AIM_RESEARCH.md)
+  and reproduce the difference between local facing and actual flight.
+- [x] Send the final loaded aim without streaming every frame. Replayed the
+  eight phone-profile shots locally and compared control traffic and server
+  state bytes. [Results and limits](TOUCH_AIM_RESEARCH.md#local-fix-and-repeat-trials).
+- [x] FIRE tap handling for a captive. Release within 180 ms and stay within
+  24 canvas pixels of the starting touch to fire. Crossing that radius even
+  briefly cancels that tap. A fresh tap fires in the stick direction.
+  The right thumb only performs actions. Keep the short gold direction guide.
+  [Gesture checks](../tests/e2e/loaded-fire.spec.mjs) verify input and flight.
+- [x] [Local trial of lighter left-stick aim](TOUCH_AIM_RESEARCH.md#lighter-left-stick-trial).
+  While carrying a captive, aim begins at 29.4% of stick travel. Keep this
+  proportional on all layouts. The 25% walking dead zone stays unchanged.
+- [x] [Compact-stick wobble trial](TOUCH_AIM_RESEARCH.md#compact-stick-wobble-trial)
+  tested locally. Preserve first movement, single reversals and the final
+  held direction. Keep filtering out of ordinary movement and asteroid aim.
+- [x] Fix the [input timing gap](TOUCH_AIM_RESEARCH.md#pixel-timing-fix) locally.
+  Tested uneven touch delivery on the Pixel in Chrome and checked turn timing.
+- [x] Make the left stick the only normal touch aim input. Teach a light push
+  and release. Give the player an optional moving shot after the stationary
+  hit. Keep the same capture, turn, shot and hit rules.
+- [ ] Review empty-mouth puff taps separately. They still drop past 12 px.
+- [ ] Observe new players aiming on portrait phones. Check whether they lift
+  the stick after lining up, understand the retry ring and lead a rival in
+  a match. Automated successes alone cannot establish beginner difficulty.
 
 ## December 14 launch preparation
 

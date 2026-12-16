@@ -39,7 +39,7 @@ Open [localhost:5173](http://localhost:5173/) in two browser tabs to try multipl
 | --- | --- | --- |
 | Move | WASD, arrows or mouse steering | Left stick |
 | Inhale | Hold Space | Hold Inhale |
-| Aim a captive | A/D, left/right arrows or mouse | Drag the right control |
+| Aim a captive | A/D, left/right arrows or mouse | Point the left stick, then lift to keep your aim |
 | Fire | Release, then tap Space | Release, then tap Fire |
 | Send a gust behind you | Tap Space with an empty mouth | Tap Inhale with an empty mouth |
 | Place a weapon | E or Place weapon | Place weapon |

@@ -15,6 +15,8 @@ const KEY_DIRECTIONS: Record<string, Point | undefined> = {
     ArrowRight: { x: 1, y: 0 }, KeyD: { x: 1, y: 0 },
 };
 const FIRE_REPLY_TIMEOUT_MS = 3000;
+// Full deflection crosses the map in about 1.5 seconds. Keep light pushes precise.
+const STICK_MAPS_PER_SECOND = 0.65;
 
 export class RelicCometAim {
     private readonly ready = document.createElement('button');
@@ -39,6 +41,7 @@ export class RelicCometAim {
     private paintedAt = -Infinity;
     private paintFrame = 0;
     private ownsSpacePress = false;
+    private stickState: 'idle' | 'aiming' | 'paused' = 'idle';
     private returnFocus: HTMLElement | null = null;
     private pointer: { id: number; startX: number; startY: number; mouse: boolean } | null = null;
 
@@ -140,7 +143,7 @@ export class RelicCometAim {
         this.dialog.classList.toggle('relic-comet-touch', !desktop);
         this.instructions.textContent = desktop
             ? 'Aim with WASD or arrows. Press Space or Enter to fire, or click the map.'
-            : practice ? 'Tap or drag the reticle onto TARGET, then tap Launch asteroid.' : 'Tap or drag the reticle, then tap Fire comet.';
+            : practice ? 'Tap, drag or use the joystick to aim at TARGET.' : 'Tap, drag or use the joystick to aim.';
         if (desktop) this.dialog.showModal();
         else this.dialog.show(); // Leave the arena’s thumb controls available below the map.
         document.body.classList.add('relic-comet-aiming');
@@ -155,6 +158,7 @@ export class RelicCometAim {
         this.pending = false;
         window.clearTimeout(this.replyTimer);
         this.pointer = null;
+        this.stickState = 'idle';
         cancelAnimationFrame(this.paintFrame);
         this.paintFrame = 0;
         this.dialog.close();
@@ -243,14 +247,34 @@ export class RelicCometAim {
         if (!direction || !state) return;
         event.preventDefault();
         if (this.pending) return;
-        const step = Math.min(state.worldWidth, state.worldHeight) / 40;
+        this.moveTarget(state, direction, Math.min(state.worldWidth, state.worldHeight) / 40, true);
+    };
+
+    stopStick(): void {
+        // Announce the final location once, never on every animation frame.
+        if (this.stickState === 'aiming' && this.target && !this.pending) this.setTarget(this.target, true);
+        this.stickState = 'idle';
+    }
+
+    aimWithStick(direction: Point | null | undefined, seconds: number): void {
+        if (!this.isOpen || this.pending || !this.state) return;
+        if (!direction || (!direction.x && !direction.y)) return this.stopStick();
+        // A map gesture owns the target until the other thumb returns to neutral.
+        if (this.pointer) this.stickState = 'paused';
+        if (this.stickState === 'paused') return;
+        this.stickState = 'aiming';
+        const span = Math.min(this.state.worldWidth, this.state.worldHeight);
+        this.moveTarget(this.state, direction, span * STICK_MAPS_PER_SECOND * Math.min(seconds, 0.05), false);
+    }
+
+    private moveTarget(state: SyncedGameState, direction: Point, step: number, announce: boolean): void {
         const me = this.localId ? state.players.get(this.localId) : undefined;
         const start = this.target ?? (me ? { x: me.x + me.width / 2, y: me.y + me.height / 2 }
             : { x: state.worldWidth / 2, y: state.worldHeight / 2 });
         const point = { x: start.x + direction.x * step, y: start.y + direction.y * step };
         constrainArenaPoint(point, state.worldWidth, state.worldHeight, 1e-4);
-        if (this.targetAllowed(point, state)) this.setTarget(point, true);
-    };
+        if (this.targetAllowed(point, state)) this.setTarget(point, announce);
+    }
 
     private mapBounds(width: number, height: number, state: SyncedGameState) {
         const scale = Math.min(width / state.worldWidth, height / state.worldHeight);
@@ -290,6 +314,7 @@ export class RelicCometAim {
         if (!point) return;
         event.preventDefault();
         this.map.focus({ preventScroll: true });
+        if (this.stickState === 'aiming') this.stickState = 'paused';
         this.pointer = { id: event.pointerId, startX: event.clientX, startY: event.clientY, mouse: event.pointerType === 'mouse' };
         if (event.isTrusted) this.map.setPointerCapture(event.pointerId);
         this.setTarget(point);

@@ -1,25 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { enterGame, playFromEntry } from './helpers/enter-game.mjs';
-import { Client } from 'colyseus.js';
+import { playFromEntry } from './helpers/enter-game.mjs';
+import { start, waitForArena, position, withCapturedPeer } from './helpers/arena-controls.mjs';
 
 test.skip(process.env.E2E_TEST_HOOKS !== '1', 'requires an isolated local test server');
-async function start(page) {
-  await page.route('**/matchmake/joinOrCreate/game_room', route => route.continue({
-    url: route.request().url().replace('/joinOrCreate/', '/create/'),
-    postData: JSON.stringify({ ...route.request().postDataJSON(), testBots: 0, testFieldGems: 0 }),
-  }));
-  await enterGame(page);
-  await waitForArena(page);
-}
-async function waitForArena(page) {
-  await page.waitForFunction(() => window.game?.currentGameMode?.lastView && window.game?.currentGameMode?.multiplayerManager?.room?.state?.players?.size === 1);
-  await expect.poll(() => page.evaluate(() => document.body.classList.contains('intro-playing'))).toBe(false);
-}
-const position = page => page.evaluate(() => {
-  const manager = window.game.currentGameMode.multiplayerManager;
-  const p = manager.getLocalPlayer();
-  return { x: p.x, y: p.y, facing: p.facing, inhaling: p.inhaling, time: manager.room.state.time, speed: Math.hypot(p.movementVx, p.movementVy) };
-});
 const mouseSwitch = page => page.getByRole('switch', { name: 'Mouse steering', exact: true });
 
 async function centerPlayer(page) {
@@ -173,7 +156,7 @@ test('desktop Mouse steering is exclusive and remembers both choices across relo
   });
 });
 
-test('touch can walk left while aiming inhale up even with a saved mouse preference', async ({ page, hasTouch }) => {
+test('the stick aims the inhale even during a right swipe with a saved mouse preference', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'touch aiming');
   await page.addInitScript(() => localStorage.setItem('ascend.mouseFollow', 'on'));
   await start(page);
@@ -195,14 +178,14 @@ test('touch can walk left while aiming inhale up even with a saved mouse prefere
   });
   const before = await position(page);
   await expect.poll(async () => (await position(page)).inhaling).toBe(true);
-  await expect.poll(async () => (await position(page)).facing).toBeLessThan(-1.2);
+  await expect.poll(async () => Math.abs((await position(page)).facing)).toBeCloseTo(Math.PI, 1);
   expect((await position(page)).x).toBeLessThan(before.x - 5);
-  await page.screenshot({ path: test.info().outputPath('touch-independent-aim.png') });
+  await page.screenshot({ path: test.info().outputPath('touch-stick-inhale.png') });
   await page.evaluate(() => { window.aimEmit('pointerup', 21, 0, 0); window.aimEmit('pointerup', 22, 0, 0); });
   await expect.poll(async () => (await position(page)).inhaling).toBe(false);
 });
 
-test('held touch aim survives capturing a real peer while walking sideways', async ({ page, hasTouch, baseURL }) => {
+test('a held action cannot override the stick when capturing a real peer', async ({ page, hasTouch, baseURL }) => {
   test.skip(!hasTouch, 'touch capture transition');
   await start(page);
   await page.evaluate(() => {
@@ -213,34 +196,65 @@ test('held touch aim survives capturing a real peer while walking sideways', asy
       return fill.call(this, text, ...args);
     };
   });
-  const roomId = await page.evaluate(() => window.game.currentGameMode.multiplayerManager.room.id);
-  const peer = await new Client(baseURL.replace(/^http/, 'ws')).joinById(roomId, { name: 'Aim regression' });
-  peer.onMessage('*', () => {});
-  try {
-    peer.send('test:moveTo', { x: 3000, y: 3000 }); peer.send('test:setGems', { count: 4 }); peer.send('test:protect', { ms: 0 });
-    await page.evaluate(() => {
-      const room = window.game.currentGameMode.multiplayerManager.room;
-      room.send('test:setGems', { count: 16 }); room.send('test:moveTo', { x: 1000, y: 1000 }); room.send('test:face', { angle: -Math.PI / 2 }); room.send('test:protect', { ms: 0 });
-      const c = document.querySelector('canvas'), r = c.getBoundingClientRect();
-      window.captureAimEmit = (type, id, x, y) => c.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: id, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true }));
-      window.captureAimEmit('pointerdown', 31, r.width - 75, r.height - 80);
-      window.captureAimEmit('pointermove', 31, r.width - 75, r.height - 145);
-    });
-    await expect.poll(async () => (await position(page)).inhaling).toBe(true);
-    await page.waitForTimeout(200); // the server has received the pre-capture inhale aim
-    peer.send('test:moveTo', { x: 1012.75, y: 972.75 });
-    await page.waitForFunction(() => !!window.game.currentGameMode.multiplayerManager.getLocalPlayer().gulping);
+  await withCapturedPeer(page, baseURL, { dragUp: true }, async () => {
     const before = await position(page);
     await page.evaluate(() => { const h = document.querySelector('canvas').getBoundingClientRect().height; window.captureAimEmit('pointerdown', 32, 110, h - 100); window.captureAimEmit('pointermove', 32, 55, h - 100); });
     await page.waitForTimeout(700);
     const after = await position(page);
     expect(after.x).toBeLessThan(before.x - 15);
     expect(await page.evaluate(() => window.loadingPanels)).toBe(0);
-    expect(Math.abs(after.facing + Math.PI / 2)).toBeLessThan(.1);
+    expect(Math.abs(after.facing)).toBeCloseTo(Math.PI, 1);
     expect(await page.evaluate(() => !!window.game.currentGameMode.multiplayerManager.getLocalPlayer().gulping)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('touch-loaded-aim.png') });
     await page.evaluate(() => { window.captureAimEmit('pointerup', 31, 0, 0); window.captureAimEmit('pointerup', 32, 0, 0); });
-  } finally { await peer.leave(); }
+  });
+});
+
+test('a small joystick correction reaches the server and sets the actual flight angle once', async ({ page, hasTouch, baseURL }) => {
+  test.skip(!hasTouch, 'touch aiming');
+  await start(page);
+  await withCapturedPeer(page, baseURL, { dragUp: false }, async peer => {
+    await page.evaluate(() => {
+      const y = window.innerHeight - 100;
+      window.captureAimEmit('pointerup', 31, 0, 0);
+      window.captureAimEmit('pointerdown', 32, 96, y);
+      window.captureAimEmit('pointermove', 32, 96, y - 68);
+    });
+    await page.waitForFunction(id => {
+      const mode = window.game.currentGameMode;
+      return mode.aimedCaptive === id && mode.sentAim.y === -1;
+    }, peer.sessionId);
+    await page.evaluate(() => {
+      const manager = window.game.currentGameMode.multiplayerManager;
+      const send = manager.sendMessage.bind(manager);
+      window.aimUpdates = 0;
+      manager.sendMessage = (type, data) => {
+        if (type === 'aim') window.aimUpdates++;
+        send(type, data);
+      };
+    });
+
+    // Both corrections are below the old 5.73° cutoff. The second is also
+    // below the threshold for a continuous turn and must arrive when settled.
+    for (const degrees of [5, 5.5]) {
+      const angle = (degrees - 90) * Math.PI / 180;
+      await page.evaluate(a => {
+        window.captureAimEmit('pointermove', 32, 96 + 68 * Math.cos(a), window.innerHeight - 100 + 68 * Math.sin(a));
+      }, angle);
+      await expect.poll(async () => (await position(page)).facing).toBeCloseTo(angle, 3);
+      await expect.poll(() => page.evaluate(() => window.game.currentGameMode.localFacing)).toBeCloseTo(angle, 3);
+    }
+    await page.evaluate(() => window.captureAimEmit('pointerup', 32, 0, 0));
+    await page.waitForTimeout(200); // A settled direction must stay quiet across multiple server ticks.
+    expect(await page.evaluate(() => window.aimUpdates)).toBe(2);
+    await page.evaluate(() => {
+      window.captureAimEmit('pointerdown', 33, window.innerWidth - 75, window.innerHeight - 80);
+      window.captureAimEmit('pointerup', 33, window.innerWidth - 75, window.innerHeight - 80);
+    });
+    const projectile = peer.state.players.get(peer.sessionId);
+    await expect.poll(() => projectile.flying).toBe(true);
+    expect(Math.atan2(projectile.flightVy, projectile.flightVx)).toBeCloseTo(-84.5 * Math.PI / 180, 3);
+  });
 });
 
 test('the solo fallback accepts movement and can return to a live arena', async ({ page }) => {

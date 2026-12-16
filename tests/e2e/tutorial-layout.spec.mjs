@@ -7,6 +7,61 @@ test.beforeEach(({ page, hasTouch }) => {
   page.on('pageerror', e => { throw e; });
 });
 
+test('the moving shot and FIRE timer stay above the toolbar on short phones', async ({ page, browserName, hasTouch }) => {
+  test.setTimeout(45000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.addInitScript(() => {
+    const paint = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...args) {
+      if (String(text).startsWith('FIRE ·')) {
+        const box = this.canvas.getBoundingClientRect();
+        const label = this.getTransform().transformPoint({ x, y });
+        // The local badge is 38 px high with its text 13 px down.
+        window.badge = {
+          width: innerWidth,
+          top: box.top + (label.y - 13) * box.height / this.canvas.height,
+          bottom: box.top + (label.y + 25) * box.height / this.canvas.height,
+          left: box.left + (label.x - 30) * box.width / this.canvas.width,
+          right: box.left + (label.x + 88) * box.width / this.canvas.width,
+        };
+      }
+      return paint.call(this, text, x, y, ...args);
+    };
+  });
+  await openLesson(page, 'combat');
+  const input = await practiceInput(page, browserName, hasTouch);
+  try {
+    await playPractice(page, input, { until: v => v.stage === 'lead' && v.phase === 'waiting' });
+    for (const [width, height] of [[360, 640], [320, 568], [393, 852]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => {
+        const m = window.game.currentGameMode, s = m.multiplayerManager.getState();
+        const t = s.players.get(s.practice.targetId), c = m.controls.canvas, v = m.renderView;
+        const b = c.getBoundingClientRect(), bar = document.querySelector('.practice-actions').getBoundingClientRect();
+        const top = document.querySelector('.practice-panel').getBoundingClientRect().bottom;
+        const rivalTop = b.top + (c.height / 2 + (t.y - 14 - v.y) * v.scale) * b.height / c.height;
+        const badge = window.badge;
+        return s.practice.stage === 'lead' && badge?.width === innerWidth && badge.bottom <= bar.top &&
+          badge.left >= 0 && badge.right <= innerWidth && rivalTop > top;
+      })).toBe(true);
+      await page.screenshot({ path: test.info().outputPath(`moving-${width}.png`), scale: 'css' });
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.getByRole('button', { name: 'Skip shot', exact: true }).tap();
+    await expect(page.locator('.practice-instruction')).toContainText('larger rival');
+    await expect.poll(() => page.evaluate(() => {
+      const m = window.game.currentGameMode, s = m.multiplayerManager.getState();
+      const c = m.controls.canvas, v = m.renderView, b = c.getBoundingClientRect(), t = s.players.get(s.practice.targetId);
+      const left = b.left + (c.width / 2 + (t.x - 14 - v.x) * v.scale) * b.width / c.width;
+      const bottom = b.top + (c.height / 2 + (t.y + t.height + 14 - v.y) * v.scale) * b.height / c.height;
+      const badge = window.badge;
+      return badge?.width === innerWidth && badge.bottom <= document.querySelector('.practice-actions').getBoundingClientRect().top &&
+        (badge.right < left || badge.top > bottom);
+    })).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('larger-rival.png'), scale: 'css' });
+  } finally { await input.close(); }
+});
+
 async function recordControls(page) {
   await page.evaluate(() => {
     const controls = window.game.currentGameMode.controls, draw = controls.draw;

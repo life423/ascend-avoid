@@ -14,6 +14,15 @@ export type ControlEvent = 'inhale' | 'exhale' | 'cancel' | 'tap'
  * past it and the inhale starts
  */
 const TAP_MS = 180
+// A swipe cancels a tap. These are canvas units, independent of stick travel.
+const FIRE_TAP_DRIFT = 24
+const PUFF_TAP_DRIFT = 12
+type Aim = { x: number; y: number }
+type StickHistory = { raw: Aim; turn: number; changedAt: number; reversedAt: number; dampUntil: number }
+type ActionTouch = {
+    originX: number; originY: number
+    started: number; loaded: boolean; drift: number
+}
 const PUFF_COST = `${Math.round(EXHALE.BREATH_COST * 100)}%`
 
 /** Your breath, for the button and the ring around your creature: draining while you inhale, refilling while you catch it */
@@ -26,6 +35,22 @@ const HOME_PADDING = 28
 const CONTROL_GAP = 12
 /** Pushed less than this share of the way, the joystick doesn't steer */
 const DEAD_ZONE = 0.25
+// A loaded shot follows a light push at 29.4% of travel on any stick size.
+const LOADED_AIM_STRENGTH = stickStrength(0.294)
+const DIRECT_AIM_STRENGTH = stickStrength(0.55)
+const REVERSAL_MS = 180
+const SETTLE_MS = 12
+// A quiet render frame can fall between touch samples. Allow for 50 ms gaps
+// plus scheduling variation, but start fresh after a deliberate pause.
+const AIM_PAUSE_MS = 80
+const MAX_SMOOTHING_MS = 65
+const DIRECT_TURN_COS = Math.cos(12 * Math.PI / 180)
+
+/** Same response for every use of the stick. Full speed a little before the edge. */
+function stickStrength(reach: number): number {
+    return Math.min(1, ((reach - DEAD_ZONE) / (1 - DEAD_ZONE)) * 1.25)
+}
+
 /** The button's radius (px) */
 const BUTTON_RADIUS = 50
 const FONT = 'Montserrat, system-ui, sans-serif'
@@ -47,7 +72,7 @@ function isTyping(e: KeyboardEvent): boolean {
 /**
  * Touch and mouse controls for the online game, drawn on the canvas. On a touchscreen, a joystick
  * appears wherever your thumb lands on the left half, and the right half is the button: hold it to
- * inhale (slide off to stop). In mouse steering mode, move the cursor over the arena to steer.
+ * inhale or tap to act. Only the left stick sets direction. In mouse steering mode, move the cursor over the arena to steer.
  * Space works like the on-screen button (Esc stops an inhale). The
  * arrow keys and WASD stay with the InputManager.
  */
@@ -61,11 +86,10 @@ export class OnlineControls {
 
     /** Whether this device has a touchscreen (the joystick and INHALE button are drawn only then) */
     readonly touchDevice: boolean
-    private stick: { id: number; originX: number; originY: number; x: number; y: number } | null = null
+    private stick: { id: number; originX: number; originY: number; x: number; y: number; history?: StickHistory } | null = null
     private mouse: { id: number; x: number; y: number } | null = null
-    private touchAim: { id: number; originX: number; originY: number; x: number; y: number } | null = null
-    /** The button held down: by which pointer (or the space bar) */
-    private press: { id: number | 'key'; at: number; held: boolean } | null = null
+    /** The action button never contributes a direction, even during a drag. */
+    private press: { id: number | 'key'; at: number; held: boolean; touch?: ActionTouch } | null = null
     private events: ControlEvent[] = []
     private touchedOnce = false
     private insets = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -78,10 +102,6 @@ export class OnlineControls {
     private get homeInset(): number { return this.stickRadius + HOME_PADDING }
     private readonly finePointer = window.matchMedia('(pointer: fine)')
     get followsMouse(): boolean { return this.finePointer.matches && mouseControlEnabled() }
-    get steeringWithTouch(): boolean {
-        const stick = this.stick
-        return !!stick && Math.hypot(stick.x - stick.originX, stick.y - stick.originY) >= DEAD_ZONE * this.stickRadius
-    }
 
     private stickLayout(action = this.actionLayout()) {
         const { width, height } = this.canvas
@@ -171,7 +191,11 @@ export class OnlineControls {
         }))
     }
 
-    constructor(private canvas: HTMLCanvasElement, private readonly actionsBlocked = () => false) {
+    constructor(
+        private canvas: HTMLCanvasElement,
+        private readonly aimingOnMap = () => false,
+        private readonly onStickRelease?: () => void,
+    ) {
         this.touchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
         canvas.style.touchAction = 'none'
         canvas.addEventListener('pointerdown', this.onDown)
@@ -188,11 +212,11 @@ export class OnlineControls {
     reset(preserveMovement = false): void {
         this.touchFrame = undefined
         this.stickOverlap = this.actionOverlap = -Infinity
+        if (this.stick) this.stick.history = undefined
         if (!preserveMovement) {
             this.stick = null
             this.mouse = null
         }
-        this.touchAim = null
         this.press = null
         this.events = []
     }
@@ -215,7 +239,7 @@ export class OnlineControls {
         // A press held past the tap window becomes an inhale (decided here, once a frame, button or key)
         if (this.press && !this.press.held && performance.now() - this.press.at >= TAP_MS) {
             this.press.held = true
-            if (!(this.touchAim && this.action !== 'INHALE')) this.events.push('inhale')
+            if (!this.press.touch || this.action === 'INHALE') this.events.push('inhale')
         }
         const events = this.events
         this.events = []
@@ -233,12 +257,67 @@ export class OnlineControls {
         this.releaseToInhale = available && !inhaling && (this.inhaleConfirmed || performance.now() - this.press.at > 800)
     }
 
-    /** Drag the existing action control to aim independently of walking. */
-    aimVector(): { x: number; y: number } | null {
-        if (!this.touchAim) return null
-        const x = this.touchAim.x - this.touchAim.originX, y = this.touchAim.y - this.touchAim.originY
+    /** A loaded gesture belongs to one captive. Leave an ongoing inhale alone. */
+    clearShotGesture(): void {
+        if (this.stick) this.stick.history = undefined
+        if (this.press?.touch?.loaded) this.press = null
+    }
+
+    /** Shared analog input for walking and moving the asteroid reticle. */
+    get stickVector(): { x: number; y: number } | null {
+        if (!this.stick) return null
+        const dx = (this.stick.x - this.stick.originX) / this.stickRadius
+        const dy = (this.stick.y - this.stick.originY) / this.stickRadius
+        const reach = Math.hypot(dx, dy)
+        if (reach < DEAD_ZONE) return { x: 0, y: 0 }
+        const push = stickStrength(reach)
+        return { x: (dx / reach) * push, y: (dy / reach) * push }
+    }
+
+    /** Only repeated small reversals on compact sticks need damping. Walking always uses the raw vector. */
+    loadedStickAim(steer: Aim, strength: number, previous: Aim, now: number, dt: number): Aim | null {
+        const stick = this.stick
+        if (!stick) return null
+        if (strength < LOADED_AIM_STRENGTH) {
+            if (!strength) stick.history = undefined
+            return null
+        }
+        const raw = { x: steer.x / strength, y: steer.y / strength }
+        const radius = this.stickRadius
+        if (radius >= STICK_RADIUS || strength >= DIRECT_AIM_STRENGTH) {
+            stick.history = undefined
+            return raw
+        }
+        const history = stick.history
+        if (!history || now - history.changedAt > REVERSAL_MS || raw.x * previous.x + raw.y * previous.y < DIRECT_TURN_COS) {
+            stick.history = { raw, turn: 0, changedAt: now, reversedAt: -Infinity, dampUntil: -Infinity }
+            return raw
+        }
+        // The cross product gives turn direction even when aiming across the angle wrap.
+        const turn = history.raw.x * raw.y - history.raw.y * raw.x
+        if (Math.abs(turn) > 1e-6) {
+            if (turn * history.turn < 0) {
+                if (now - history.reversedAt < REVERSAL_MS) history.dampUntil = now + REVERSAL_MS
+                history.reversedAt = now
+            }
+            history.turn = turn
+            history.raw = raw
+            history.changedAt = now
+        } else if (now - history.changedAt >= SETTLE_MS) {
+            // Only a sustained hold clears the reversal history. Dipping below
+            // the aim threshold and returning at a new angle is still movement.
+            if (now - history.changedAt >= AIM_PAUSE_MS) stick.history = undefined
+            return raw
+        }
+        if (now >= history.dampUntil) return raw
+        // Ease out with stick travel. Scale by elapsed time so high refresh rates stay steady.
+        const compact = (STICK_RADIUS - radius) / (STICK_RADIUS - MIN_STICK_RADIUS)
+        const light = (DIRECT_AIM_STRENGTH - strength) / (DIRECT_AIM_STRENGTH - LOADED_AIM_STRENGTH)
+        const weight = Math.exp(-dt * 1000 / (MAX_SMOOTHING_MS * Math.sqrt(compact * light)))
+        const x = raw.x + (previous.x - raw.x) * weight
+        const y = raw.y + (previous.y - raw.y) * weight
         const length = Math.hypot(x, y)
-        return length > 12 ? { x: x / length, y: y / length } : null
+        return { x: x / length, y: y / length }
     }
 
     /**
@@ -247,15 +326,7 @@ export class OnlineControls {
      * player is on the canvas.
      */
     vector(playerX: number, playerY: number, playerSize: number): { x: number; y: number } | null {
-        if (this.stick) {
-            const dx = (this.stick.x - this.stick.originX) / this.stickRadius
-            const dy = (this.stick.y - this.stick.originY) / this.stickRadius
-            const reach = Math.hypot(dx, dy)
-            if (reach < DEAD_ZONE) return { x: 0, y: 0 }
-            // Full speed a little before the edge of the stick
-            const push = Math.min(1, ((reach - DEAD_ZONE) / (1 - DEAD_ZONE)) * 1.25)
-            return { x: (dx / reach) * push, y: (dy / reach) * push }
-        }
+        if (this.stick) return this.stickVector
         if (this.followsMouse && this.mouse) {
             const dx = this.mouse.x - playerX
             const dy = this.mouse.y - playerY
@@ -312,7 +383,14 @@ export class OnlineControls {
         }
         const frame = this.touchFrame?.time === timestamp ? this.touchFrame : undefined
         const action = frame?.action ?? this.actionLayout()
+        const aiming = this.aimingOnMap()
+        if (aiming) {
+            // The touch map leaves the movement stick exposed for aiming.
+            ctx.fillStyle = '#0a1521'
+            ctx.fillRect(0, 0, this.canvas.width, height)
+        }
         this.drawStick(ctx, timestamp, frame?.stick ?? this.stickLayout(action))
+        if (aiming) { ctx.restore(); return }
         const { x, y, radius: r } = action
 
         // Fade only the interior. The rim, breath meter and labels stay readable over a rival.
@@ -368,12 +446,6 @@ export class OnlineControls {
             ctx.fillText(line.text, tx, ty)
             top += line.height + gap
         }
-        const aim = this.aimVector()
-        if (aim) {
-            ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
-            ctx.beginPath(); ctx.moveTo(x + aim.x * (r + 8), y + aim.y * (r + 8))
-            ctx.lineTo(x + aim.x * (r + 24), y + aim.y * (r + 24)); ctx.stroke()
-        }
         ctx.restore()
     }
 
@@ -419,21 +491,26 @@ export class OnlineControls {
     }
 
     /** The button pressed (by a pointer on the right half, or the space bar): nothing yet; held past TAP_MS it becomes an inhale (see takeEvents) */
-    private pressDown(id: number | 'key'): void {
+    private pressDown(id: number | 'key', touch?: ActionTouch): void {
         if (this.press) return
         this.inhaleConfirmed = false
         this.releaseToInhale = false
-        this.press = { id, at: performance.now(), held: false }
+        this.press = { id, at: performance.now(), held: false, touch }
     }
 
     /** The button let go: within the tap window it was a tap (never an inhale); past it, the inhale stops */
-    private pressUp(id: number | 'key'): void {
+    private pressUp(id: number | 'key', releasedAt?: number): void {
         if (this.press?.id !== id) return
         this.inhaleConfirmed = false
         this.releaseToInhale = false
-        if (this.touchAim?.id === id && this.aimVector() && !this.press.held) { this.press = null; return }
-        this.events.push(this.press.held ? 'exhale' : 'tap')
+        const { held, touch } = this.press
         this.press = null
+        if (touch?.loaded && releasedAt !== undefined) {
+            // Use event time even if a busy frame missed the hold threshold.
+            if (releasedAt - touch.started > TAP_MS) this.events.push('exhale')
+            else if (touch.drift <= FIRE_TAP_DRIFT) this.events.push('tap')
+        } else if (held) this.events.push('exhale')
+        else if (!touch || touch.drift <= PUFF_TAP_DRIFT) this.events.push('tap')
     }
 
     /** Slid off the button, pressed Esc, or the touch was cancelled: an inhale stops (but it isn't a release); a press still undecided was nothing */
@@ -456,12 +533,20 @@ export class OnlineControls {
             if (this.stick) return
             this.touchedOnce = true
             this.stick = { id: e.pointerId, originX: point.x, originY: point.y, x: point.x, y: point.y }
-        } else if (!this.actionsBlocked()) {
+        } else if (!this.aimingOnMap() && !this.press) {
             this.touchedOnce = true
-            this.touchAim = { id: e.pointerId, originX: point.x, originY: point.y, ...point }
-            this.pressDown(e.pointerId)
+            this.pressDown(e.pointerId, {
+                originX: point.x, originY: point.y, started: e.timeStamp, loaded: this.action === 'FIRE', drift: 0,
+            })
         }
         e.preventDefault()
+    }
+
+    private measureDrift(touch: ActionTouch, e: PointerEvent): void {
+        const point = this.toCanvas(e)
+        const distance = Math.hypot(point.x - touch.originX, point.y - touch.originY)
+        // An out-and-back FIRE swipe must never become a shot. Keep the original puff rule.
+        touch.drift = touch.loaded ? Math.max(touch.drift, distance) : distance
     }
 
     private onMove = (e: PointerEvent): void => {
@@ -480,24 +565,34 @@ export class OnlineControls {
             const point = this.toCanvas(e)
             this.mouse.x = point.x
             this.mouse.y = point.y
-        } else if (this.touchAim?.id === e.pointerId) {
-            const point = this.toCanvas(e)
-            this.touchAim.x = point.x; this.touchAim.y = point.y
+        } else if (this.press?.id === e.pointerId && this.press.touch) {
+            const touch = this.press.touch
+            if (touch.loaded) {
+                for (const sample of e.getCoalescedEvents?.() ?? []) this.measureDrift(touch, sample)
+            }
+            this.measureDrift(touch, e)
+        }
+    }
+
+    private releaseTouch(e: PointerEvent): void {
+        if (this.stick?.id === e.pointerId) {
+            this.stick = null
+            // A thumb can lift and press again before the next animation frame.
+            this.onStickRelease?.()
         }
     }
 
     /** The system cancelled a pointer (a gesture took over, the page lost it): the stick lets go, and a press is cut short, never released */
     private onCancel = (e: PointerEvent): void => {
-        if (this.stick?.id === e.pointerId) this.stick = null
+        this.releaseTouch(e)
         if (this.mouse?.id === e.pointerId) this.mouse = null
-        if (this.touchAim?.id === e.pointerId) this.touchAim = null
         if (this.press?.id === e.pointerId) this.cancelPress()
     }
 
     private onUp = (e: PointerEvent): void => {
-        this.pressUp(e.pointerId)
-        if (this.stick?.id === e.pointerId) this.stick = null
-        if (this.touchAim?.id === e.pointerId) this.touchAim = null
+        if (this.press?.id === e.pointerId && this.press.touch?.loaded) this.measureDrift(this.press.touch, e)
+        this.pressUp(e.pointerId, e.timeStamp)
+        this.releaseTouch(e)
     }
 
     private onLeave = (e: PointerEvent): void => {
@@ -507,7 +602,7 @@ export class OnlineControls {
     private mousePreferenceChanged = (): void => { this.mouse = null }
 
     private onKeyDown = (e: KeyboardEvent): void => {
-        if (this.actionsBlocked() || isTyping(e) || document.querySelector('.drawer.active')) return
+        if (this.aimingOnMap() || isTyping(e) || document.querySelector('.drawer.active')) return
         sound.unlock()
         if (e.code === 'Escape') this.cancelPress()
         if (e.code !== 'Space') return

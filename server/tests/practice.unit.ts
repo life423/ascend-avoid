@@ -32,6 +32,10 @@ function setup(lesson: PracticeLesson) {
     if (v.lesson === 'basics') {
       if (v.stage === 'grow') p.steer(1, 0); else if (!p.inhaling) p.startInhale(now);
     } else if (v.lesson === 'combat') {
+      if (v.stage === 'lead') {
+        if (p.gulping && dx > -34 && dx < 0) fireCaptive(s, p, now);
+        return;
+      }
       p.aimAt(dx, dy);
       if (['shatter', 'wound'].includes(v.stage) && p.gulping) {
         const error = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - p.facing), Math.cos(Math.atan2(dy, dx) - p.facing)));
@@ -157,7 +161,7 @@ for (const lesson of PRACTICE_LESSONS) {
   assert.equal(s.practice.completed, lesson);
   assert.equal(s.practice.failures, 0, `ordinary successful controls need no special rules or retries: ${lesson}/${s.practice.stage} ${s.practice.feedback}`);
   if (lesson === 'combat') {
-    assert(events.some(e => e.type === 'combatReward' && e.data.how === 'cannon'));
+    assert.equal(events.filter(e => e.type === 'combatReward' && e.data.how === 'cannon').length, 2);
     assert(events.some(e => e.type === 'combatReward' && e.data.how === 'mouth'));
   }
   if (lesson === 'defense') {
@@ -223,6 +227,43 @@ for (const lesson of PRACTICE_LESSONS) {
   const rival = s.players.get(s.practice.targetId); assert(rival);
   const targetAngle = Math.atan2(rival.y + rival.height / 2 - p.y - p.height / 2, rival.x + rival.width / 2 - p.x - p.width / 2);
   assert(p.gulping); assert(Math.abs(p.facing - targetAngle) < .01, 'retry restores the already-proven aim as well as ammunition');
+}
+{
+  const { s, p, c, step, until, play, now, events } = setup('combat');
+  const v = s.practice;
+  c.skipMovingShot(v.attempt, now());
+  assert.equal(v.stage, 'aim', 'cannot skip the mandatory aim step');
+  play(() => v.stage === 'lead');
+  const speedAfterSettling = () => {
+    for (let i = 0; i < 25; i++) step();
+    const rival = s.players.get(v.targetId);
+    assert(rival);
+    assert.equal(rival.movementVy, 0);
+    return rival.movementVx;
+  };
+  const firstSpeed = speedAfterSettling(), initial = v.attempt, ammo = p.gulping;
+  assert(firstSpeed > 0);
+  until(() => (s.players.get(v.targetId)?.movementVx ?? 0) < 0);
+  assert.equal(v.attempt, initial, 'a second pass is possible before the captive escapes');
+  assert(fireCaptive(s, p, now()));
+  until(() => v.attempt !== initial);
+  assert.equal(v.stage, 'lead'); assert.equal(v.failures, 1);
+  assert(p.gulping && p.gulping !== ammo);
+  assert.equal(speedAfterSettling(), firstSpeed, 'first retry keeps the original pace');
+  c.skipMovingShot(initial, now());
+  assert.equal(v.stage, 'lead', 'stale skip cannot advance a retry');
+  c.observe('impact', { byId: p.sessionId, projectileId: ammo, targetId: v.targetId }, now());
+  assert.equal(v.phase, 'waiting', 'an old projectile cannot award a moving hit');
+  until(() => v.failures === 2 && v.phase === 'waiting');
+  const slower = speedAfterSettling();
+  assert(slower > 0 && slower < firstSpeed);
+  const hits = events.filter(e => e.type === 'impact').length;
+  c.skipMovingShot(v.attempt, now());
+  assert.equal(v.stage, 'wound'); assert(p.gulping);
+  assert.equal(v.completed, ''); assert.equal(v.failures, 0);
+  assert.equal(events.filter(e => e.type === 'impact').length, hits, 'skipping never creates a hit');
+  play(() => v.phase === 'complete');
+  assert.equal(v.completed, 'combat');
 }
 {
   const { s, p, c, step, until, now } = setup('defense');
