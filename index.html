@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="How Ascend Avoid handles information in its web game and its Android, iPhone and iPad apps.">
+    <title>Privacy Policy | Ascend Avoid</title>
+    <meta name="theme-color" content="#0b1726">
+    <style>
+        :root { color-scheme: dark; background: #0b1726; color: #eef6ff; }
+        body { margin: 0; font: 1rem/1.65 system-ui, sans-serif; }
+        main { max-width: 45rem; margin: auto; padding: clamp(1rem, 5vw, 3rem); }
+        h1, h2 { line-height: 1.2; }
+        h2 { margin-top: 2rem; }
+        a { color: #a4eedc; }
+        a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    </style>
+</head>
+<body>
+    <main>
+        <a href="https://ascendavoid.com/">Back to Ascend Avoid</a>
+        <h1>Ascend Avoid Privacy Policy</h1>
+        <p>Ascend Avoid is developed by Andrew (Drew) Clark. This policy covers the web game and the Ascend Avoid apps for Android, iPhone and iPad. The iPhone and iPad apps include the game on your device and use the same online service for multiplayer and practice. You do not need to create an account to play.</p>
+
+        <h2>What the game uses</h2>
+        <ul>
+            <li><strong>Display name.</strong> The game uses the nickname you enter or a generated nickname. In multiplayer it sends the display name to the game server and shows it to other players, including on the leaderboard. Use a nickname rather than your real name or contact details.</li>
+            <li><strong>Live game and connection data.</strong> The server uses temporary session identifiers, gameplay inputs and game state (such as position and scores) to run rooms and tutorials, sync play, and protect the service from abuse. Other players in your room receive live multiplayer information. The service and its Azure hosting infrastructure process network information, such as IP addresses, to make the connection work.</li>
+            <li><strong>Diagnostic logs.</strong> Server logs can contain timestamps, room identifiers, player nicknames when people join or leave, and session identifiers for some abuse warnings. Azure may also handle hosting diagnostics and connection metadata. Logs help troubleshoot the service and respond to abuse.</li>
+            <li><strong>Player session monitoring.</strong> The developer can privately view non-bot player joins, departures, nicknames, room/session identifiers and session durations to understand activity and join public games. Entry previews are not counted as playing; tutorials are distinguished from public arenas. Refreshing or reconnecting may create another session, so these counts do not identify unique people. No permanent visitor identifier or browser fingerprint is added for this feature.</li>
+            <li><strong>On-device storage.</strong> The game saves your display name, preferences such as sound and steering, and tutorial progress in browser storage so they are available when you return. On iPhone and iPad, delete the app to clear these local settings, including blocked names, the Safe names setting and any local PIN verifier. Offloading the app keeps its data. Deleting the app does not remove server records or messages you have sent to support. For the embedded Android app, clear the app's storage in Android Settings. For the browser version and older Chrome-backed builds, you can remove them by clearing site data for ascendavoid.com in the browser that runs the game. Data saved at the previous ascend.drewclark.io address stays separate and can be removed by clearing that address's site data.</li>
+        </ul>
+
+        <h2>Nickname safety</h2>
+        <p>Turn on Safe names before you play or under Players &amp; safety in the menu. The game sends a player number in place of your typed nickname and hides other players’ nicknames on your screen. It cannot undo earlier public use. Turning Safe names off makes your nickname public again.</p>
+        <p>Blocked names and Safe names settings stay in this app or browser on this device. A parent can use a six-digit PIN to lock Safe names. The app stores a salted PIN verifier locally. The PIN is never sent to the server. Clearing app or browser data also clears these protections. A block hides a player’s name during the session and matching names on this device. Without accounts, the game cannot identify someone returning with a different nickname.</p>
+        <p>If you report a nickname, the game sends the selected name, its session identifier and your selected reason to the server. The private review record includes the arena and time. It does not include your nickname or session identifier. The server temporarily counts reports from your session to prevent abuse. The owner can dismiss a report or restrict the reported nickname. Reports and restrictions expire 30 days after the report unless removed sooner.</p>
+
+        <h2>Sharing and security</h2>
+        <p>Microsoft Azure hosts the service and processes information needed to operate it. Starting with version 1.0.2, the Android app displays the game in an embedded Android WebView. Earlier versions opened it in your browser. The iPhone and iPad apps use Apple’s WebKit and do not register for the private Android owner alerts. Your browser, Apple and Google may process information separately under their own policies. Ascend Avoid does not sell personal data or use it for advertising or marketing analytics.</p>
+        <p>The live game uses HTTPS and secure WebSockets to encrypt traffic between the app or browser and the service. Other players can see the multiplayer information described above. No internet service can guarantee absolute security.</p>
+        <p>Only devices explicitly authorized by the developer on the private owner dashboard can receive player-arrival alerts. Ordinary players are not subscribed or asked for notification permission. The authorized owner's browser push provider processes encrypted web push messages and delivery endpoints. In the Android app, the owner can separately enable native alerts after signing in. Only that enrollment initializes Google Firebase Cloud Messaging, which processes the installation identifier, delivery token and notification content needed to deliver alerts. The private server registry holds the enrolled device's token, label and a hash of its renewal credential. Tokens and credentials are not shared with other players; traffic uses HTTPS.</p>
+
+        <h2>Retention and deletion</h2>
+        <p>The game keeps live player state in the running room and removes it when the player leaves or the room ends. This does not erase existing diagnostic logs. Saved data stays on the device until you clear it or remove the app. The game does not maintain a player account or a permanent player profile.</p>
+        <p>Operational logs collected in Azure Container Apps are configured for 30-day retention in Azure Log Analytics. Support messages are stored separately from game sessions and do not have a fixed public retention period. You can contact the developer about access or deletion of information that can be identified, including a prior support message. Please provide only enough detail to locate the information, such as your nickname and approximate play time, or the email address you used for a support message.</p>
+        <p>Private player-monitor session records are retained for up to 30 days. Owner-device push subscriptions are kept until the owner removes them or the push provider reports that they have expired. Turning off native alerts removes the app's protected enrollment and requests deletion of its messaging token; if offline, the owner can remove the remaining server registration from the dashboard when connected. Clearing app storage also removes local Firebase installation data. Owner login uses a separate seven-day session cookie. An enrolled Android app can renew a separate 24-hour cookie that identifies only the owner's gameplay; it grants no dashboard access. Neither cookie creates a player account or gives other players administrative access.</p>
+
+        <h2>Opening this page</h2>
+        <p>GitHub Pages hosts this policy. GitHub logs visitors’ IP addresses for security. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p>
+
+        <h2>Privacy contact</h2>
+        <p>For privacy questions or deletion requests, email <a href="mailto:drew@drewclark.io">drew@drewclark.io</a> or visit <a href="https://drewclark.io/">Drew Clark's website</a> and choose <strong>Contact</strong>, or open the site menu and choose <strong>Get in touch</strong>. If you send email or use that form, the developer receives your email address, message and any name you provide so he can review and respond to your request. Do not send passwords or other sensitive information.</p>
+    </main>
+</body>
+</html>
