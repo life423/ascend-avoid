@@ -1,12 +1,9 @@
 # Owner-only Android alerts
 
-The December 1 request is to receive private player alerts in the installed
-Android game as well as the browser. The production 1.0.3 / version-code 4 build
-is installed on the owner's phone. Play Console showed code 3 / 1.0.2 as the
-existing release on December 1; no broader Play release has been published.
-The package, upload signing material, icons, fullscreen WebView and game rules
-stay unchanged. Staging remains a separate package/origin and cannot enroll
-for these production native alerts.
+The private 1.0.4 owner APK includes the native alert bridge. The Google Play
+player and staging builds exclude all owner sources, messaging dependencies
+and owner permissions. The player and owner use the same production package
+ID. Keep the private installation separate from Play delivery tests.
 
 ## Enrollment and ordinary players
 
@@ -131,11 +128,9 @@ no enrollment and no Firebase init provider, with automatic initialization flags
 disabled. It deliberately skips devices already carrying an owner enrollment
 and never clears a real owner's state.
 
-Build the signed production APK/AAB and lint with the existing Android build
-script. Run `testReleaseUnitTest` and compile `assembleDebugAndroidTest` with the
-same isolated Gradle home if the user's global Gradle cache is unwritable.
-Signature/bundle/manifest verification uses the existing `android:verify` script.
-The test target must retain its isolated origin and unavailable native-alert flag.
+Build and lint with `npm run android:owner:build`. Verify the signed APK
+with `npm run android:owner:verify`. Pass `-PascendTarget=owner` to Gradle
+for `testReleaseUnitTest`, `assembleDebugAndroidTest` and the emulator checks.
 
 On December 1 the owner's existing physical phone connected over wireless ADB.
 Its installed 1.0.2/code 3 APK had the exact same signing certificate as the

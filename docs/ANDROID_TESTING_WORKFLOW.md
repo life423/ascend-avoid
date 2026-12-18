@@ -1,6 +1,13 @@
 # Android testing and release checklist
 
-## November 22 current Play distribution
+## December 16 · Android player 1.0.4
+
+Use the [release guide](ANDROID_RELEASE.md) for the submitted player source,
+current commands and code 5 verification. The player and Test builds exclude
+owner messaging. Keep the owner's existing installation separate when checking
+Google Play delivery. The following entries are historical.
+
+## November 22 Play distribution
 
 Ascend Avoid already exists in the drewclark.io Play Console account as
 `io.drewclark.ascendavoid`, with an Alpha closed-testing release 1 / 1.0.0.
