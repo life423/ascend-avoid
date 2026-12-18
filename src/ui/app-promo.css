@@ -23,7 +23,9 @@
 /* Banner: one line at the top of the entry dialog on Android browsers */
 .app-banner {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    min-width: 0;
     gap: 10px;
     margin: -4px 0 16px;
     padding: 8px 6px 8px 12px;
@@ -34,7 +36,7 @@
     font-size: 13px;
 }
 .app-banner .play-glyph { color: #94eee0; }
-.app-banner p { flex: 1; margin: 0; }
+.app-banner p { flex: 1 1 7rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .app-banner-get {
     flex: none;
     min-height: 44px;
