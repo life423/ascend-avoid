@@ -191,6 +191,8 @@ export class MultiplayerManager {
         onMessage('blast', (data) => this.eventBus.emit('multiplayer:blast', data));
         onMessage('exhale', (data) => this.eventBus.emit('multiplayer:exhale', data));
         onMessage('wallSlip', (data) => this.eventBus.emit('multiplayer:wallSlip', data));
+        // A deploy is replacing the server; the disconnect that follows is not the player's fault.
+        onMessage('serverUpdating', () => this.eventBus.emit('multiplayer:serverUpdating', {}));
 
         // Handle errors
         this.room.onError((code, message) => {

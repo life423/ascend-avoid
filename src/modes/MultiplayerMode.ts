@@ -108,6 +108,8 @@ export class MultiplayerMode {
     private status: ConnectionStatus = 'connecting'
     private disposed = false
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+    /** The server warned that a deploy is replacing it, so the next disconnect should reconnect. */
+    private serverUpdating = false
     /** Where each other player is drawn, eased toward the server position */
     drawnPositions = new Map<string, { x: number; y: number }>()
     /** Your own position, hopped on your screen right away */
@@ -267,7 +269,10 @@ export class MultiplayerMode {
         eventBus.on(GameEvents.MULTIPLAYER_DISCONNECTED, (data: { code?: number }) => {
             this.relicCometAim?.update(undefined, null, false)
             this.relicTutorial?.suspend()
-            if (this.isPractice && (data.code === 4000 || data.code === 1000)) {
+            const updating = this.serverUpdating
+            this.serverUpdating = false
+            // A server update closes rooms with the same code as a finished lesson, so check the warning first.
+            if (this.isPractice && !updating && (data.code === 4000 || data.code === 1000)) {
                 this.status = 'closed'; this.game.practiceUI?.connectionClosed()
             } else if (!this.showingPreview) this.reconnectSoon()
         })
@@ -338,6 +343,10 @@ export class MultiplayerMode {
             this.addNotice(`${this.nameOf(data?.byId, data?.by)} took the jackpot! +${data?.value ?? ''}`, true)
         })
 
+        eventBus.on('multiplayer:serverUpdating', () => {
+            this.serverUpdating = true
+            this.addNotice('The game is updating. Rejoining in a moment…', true)
+        })
         eventBus.on('multiplayer:arenaFallback', () => this.addNotice('That arena is full or closed. You joined another.'))
         if (!this.showingPreview) this.connect()
     }

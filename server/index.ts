@@ -121,6 +121,14 @@ if (process.env.NODE_ENV !== "production") {
   app.use(config.monitorPath, monitor());
 }
 
+// Public player counts for launch monitoring and the deploy gate: humans online now and today's peak.
+// Counts only; no names, rooms or session ids. Bots and the owner's own sessions are never counted.
+app.get("/api/stats", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.json(playerMonitor.publicStats());
+});
+
 // Add a simple health check endpoint
 app.get("/health", (_req, res) => {
   res.json({
@@ -147,19 +155,17 @@ if (process.env.NODE_ENV === "production") {
   logger.info(`🔧 Server is running in development mode`);
 }
 
-// Graceful shutdown handling
-process.on("SIGTERM", () => {
-  logger.info("SIGTERM signal received: closing HTTP server");
-  void playerMonitor.dispose().catch(() => logger.warn('Owner history could not finish saving during shutdown'));
-  httpServer.close(() => {
-    logger.info("HTTP server closed");
-  });
+// A forgotten rejection (a storage or notification call nobody awaited) must not end every arena.
+// Node would otherwise exit, and this server is the only replica. Log it and keep playing.
+process.on("unhandledRejection", (reason) => {
+  logger.error(`Unhandled promise rejection: ${reason instanceof Error ? reason.stack || reason.message : String(reason)}`);
 });
 
-process.on("SIGINT", () => {
-  logger.info("SIGINT signal received: closing HTTP server");
-  void playerMonitor.dispose().catch(() => logger.warn('Owner history could not finish saving during shutdown'));
-  httpServer.close(() => {
-    logger.info("HTTP server closed");
-  });
+// Graceful shutdown. Colyseus already listens for SIGTERM/SIGINT (a new revision replacing this one):
+// it runs this hook, asks every room to close (GameRoom warns its players first), then exits.
+// Save player history first, because the process exits as soon as the rooms are gone.
+// (registerPublicArena owns gameServer.onShutdown, which holds a single callback.)
+gameServer.onBeforeShutdown(async () => {
+  logger.info("Shutdown requested: saving player history and closing arenas for the update");
+  await playerMonitor.dispose().catch(() => logger.warn('Owner history could not finish saving during shutdown'));
 });
