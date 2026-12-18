@@ -108,7 +108,7 @@ function huntingArena() {
   hunter.setGems(brain.content + 50, s.worldWidth, s.worldHeight);
   near.placeAt(hunter.x + hunter.width + 120, hunter.y + hunter.width / 2 - near.width / 2);
   withRandom(.5, () => brain.think(hunter, s, NOW));
-  assert(brain.isContent(hunter));
+  assert(brain.isContent(hunter, s));
   assert.equal(brain.victim, null, 'a satisfied bot leaves small creatures alone');
   assert(BOTS.SKILLS.sharp.content[1] < 3000, 'even the greediest bots are satisfied well before thousands of gems');
 }

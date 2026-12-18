@@ -106,15 +106,15 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     return;
   }
   if (Math.random() > 0.12) return;
-  // A satisfied bot leaves small creatures to others (it still takes on rivals near its size, defends itself and picks up bombs)
-  const content = brain?.isContent(bot) ?? false;
+  // A satisfied bot leaves small creatures alone, even ones that wander into its mouth (rivals near its size are still fair game)
+  const gorged = brain?.isContent(bot, state) ?? false;
   const reach = INHALE.REACH + bot.width * INHALE.REACH_PER_SIZE;
   let want: { x: number; y: number; id?: string } | null = null;
   let nearest = reach;
   let captureAppeal = 0;
   // An injured rival cannot counter-inhale. Exploit that finite real opening before collecting ammo.
   state.players.forEach(other => {
-    if ((content && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) || !botPreyAvailable(state, bot, other, now) || !injuryVulnerable(state, other) || other.gems < 1 || robbersOf(state, other.sessionId) >= BOTS.MAX_ROBBERS) return;
+    if ((gorged && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) || !botPreyAvailable(state, bot, other, now) || !injuryVulnerable(state, other) || other.gems < 1 || robbersOf(state, other.sessionId) >= BOTS.MAX_ROBBERS) return;
     const ox = other.x + other.width / 2, oy = other.y + other.height / 2, d = Math.hypot(ox - cx, oy - cy);
     if (d - other.width / 2 > reach + bot.width * .3) return;
     const appeal = (other.gems + 2) / (d + 60);
@@ -124,7 +124,7 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
   state.players.forEach((other) => {
     if (injuredOpening) return;
     if (!botPreyAvailable(state, bot, other, now) || other.width * INHALE.EAT_RATIO > bot.width) return;
-    if (content && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) return;
+    if (gorged && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) return;
     if (robbersOf(state, other.sessionId) >= BOTS.MAX_ROBBERS) return;
     const d = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy);
     const appeal = (other.gems + 2) / (d + 60);

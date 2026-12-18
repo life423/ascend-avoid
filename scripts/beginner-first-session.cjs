@@ -50,6 +50,9 @@ function run(seed) {
     let knockouts = 0, captured = 0, captures = 0, best = 0, gulpSince = 0;
     let wasAlive = true, wasCaptured = false, wasGulping = false, lifeStart = clock;
     const lives = [];
+    // Arena liveliness while the beginner plays: every capture and every launch, by anyone
+    let arenaCaptures = 0, arenaLaunches = 0;
+    const held = new Map(), flew = new Map();
     for (let i = 0; i < PLAY_MIN * 60 * 30; i++) {
       host.placeAt(20, 20);
       if (me.state === 'alive' && !me.capturedBy && !me.flying && i % Math.round(DECIDE_MS / 1000 / DT) === 0) {
@@ -84,11 +87,16 @@ function run(seed) {
       if (!wasAlive && alive) { noteSpawn(); lifeStart = clock; }
       if (me.capturedBy && !wasCaptured) captured++;
       if (me.gulping && !wasGulping) captures++;
+      state.players.forEach((p, id) => {
+        if (p.capturedBy && !held.get(id)) arenaCaptures++;
+        if (p.flying && !flew.get(id)) arenaLaunches++;
+        held.set(id, Boolean(p.capturedBy)); flew.set(id, Boolean(p.flying));
+      });
       wasAlive = alive; wasCaptured = Boolean(me.capturedBy); wasGulping = Boolean(me.gulping);
     }
     const atEnd = botGems();
     return {
-      seed, knockouts, capturedTimes: captured, capturesByBeginner: captures, bestGems: best,
+      seed, knockouts, arenaCapturesPerMin: Math.round(arenaCaptures / PLAY_MIN * 10) / 10, arenaLaunchesPerMin: Math.round(arenaLaunches / PLAY_MIN * 10) / 10, capturedTimes: captured, capturesByBeginner: captures, bestGems: best,
       secondsPerKnockout: knockouts ? Math.round(PLAY_MIN * 60 / knockouts) : null,
       spawnEdgeDistance: spawns, spawnsUnderControls: spawns.filter(d => d < half).length,
       topBotAtJoin: atJoin[0], topBotAtEnd: atEnd[0], bots: atEnd.length, top5AtEnd: atEnd.slice(0, 5),
@@ -104,7 +112,7 @@ for (const r of results) console.log(JSON.stringify(r));
 const mean = key => Math.round(results.reduce((s, r) => s + (r[key] ?? 0), 0) / results.length * 10) / 10;
 console.log(JSON.stringify({
   runs: results.length, warmupMinutes: WARMUP_MIN, playMinutes: PLAY_MIN,
-  meanKnockouts: mean('knockouts'), meanCaptured: mean('capturedTimes'), meanBestGems: mean('bestGems'),
+  meanKnockouts: mean('knockouts'), meanArenaCapturesPerMin: mean('arenaCapturesPerMin'), meanArenaLaunchesPerMin: mean('arenaLaunchesPerMin'), meanCaptured: mean('capturedTimes'), meanBestGems: mean('bestGems'),
   meanCapturesByBeginner: mean('capturesByBeginner'), spawnsUnderControls: results.reduce((s, r) => s + r.spawnsUnderControls, 0),
   totalSpawns: results.reduce((s, r) => s + r.spawnEdgeDistance.length, 0),
   meanTopBotAtJoin: mean('topBotAtJoin'), maxTopBotAtJoin: Math.max(...results.map(r => r.topBotAtJoin)),

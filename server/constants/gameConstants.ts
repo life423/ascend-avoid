@@ -114,7 +114,8 @@ export const BOTS = {
   AFTER_CATCH_SHUN_MS: 30000, // a bot that just caught someone looks for someone else to chase for this long
   RECENT_CATCH_MS: 45000, // a creature caught by any bot this recently is less appealing to every bot...
   RECENT_CATCH_PENALTY: 1.5, // ...by this much per recent catch, so attention spreads across the arena instead of farming one creature
-  CONTENT_RIVAL_RATIO: 0.75, // a satisfied bot still takes on creatures at least this share of its width (rivals and challengers), never smaller ones
+  CONTENT_LEAD_FACTOR: 2.5, // ...and once it holds this many times the arena's median gems (its appetite alone is not enough)
+  CONTENT_RIVAL_RATIO: 0.8, // a satisfied bot only takes on creatures at least this share of its width: it can rob a rival in a theft window, but is not wide enough to catch (and fire) any of them
   CAPTURE_VALUE: 15, // what a catch is worth to a bot (as ammunition), compared with gems it could rob
 } as const;
 

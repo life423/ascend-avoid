@@ -23,6 +23,19 @@ interface Goal {
 const MOVES: (Direction | null)[] = [null, "up", "down", "left", "right"];
 
 export type BotSkill = keyof typeof BOTS.SKILLS;
+
+const typicalCache = new WeakMap<GameState, { time: number; gems: number }>();
+/** The median gems of creatures in play, bots and people alike (recomputed once per world tick) */
+export function typicalGems(world: GameState): number {
+  const cached = typicalCache.get(world);
+  if (cached && cached.time === world.time) return cached.gems;
+  const gems: number[] = [];
+  world.players.forEach(p => { if (p.state === PLAYER_STATE.ALIVE) gems.push(p.gems); });
+  gems.sort((a, b) => a - b);
+  const median = gems.length ? gems[Math.floor(gems.length / 2)] : 0;
+  typicalCache.set(world, { time: world.time, gems: median });
+  return median;
+}
 const SKILL_ORDER: BotSkill[] = ['clumsy', 'average', 'sharp'];
 const between = (range: readonly number[], random: () => number) => range[0] + random() * (range[1] - range[0]);
 
@@ -144,8 +157,14 @@ export class BotBrain {
     this.cannonAim = new BotCannonAim(random, tier.aim, tier.fireReact);
   }
 
-  /** Satisfied bots stop farming small creatures and far gems, fight only rivals near their size, and ordinary upkeep slims them */
-  isContent(bot: PlayerSchema): boolean { return bot.gems >= this.content; }
+  /**
+   * Satisfied bots stop farming small creatures and far gems and fight only rivals near their size, so
+   * ordinary upkeep slims them. A bot is satisfied once it is both past its own appetite and far ahead
+   * of the arena's typical creature, so the pack keeps fighting while a runaway leader eases off.
+   */
+  isContent(bot: PlayerSchema, world: GameState): boolean {
+    return bot.gems >= Math.max(this.content, BOTS.CONTENT_LEAD_FACTOR * typicalGems(world));
+  }
 
   /** Remember a catch: chase someone else next, and let every bot see this creature was just caught */
   noteCatch(id: string, now: number): void {
@@ -272,7 +291,7 @@ export class BotBrain {
     });
     if (Number.isFinite(threat.distance)) return { x: cx + (cx - threat.x) * 3, y: cy + (cy - threat.y) * 3 };
     // Low on gems (or just reckless): go for the jackpot
-    const content = this.isContent(bot);
+    const content = this.isContent(bot, world);
     if (world.jackpotOn && !content && (bot.gems < 20 || this.reckless)) return { x: world.jackpotX, y: world.jackpotY };
     if (bot.gulping) {
       const target = world.players.get(this.cannonAim.targetId ?? '');
