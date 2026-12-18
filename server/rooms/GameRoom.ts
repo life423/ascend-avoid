@@ -434,6 +434,12 @@ export class GameRoom extends Room<GameState> {
     logger.info(`${player.name} left room ${this.roomId} (${this.state.players.size} players)`);
   }
 
+  /** A deploy is replacing this server: say so before Colyseus closes the room, so the client can explain the reconnect. */
+  onBeforeShutdown(): void {
+    this.broadcast('serverUpdating', {});
+    super.onBeforeShutdown();
+  }
+
   onDispose(): void {
     this.stopWatchingNames?.();
     this.presenceMonitor.closeRoom(this.roomId);

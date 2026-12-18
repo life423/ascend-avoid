@@ -4,6 +4,15 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Deploy now even if people are playing (they will be disconnected)'
+        type: boolean
+        default: false
+      max_wait_minutes:
+        description: 'How long to wait for the arena to empty before giving up'
+        type: string
+        default: '120'
 
 env:
   REGISTRY: docker.io
@@ -68,6 +77,10 @@ jobs:
     # Only main ships (a manual run from another branch builds and tests, never deploys)
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # A newer merge replaces a deploy that is still waiting for the arena to empty, so only the latest main ships.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: true
     
     permissions:
       id-token: write
@@ -106,18 +119,20 @@ jobs:
       with:
         creds: ${{ secrets.AZURE_CREDENTIALS }}
     
+    # Replacing the server closes every arena, so wait until nobody is playing (see scripts/wait-for-empty-arena.mjs).
+    - name: Wait until no one is playing
+      if: ${{ !inputs.force }}
+      env:
+        MAX_WAIT_MINUTES: ${{ inputs.max_wait_minutes || '120' }}
+      run: node scripts/wait-for-empty-arena.mjs
+
     - name: Deploy to Azure Container Apps
       run: |
-        # Update the container app with the new image
+        # One update for the image and settings, so players see one restart instead of two
         az containerapp update \
           --name ${{ env.AZURE_CONTAINER_APP }} \
           --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
-          --image ${{ env.IMAGE_NAME }}:${{ github.sha }}
-        
-        # Update environment variables for production
-        az containerapp update \
-          --name ${{ env.AZURE_CONTAINER_APP }} \
-          --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+          --image ${{ env.IMAGE_NAME }}:${{ github.sha }} \
           --set-env-vars \
             "NODE_ENV=production" \
             "PORT=3000"
