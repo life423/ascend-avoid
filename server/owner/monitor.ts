@@ -8,6 +8,32 @@ export const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
 const MAX_HISTORY_SESSIONS = 9000;
 const MAX_HISTORY_BYTES = 3 * 1024 * 1024;
 const IDLE_RETENTION_SWEEP_MS = 60 * 60 * 1000;
+/** The owner's calendar day decides when "today" starts for the public counts. */
+export const STATS_TIME_ZONE = process.env.STATS_TIME_ZONE || 'America/Chicago';
+
+/** Counts anyone may read: no names, rooms or session ids. Owner sessions and bots are never counted. */
+export interface PublicStats {
+  now: number;
+  timeZone: string;
+  date: string;
+  online: { humans: number; arena: number; practice: number };
+  peakToday: { humans: number; at: number | null; arena: number; arenaAt: number | null };
+  /** False when stored history is unreachable, so today's peak only covers this server's uptime. */
+  historyAvailable: boolean;
+  serverStartedAt: number;
+}
+
+/** Midnight of the calendar day containing `at` in `timeZone`, plus that day's YYYY-MM-DD label. */
+export function calendarDay(at: number, timeZone: string): { start: number; date: string } {
+  const parts: Record<string, string> = {};
+  for (const part of new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at)) parts[part.type] = part.value;
+  const [year, month, day] = [Number(parts.year), Number(parts.month), Number(parts.day)];
+  const wall = Date.UTC(year, month - 1, day, Number(parts.hour), Number(parts.minute), Number(parts.second));
+  // The zone's offset at `at`. On a daylight-saving change day midnight can be an hour off, which a daily count tolerates.
+  const offset = wall - Math.floor(at / 1000) * 1000;
+  return { start: Date.UTC(year, month - 1, day) - offset, date: `${parts.year}-${parts.month}-${parts.day}` };
+}
 
 export interface StartPlayerSession {
   roomId: string;
@@ -311,6 +337,47 @@ export class PlayerMonitor {
       },
       active,
       recent: retained.sort((a, b) => b.startedAt - a.startedAt || a.id.localeCompare(b.id)).slice(0, 200).map(session => ({ ...session })),
+    };
+  }
+
+  /**
+   * Humans connected now and the most connected at once since local midnight. Reads only memory
+   * (stored history is refreshed by each save), so a public request never touches storage.
+   */
+  publicStats(timeZone = STATS_TIME_ZONE): PublicStats {
+    const at = this.now();
+    const { start, date } = calendarDay(at, timeZone);
+    const sessions = new Map(this.history);
+    for (const [id, session] of this.local) sessions.set(id, session);
+    for (const [id, session] of this.active) sessions.set(id, session);
+    const peak = (mode?: SessionMode): { count: number; at: number | null } => {
+      const changes: [number, number][] = [];
+      for (const session of sessions.values()) {
+        if (session.owner || (mode && session.mode !== mode)) continue;
+        const from = Math.max(session.startedAt, start);
+        const to = this.active.has(session.id) ? at : session.endedAt ?? session.lastSeenAt;
+        if (to < from) continue;
+        changes.push([from, 1], [to, -1]);
+      }
+      // Process the departures at a given moment before arrivals, so a hand-over is not counted twice.
+      changes.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let current = 0, best = 0, bestAt: number | null = null;
+      for (const [time, change] of changes) {
+        current += change;
+        if (current > best) { best = current; bestAt = time; }
+      }
+      return { count: best, at: bestAt };
+    };
+    const live = [...this.active.values()].filter(session => !session.owner);
+    const arena = live.filter(session => session.mode === 'arena').length;
+    const practice = live.length - arena;
+    const humans = peak(), arenaPeak = peak('arena');
+    return {
+      now: at, timeZone, date,
+      online: { humans: live.length, arena, practice },
+      peakToday: { humans: humans.count, at: humans.at, arena: arenaPeak.count, arenaAt: arenaPeak.at },
+      historyAvailable: this.store !== null && this.historyAvailable,
+      serverStartedAt: this.serverStartedAt,
     };
   }
 

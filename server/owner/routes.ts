@@ -24,9 +24,17 @@ export function createOwnerRouter(distPath: string, options: RouterOptions = {})
   const monitor = options.monitor || playerMonitor;
   const push = options.push || new OwnerPush(store);
   const native = options.native || new NativeOwnerPush(store);
+  // Say at startup which alert paths can work, so a silent phone can be traced to configuration (no secrets logged).
+  logger.info(`Owner alerts: storage ${store ? 'ready' : 'NOT configured (no alerts can be sent)'}, `
+    + `Android app ${native.available ? 'ready' : 'not configured'}, browser push ${push.available ? 'ready' : 'not configured'}`);
   if (store) monitor.onArenaJoin = (session, online) => Promise.allSettled([
     push.notifyJoin(session, online), native.notifyJoin(session, online),
-  ]).then(() => {});
+  ]).then(([web, android]) => {
+    // Counts only, never names or tokens: shows whether each join reached a device, was skipped by the cooldown, or failed.
+    const summary = (result: PromiseSettledResult<{ delivered: number; removed: number; failed: number }>) => result.status === 'fulfilled'
+      ? `delivered ${result.value.delivered}, failed ${result.value.failed}, expired ${result.value.removed}` : 'error';
+    logger.info(`owner_alert room=${session.roomId} humans=${online} android(${summary(android)}) browser(${summary(web)})`);
+  });
   router.use((_request, response, next) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Referrer-Policy', 'no-referrer');
