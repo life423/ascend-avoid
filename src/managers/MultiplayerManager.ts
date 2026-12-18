@@ -75,7 +75,7 @@ export class MultiplayerManager {
         }
     }
 
-    /** Owner alerts link to the actual public arena; stale links fall back once. */
+    /** Invites and owner alerts target a specific public arena; stale links fall back once. */
     private async openPublicArena(client: Client, generation: number): Promise<Room> {
         if (this.session.kind !== 'play') throw new Error('Expected a public arena session');
         const options = { name: this.getPlayerName() };

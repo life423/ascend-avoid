@@ -1,3 +1,4 @@
+import { ArenaInvite } from './ArenaInvite';
 import { NicknameField } from './NicknameField';
 import { openSafety } from './SafetyDialog';
 import { safeNames, VISIBILITY_CHANGED } from '../core/NameSafety';
@@ -7,10 +8,6 @@ import { music, MUSIC_EVENT } from '../core/Music';
 import { GAME_AUDIO_AVAILABLE } from '../core/AudioPolicy';
 import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
 import './drawer.css';
-
-const PLAY_URL = 'https://ascendavoid.com/';
-// Static QR: qrcode@1.5.4, error correction M, four-module quiet zone; encodes PLAY_URL.
-const PLAY_QR = new URL('../assets/play-qr.svg', import.meta.url).href;
 
 const icon = (paths: string) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const play = icon('<path fill="currentColor" d="M7 4l12 8-12 8z"/>');
@@ -33,6 +30,7 @@ export class DrawerUI {
     private overlay!: HTMLDivElement;
     private isOpen: boolean = false;
     private returnFocus: HTMLElement | null = null;
+    private readonly invite = new ArenaInvite();
     private nickname?: NicknameField;
     private clearActivity = () => this.drawer.querySelector('.activity-history')?.replaceChildren();
     private syncSound = (): void => {
@@ -127,14 +125,6 @@ export class DrawerUI {
                         </form>
                         <p class="name-note" id="menu-name-note" role="status"></p>
                     </div>
-                    <section class="invite-section" aria-labelledby="invite-title">
-                        <div>
-                            <h3 id="invite-title">Play with friends</h3>
-                            <p>Scan to open the game on a phone.</p>
-                            <a class="invite-link" href="${PLAY_URL}" target="_blank" rel="noopener noreferrer" aria-label="Open Ascend Avoid in a new tab">ascendavoid.com <span aria-hidden="true">↗</span></a>
-                        </div>
-                        <img class="invite-qr" src="${PLAY_QR}" width="132" height="132" alt="QR code to play Ascend Avoid at ascendavoid.com" draggable="false">
-                    </section>
                 </div>
                 <section class="menu-guide">
                     <h3>How to play</h3>
@@ -157,6 +147,8 @@ export class DrawerUI {
                 </div>
             </div>
         `;
+
+        this.drawer.querySelector('.practice-open')?.after(this.invite.element);
 
         // Append to DOM
         this.container.appendChild(this.hamburgerBtn);
@@ -229,6 +221,7 @@ export class DrawerUI {
     public open(): void {
         this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         this.isOpen = true;
+        this.invite.open();
         this.drawer.inert = false;
         this.drawer.setAttribute('aria-hidden', 'false');
         this.hamburgerBtn.classList.add('active');
@@ -242,6 +235,7 @@ export class DrawerUI {
 
     public close(): void {
         this.isOpen = false;
+        this.invite.close();
         this.hamburgerBtn.classList.remove('active');
         this.drawer.classList.remove('active');
         this.overlay.classList.remove('active');
@@ -254,6 +248,7 @@ export class DrawerUI {
     }
 
     public destroy(): void {
+        this.invite.close();
         window.removeEventListener('ascend:weapon-record', this.weaponRecord);
         window.removeEventListener('ascend:activity', this.activity);
         window.removeEventListener(VISIBILITY_CHANGED, this.clearActivity);

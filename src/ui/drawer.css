@@ -153,20 +153,35 @@
 .drawer .name-note { color: var(--muted); font-size: .875rem; margin-top: var(--space-sm); }
 .drawer .nickname-error { color: #ffb9ad; }
 .drawer .name-input[aria-invalid="true"] { border-color: #ffb9ad; }
-.invite-section {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-md);
-    padding-top: var(--space-lg);
-    border-top: 1px solid var(--line);
-}
-.invite-section > div { flex: 1 1 9rem; }
-.invite-section h3 { margin-bottom: var(--space-xs); }
+.invite-section { margin-top: calc(var(--space-sm) - var(--space-lg)); }
+.invite-actions { display: flex; gap: var(--space-sm); }
+.invite-actions button { color: var(--mint); border-color: #397472; background: #103338; }
+.invite-share { flex: 1; }
+.invite-toggle { width: var(--hit); flex: none; }
+.drawer .invite-toggle[aria-expanded="true"] { color: var(--panel); background: var(--mint); }
 .invite-section p { color: var(--muted); font-size: .875rem; }
-.drawer .invite-link { justify-content: flex-start; color: var(--mint); width: fit-content; }
-.invite-qr { display: block; max-width: 100%; height: auto; border-radius: var(--border-radius); background: #fff; }
+.invite-section [role="status"]:not(:empty) { margin-top: var(--space-sm); color: var(--mint); }
+#invite-panel:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-sm) var(--space-md);
+    margin-top: var(--space-md);
+}
+#invite-panel img { width: 100%; height: auto; border-radius: 8px; image-rendering: pixelated; }
+#invite-panel img[hidden] + div { grid-column: 1 / -1; }
+#invite-panel button { width: 100%; margin-top: var(--space-sm); }
+#invite-panel input {
+    grid-column: 1 / -1;
+    width: 100%;
+    border: 1px solid #46657e;
+    padding: 8px;
+    color: var(--muted);
+    background: var(--surface);
+    font-size: 1rem;
+    user-select: text;
+    -webkit-user-select: text;
+}
 .menu-guide, .menu-match {
     min-width: 0;
     border-top: 1px solid var(--line);
@@ -224,7 +239,7 @@
 }
 .drawer :is(button, a):active { opacity: .8; }
 @media (max-width: 374px) {
-    .invite-qr { width: 99px; }
+    .drawer .invite-share { gap: 6px; padding-inline: 6px; font-size: .875rem; }
     .drawer .open-safety { padding-inline: 8px; }
 }
 @media (min-width: 740px) {
