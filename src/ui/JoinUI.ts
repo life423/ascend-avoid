@@ -5,6 +5,7 @@ import { NicknameField } from './NicknameField';
 import { openSafety } from './SafetyDialog';
 import { sound } from '../core/Sound';
 import { recoverAndroidFullscreen } from './androidFullscreen';
+import { appBanner, playBadge, promoAudience } from './AppPromo';
 import './join.css';
 
 export type JoinDestination = 'play' | 'tutorial';
@@ -87,6 +88,17 @@ export class JoinUI {
         this.tutorial = element('.join-tutorial');
         this.status = element('.join-status');
         element('.join-safety').addEventListener('click', () => openSafety(false));
+        // Android browsers get the one-line banner once per visit; otherwise the website shows the small store
+        // badge. The Android app itself shows neither.
+        const banner = promoAudience() === 'android-web' ? appBanner() : null;
+        const badge = banner ? null : playBadge();
+        if (banner) element('#join-title').after(banner);
+        if (badge) {
+            const store = document.createElement('p');
+            store.className = 'join-store';
+            store.append(badge);
+            element('.join-links').after(store);
+        }
         element('.join-terms button').addEventListener('click', () => openSafety(false, true));
 
         this.form.addEventListener('submit', event => {

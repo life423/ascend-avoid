@@ -36,6 +36,9 @@ import logger from "./utils/logger";
 import { publicCorsOrigins, redirectPublicDocuments } from "./http/publicDomain";
 import { createOwnerRouter } from './owner/routes';
 import { playerMonitor } from './owner/monitor';
+import { describeFault, faultCounter, FAULT_LIMIT } from './utils/faults';
+
+const faultBurst = faultCounter();
 
 // Create an Express application
 const app = express();
@@ -158,7 +161,18 @@ if (process.env.NODE_ENV === "production") {
 // A forgotten rejection (a storage or notification call nobody awaited) must not end every arena.
 // Node would otherwise exit, and this server is the only replica. Log it and keep playing.
 process.on("unhandledRejection", (reason) => {
-  logger.error(`Unhandled promise rejection: ${reason instanceof Error ? reason.stack || reason.message : String(reason)}`);
+  logger.error(`Unhandled promise rejection: ${describeFault(reason)}`);
+});
+
+// A synchronous throw that escapes a timer or an event handler. One is logged and play carries on, like a
+// stray rejection. A burst means the process itself is broken, so exit and let the platform start a clean
+// replica rather than serving arenas from a corrupted state.
+process.on("uncaughtException", (error) => {
+  logger.error(`Uncaught exception: ${describeFault(error)}`);
+  if (faultBurst.note(Date.now())) {
+    logger.error(`${FAULT_LIMIT.COUNT} uncaught exceptions within ${FAULT_LIMIT.WINDOW_MS / 1000}s: exiting so a fresh server can start`);
+    process.exit(1);
+  }
 });
 
 // Graceful shutdown. Colyseus already listens for SIGTERM/SIGINT (a new revision replacing this one):

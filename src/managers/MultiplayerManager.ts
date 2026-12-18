@@ -7,12 +7,19 @@ import { NAME_EVENT, playerName, replaceRestrictedName } from '../core/PlayerNam
 import { FAMILY_CHANGED, publicName, safeNames, visibleName } from '../core/NameSafety';
 import { activeArena } from '../network/activeArena';
 
+/** The server's answer when the arena to reconnect to no longer exists (Colyseus MATCHMAKE_INVALID_ROOM_ID) */
+const ARENA_CLOSED = 4212;
+/** How long after a drop the client keeps trying to take back its creature: the server's 20 s hold plus time to notice the drop */
+const RESUME_WINDOW_MS = 40_000;
+
 export type OnlineSession = { kind: 'play'; preview?: boolean; roomId?: string } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
 
 export class MultiplayerManager {
     private generation = 0;
     private disposed = false;
     private reconnectionToken = '';
+    /** Until when (performance.now()) a dropped public arena may still be holding this player's creature */
+    private resumeUntil = 0;
     private client: Client | null = null;
     private room: Room | null = null;
     private eventBus: EventBus;
@@ -68,7 +75,8 @@ export class MultiplayerManager {
             if (generation !== this.generation || this.disposed) return false;
             this.generation++; // Invalidates a successful response arriving after the timeout.
             // An expired private reconnection may create a new private lesson, never a live room.
-            this.reconnectionToken = '';
+            // A public arena keeps its token until RESUME_WINDOW_MS has passed (see openPublicArena).
+            if (this.session.kind === 'practice') this.reconnectionToken = '';
             return false;
         } finally {
             if (timeout) clearTimeout(timeout);
@@ -78,6 +86,25 @@ export class MultiplayerManager {
     /** Invites and owner alerts target a specific public arena; stale links fall back once. */
     private async openPublicArena(client: Client, generation: number): Promise<Room> {
         if (this.session.kind !== 'play') throw new Error('Expected a public arena session');
+        // After a dropped connection, take back the same creature. The server keeps it for RECONNECT_SECONDS
+        // once it notices the drop (which can itself take a few pings), so keep asking until RESUME_WINDOW_MS
+        // has passed. Only a closed arena, or the end of that window, sends the player to a fresh creature.
+        const token = this.reconnectionToken;
+        if (token && performance.now() < this.resumeUntil) {
+            try {
+                const room = await client.reconnect(token);
+                if (room.name === GAME.ROOM_NAME) {
+                    if (generation === this.generation && !this.disposed) this.eventBus.emit('multiplayer:resumed', {});
+                    return room;
+                }
+                await room.leave();
+            } catch (error) {
+                if (generation !== this.generation || this.disposed) throw new Error('Obsolete connection');
+                // Not ready yet (the server still holds the old connection) or no network: try again shortly.
+                if ((error as { code?: unknown })?.code !== ARENA_CLOSED) throw error;
+            }
+        }
+        this.reconnectionToken = '';
         const options = { name: this.getPlayerName() };
         const roomId = this.session.roomId;
         if (roomId) {
@@ -192,7 +219,11 @@ export class MultiplayerManager {
         onMessage('exhale', (data) => this.eventBus.emit('multiplayer:exhale', data));
         onMessage('wallSlip', (data) => this.eventBus.emit('multiplayer:wallSlip', data));
         // A deploy is replacing the server; the disconnect that follows is not the player's fault.
-        onMessage('serverUpdating', () => this.eventBus.emit('multiplayer:serverUpdating', {}));
+        onMessage('serverUpdating', () => {
+            // The arena is closing for good, so there is no creature to take back: join the new server directly.
+            if (this.session.kind === 'play') this.reconnectionToken = '';
+            this.eventBus.emit('multiplayer:serverUpdating', {});
+        });
 
         // Handle errors
         this.room.onError((code, message) => {
@@ -206,6 +237,12 @@ export class MultiplayerManager {
             if (activeArena.room === room) activeArena.room = null;
             this.stopPinging();
             this.room = null;
+            // 4000 is a deliberate close (leaving, or the room shutting down) and 4002 a kick for flooding:
+            // nothing waits to be taken back.
+            if (this.session.kind === 'play') {
+                if (code === 4000 || code === 4002) this.reconnectionToken = '';
+                else this.resumeUntil = performance.now() + RESUME_WINDOW_MS;
+            }
             this.eventBus.emit(GameEvents.MULTIPLAYER_DISCONNECTED, { code });
             this.client = null;
         });

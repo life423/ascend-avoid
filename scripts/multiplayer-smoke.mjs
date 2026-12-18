@@ -99,7 +99,7 @@ test('entry consumes no seats until Play, then fills, overflows and reuses seats
   await until(() => first.state.players.size === 20 && botCount() === 2, 'bots backfill departures');
 });
 
-test('ordinary arrivals favor fewer humans, links override preference, and incumbents stay put', async t => {
+test('ordinary arrivals join the busiest arena with space, links override preference, and incumbents stay put', async t => {
   const clients = [];
   t.after(() => Promise.allSettled(clients.map(room => room.leave())));
   async function play(method, destination = 'game_room') {
@@ -116,11 +116,14 @@ test('ordinary arrivals favor fewer humans, links override preference, and incum
   const humans = room => [...room.state.players.values()].filter(p => !p.isBot).length;
   await until(() => humans(older) === 2 && humans(newer) === 1, 'two open rooms with bot fill');
   assert.equal(older.state.players.size, newer.state.players.size);
-  assert.equal((await play('joinOrCreate')).roomId, newer.roomId);
+  assert.equal((await play('joinOrCreate')).roomId, older.roomId, 'humans go where the most humans already are');
+  await play('joinById', newer.roomId);
+  await play('joinById', newer.roomId);
+  await until(() => humans(older) === 3 && humans(newer) === 3, 'equal rooms');
   assert.equal((await play('joinOrCreate')).roomId, older.roomId, 'oldest room wins the tie');
-  assert.equal((await play('joinById', older.roomId)).roomId, older.roomId, 'direct link still works');
-  assert.equal((await play('joinOrCreate')).roomId, newer.roomId);
-  await until(() => humans(older) === 4 && humans(newer) === 3, 'incumbents keep their room');
+  assert.equal((await play('joinById', newer.roomId)).roomId, newer.roomId, 'direct link still works');
+  assert.equal((await play('joinOrCreate')).roomId, older.roomId);
+  await until(() => humans(older) === 5 && humans(newer) === 4, 'incumbents keep their room');
   assert.equal(me(older).sessionId, originalId);
   assert(clients.every(room => room.connection.isOpen && me(room)));
 });
@@ -367,6 +370,28 @@ scenario('experimental traffic, bombs and shift geometry still activate explicit
   a.send('test:shift', { phase: 'grace', msLeft: 5000 });
   await until(() => a.state.shiftPhase === 'grace' && a.state.floor.length === 100, 'experimental floor shown');
 }, { testTraffic: 'always', testBombs: true, testShifts: true });
+scenario('a dropped connection gets the same creature back, a deliberate exit does not wait', async (a, join) => {
+  const peer = await join('Peer');
+  a.send('test:setGems', { count: 9 });
+  await until(() => me(a).gems === 9, 'size set');
+  const { sessionId, reconnectionToken } = a;
+  a.leave(false); // the socket drops without saying goodbye, like a lift or a network handoff
+  await sleep(300);
+  assert(peer.state.players.has(sessionId), 'the creature waits in the arena');
+  const back = await new Client(url).reconnect(reconnectionToken);
+  back.onMessage('*', () => {});
+  try {
+    assert.equal(back.sessionId, sessionId);
+    await until(() => me(back)?.gems === 9, 'same creature, same size');
+    const x = peer.state.players.get(sessionId).x;
+    back.send('steer', { x: 1, y: 0 });
+    await until(() => peer.state.players.get(sessionId).x > x + 5, 'steering works again');
+    await peer.leave();
+    await until(() => !back.state.players.has(peer.sessionId), 'leaving on purpose removes the creature at once', 600);
+  } finally {
+    await back.leave();
+  }
+});
 scenario('message floods are disconnected', async a => {
   let code = null;
   a.onLeave(value => { code = value; });

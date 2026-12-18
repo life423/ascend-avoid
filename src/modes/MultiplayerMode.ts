@@ -1,4 +1,5 @@
 import type Game from '../core/Game'
+import { KnockoutAppCard } from '../ui/AppPromo'
 import { MovementPrediction } from './MovementPrediction'
 import { ArenaCamera } from './ArenaCamera'
 import { drawArena } from '../render/arena'
@@ -137,6 +138,7 @@ export class MultiplayerMode {
     private introSparks: IntroSpark[] = []
     /** When your player was knocked out, for the "back in" countdown */
     knockedOutAt: number | null = null
+    private readonly appCard = new KnockoutAppCard()
     /** The last time someone got you (and how), for the knocked-out screen: "Blasted by Drew" */
     knockoutCause: { how: string; by: string; at: number; title?: string } | null = null
     /** Messages at the top right: who joined, who shoved whom off the edge, who took the jackpot */
@@ -347,6 +349,7 @@ export class MultiplayerMode {
             this.serverUpdating = true
             this.addNotice('The game is updating. Rejoining in a moment…', true)
         })
+        eventBus.on('multiplayer:resumed', () => this.addNotice('Reconnected. Your creature is right where you left it.'))
         eventBus.on('multiplayer:arenaFallback', () => this.addNotice('That arena is full or closed. You joined another.'))
         if (!this.showingPreview) this.connect()
     }
@@ -1096,7 +1099,11 @@ export class MultiplayerMode {
 
     private trackKnockout(me: SyncedPlayer | undefined): void {
         if (me && me.state !== 'alive') {
-            if (this.knockedOutAt === null) this.knockedOutAt = performance.now()
+            if (this.knockedOutAt === null) {
+                this.knockedOutAt = performance.now()
+                // The arena's natural pause: a quiet, once-per-visit pointer to the Android app (Android browsers only)
+                if (!this.isPractice && !this.showingPreview) this.appCard.knockedOut()
+            }
         } else {
             if (this.knockedOutAt !== null) {
                 this.camera.resetTracking()
@@ -1119,6 +1126,7 @@ export class MultiplayerMode {
 
     dispose(): void {
         if (this.disposed) return
+        this.appCard.dispose()
         this.cancelInput()
         clearIncoming(this)
         window.removeEventListener('blur', this.releaseControls)

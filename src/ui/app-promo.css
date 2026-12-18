@@ -1,0 +1,111 @@
+.play-glyph { width: 1.1em; height: 1.1em; flex: none; fill: currentColor; }
+
+/* Badge: a compact dark store button for the website */
+.play-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 14px 6px 10px;
+    border: 1px solid #a6a6a6;
+    border-radius: 8px;
+    background: #000;
+    color: #fff;
+    text-decoration: none;
+    line-height: 1.05;
+}
+.play-badge .play-glyph { width: 22px; height: 22px; color: #94eee0; }
+.play-badge span { display: flex; flex-direction: column; font-size: 16px; font-weight: 600; letter-spacing: 0.01em; }
+.play-badge small { font-size: 9px; font-weight: 600; letter-spacing: 0.06em; }
+.play-badge:hover { border-color: #fff; }
+.play-badge:focus-visible, .app-banner :focus-visible, .app-card :focus-visible { outline: 2px solid #94eee0; outline-offset: 2px; }
+
+/* Banner: one line at the top of the entry dialog on Android browsers */
+.app-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: -4px 0 16px;
+    padding: 8px 6px 8px 12px;
+    border: 1px solid #2f5a6e;
+    border-radius: 12px;
+    background: #0f2a3c;
+    color: #f2f7fc;
+    font-size: 13px;
+}
+.app-banner .play-glyph { color: #94eee0; }
+.app-banner p { flex: 1; margin: 0; }
+.app-banner-get {
+    flex: none;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: #94eee0;
+    color: #062027;
+    font-weight: 700;
+    text-decoration: none;
+}
+.app-banner-close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #b6cadc;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* Knockout card: small, near the top, out of the way of the stick and buttons */
+.app-card {
+    position: fixed;
+    z-index: 40;
+    top: calc(env(safe-area-inset-top) + 56px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(22rem, calc(100vw - 32px));
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 12px 14px;
+    border: 1px solid #456079;
+    border-radius: 14px;
+    background: #0b1929f2;
+    color: #f2f7fc;
+    box-shadow: 0 10px 32px #0006;
+    font: 500 13px/1.35 Montserrat, system-ui, sans-serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .app-card { animation: app-card-enter 200ms ease-out; }
+}
+@keyframes app-card-enter { from { opacity: 0; translate: 0 -6px; } }
+.app-card p { grid-column: 1 / -1; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-card strong { font-size: 15px; }
+.app-card span { color: #b6cadc; }
+.app-card-get {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    border-radius: 10px;
+    background: #94eee0;
+    color: #062027;
+    font-weight: 700;
+    text-decoration: none;
+}
+.app-card-later {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid #456079;
+    border-radius: 10px;
+    background: none;
+    color: #f2f7fc;
+    font: inherit;
+    cursor: pointer;
+}
