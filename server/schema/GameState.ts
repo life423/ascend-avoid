@@ -117,6 +117,8 @@ class GameState extends Schema {
   botFill: number = BOTS.FILL_TO;
   brains = new Map<string, BotBrain>();
   private spawnRetries = new Map<string, number>();
+  /** When each waiting player's spawn search began, so a crowded arena relaxes clearance instead of stalling */
+  private spawnWaitSince = new Map<string, number>();
   private readonly openingSpawns = new Set<string>();
   nextBotId = 1;
   private startedAt = 0;
@@ -219,6 +221,7 @@ class GameState extends Schema {
     dropRelic(this, sessionId);
     if (this.gustWaves.has(sessionId)) this.gustWaves.delete(sessionId);
     this.spawnRetries.delete(sessionId);
+    this.spawnWaitSince.delete(sessionId);
     this.openingSpawns.delete(sessionId);
     clearCapture(this, sessionId, this.now);
     this.clearTheftFor(sessionId);
@@ -628,8 +631,10 @@ class GameState extends Schema {
     const pending = player.pendingWeaponGems + player.pendingCombatGems;
     player.pendingWeaponGems = player.pendingCombatGems = 0;
     if (pending > 0) player.setGems(player.gems + pending, this.worldWidth, this.worldHeight);
-    const spot = chooseSpawn(this, player, this.openingSpawns.has(player.sessionId));
+    const waitSince = this.spawnWaitSince.get(player.sessionId) ?? now;
+    const spot = chooseSpawn(this, player, this.openingSpawns.has(player.sessionId), now - waitSince);
     if (!spot) {
+      this.spawnWaitSince.set(player.sessionId, waitSince);
       if (player.state === PLAYER_STATE.ALIVE) {
         player.state = PLAYER_STATE.SPAWNING;
         player.respawnAt = now;
@@ -638,6 +643,7 @@ class GameState extends Schema {
       return false;
     }
     this.spawnRetries.delete(player.sessionId);
+    this.spawnWaitSince.delete(player.sessionId);
     this.openingSpawns.delete(player.sessionId);
     player.spawnAt(spot.x, spot.y, now);
     return true;

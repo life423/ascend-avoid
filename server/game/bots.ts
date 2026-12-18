@@ -22,6 +22,23 @@ interface Goal {
 
 const MOVES: (Direction | null)[] = [null, "up", "down", "left", "right"];
 
+export type BotSkill = keyof typeof BOTS.SKILLS;
+const SKILL_ORDER: BotSkill[] = ['clumsy', 'average', 'sharp'];
+const between = (range: readonly number[], random: () => number) => range[0] + random() * (range[1] - range[0]);
+
+/** The tier the arena is shortest of, so every arena keeps its mix as bots come and go. */
+export function pickBotSkill(world: GameState, random: () => number = Math.random): BotSkill {
+  const counts: Record<BotSkill, number> = { clumsy: 0, average: 0, sharp: 0 };
+  world.brains.forEach(brain => counts[brain.skill]++);
+  const total = world.brains.size + 1;
+  let pick: BotSkill = 'average', shortfall = -Infinity;
+  for (const skill of SKILL_ORDER) {
+    const gap = BOTS.SKILLS[skill].share * total - counts[skill] + random() * 0.01;
+    if (gap > shortfall) { shortfall = gap; pick = skill; }
+  }
+  return pick;
+}
+
 /** Seconds until traffic would hit a box that stays put (Infinity if nothing does within LOOK_AHEAD) */
 function timeToImpact(box: Box, world: GameState): number {
   const margin = BOTS.SAFETY_MARGIN;
@@ -76,7 +93,8 @@ function timeToImpact(box: Box, world: GameState): number {
  * carelessness and appetite for shoving.
  */
 export class BotBrain {
-  readonly cannonAim = new BotCannonAim();
+  readonly skill: BotSkill;
+  readonly cannonAim: BotCannonAim;
   readonly gustDefense = new BotGustDefense();
   readonly weaponPlan = new BotWeaponPlan();
   readonly projectileDodge = new BotProjectileDodge();
@@ -99,12 +117,63 @@ export class BotBrain {
   private readonly shunned = new Map<string, number>();
   private disperseUntil = 0;
   private disperseGoal = { x: 0, y: 0 };
+  /** How long a new chance must stay in view before the bot notices it (a person's reaction time) */
+  private readonly noticeMs: number;
+  /** When each possible quarry first came into view, to apply noticeMs */
+  private readonly seen = new Map<string, number>();
+  private looked = false;
+  /** Who this bot has caught, and when */
+  private readonly caught = new Map<string, number>();
+  /** Past this many gems the bot is satisfied: it stops hunting and chasing far gems, and shared upkeep slims it */
+  readonly content: number;
+  private readonly inhaleAimError: number;
+  private aimKey = '';
+  private aimSince = 0;
+  private aimOffset = 0;
   isDisengaging(now: number): boolean { return now < this.disperseUntil; }
 
-  constructor() {
-    this.thinkMs = BOTS.THINK_MS_MIN + Math.random() * (BOTS.THINK_MS_MAX - BOTS.THINK_MS_MIN);
-    this.mistakeChance = BOTS.MISTAKE_CHANCE * (0.5 + Math.random());
-    this.aggression = Math.random() * BOTS.MAX_AGGRESSION;
+  constructor(skill: BotSkill = 'average', random: () => number = Math.random) {
+    const tier = BOTS.SKILLS[skill];
+    this.skill = skill;
+    this.thinkMs = between(tier.thinkMs, random);
+    this.mistakeChance = BOTS.MISTAKE_CHANCE * (0.5 + random()) * tier.mistakes;
+    this.aggression = random() * BOTS.MAX_AGGRESSION;
+    this.noticeMs = between(tier.noticeMs, random);
+    this.content = Math.round(between(tier.content, random));
+    this.inhaleAimError = tier.inhaleAim;
+    this.cannonAim = new BotCannonAim(random, tier.aim, tier.fireReact);
+  }
+
+  /** Satisfied bots stop farming small creatures and far gems, fight only rivals near their size, and ordinary upkeep slims them */
+  isContent(bot: PlayerSchema): boolean { return bot.gems >= this.content; }
+
+  /** Remember a catch: chase someone else next, and let every bot see this creature was just caught */
+  noteCatch(id: string, now: number): void {
+    if (this.caught.has(id) && now - (this.caught.get(id) ?? 0) < 1000) return;
+    this.caught.set(id, now);
+    this.shunned.set(id, now + BOTS.AFTER_CATCH_SHUN_MS);
+    if (this.hunt?.id === id) this.hunt = null;
+    for (const [other, at] of this.caught) if (now - at > BOTS.RECENT_CATCH_MS) this.caught.delete(other);
+  }
+
+  caughtRecently(id: string, now: number): boolean {
+    const at = this.caught.get(id);
+    return at !== undefined && now - at < BOTS.RECENT_CATCH_MS;
+  }
+
+  /**
+   * Where the bot actually points its mouth when it means to point at (dx, dy): its first aim at a
+   * new quarry is off by its tier's error, corrected over INHALE_AIM_SETTLE_MS, as a person's would be.
+   */
+  inhaleAim(key: string, dx: number, dy: number, now: number, random: () => number = Math.random): { x: number; y: number } {
+    if (key !== this.aimKey) {
+      this.aimKey = key;
+      this.aimSince = now;
+      this.aimOffset = (random() < 0.5 ? -1 : 1) * this.inhaleAimError * (0.5 + random() * 0.5);
+    }
+    const offset = this.aimOffset * Math.max(0, 1 - (now - this.aimSince) / BOTS.INHALE_AIM_SETTLE_MS);
+    const cos = Math.cos(offset), sin = Math.sin(offset);
+    return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
   }
 
   /** The hop to make now, if any */
@@ -203,7 +272,8 @@ export class BotBrain {
     });
     if (Number.isFinite(threat.distance)) return { x: cx + (cx - threat.x) * 3, y: cy + (cy - threat.y) * 3 };
     // Low on gems (or just reckless): go for the jackpot
-    if (world.jackpotOn && (bot.gems < 20 || this.reckless)) return { x: world.jackpotX, y: world.jackpotY };
+    const content = this.isContent(bot);
+    if (world.jackpotOn && !content && (bot.gems < 20 || this.reckless)) return { x: world.jackpotX, y: world.jackpotY };
     if (bot.gulping) {
       const target = world.players.get(this.cannonAim.targetId ?? '');
       if (target && target.state === PLAYER_STATE.ALIVE && !target.capturedBy && !target.flying && !target.spawnProtected
@@ -215,10 +285,11 @@ export class BotBrain {
       }
       return { x: cx, y: cy };
     }
-    const weapon = this.weaponPlan.goal(world, bot, now);
+    const weapon = content ? null : this.weaponPlan.goal(world, bot, now);
     // Someone to rob or catch: go after them (the bot inhales once they are in reach). One it can't catch that
     // is facing it could inhale back, so it goes round to its side and back first
-    const victim = this.huntTarget(bot, world, now, Boolean(weapon));
+    // (A satisfied bot only takes on rivals near its own size: big fish leave minnows to the others)
+    const victim = this.huntTarget(bot, world, now, Boolean(weapon), content);
     if (weapon && !victim) return weapon;
     this.victim = victim;
     if (victim) {
@@ -249,7 +320,7 @@ export class BotBrain {
     const pick: { goal: Goal | null; worth: number } = { goal: null, worth: 0 };
     world.gems.forEach((gem, id) => {
       const distance = Math.hypot(gem.x - cx, gem.y - cy);
-      if (distance > BOTS.GEM_SIGHT) return;
+      if (distance > (content ? BOTS.GEM_SIGHT * 0.3 : BOTS.GEM_SIGHT)) return;
       let crowd = 0;
       for (const heading of headings) if (Math.hypot(heading.x - gem.x, heading.y - gem.y) < BOTS.SPILL_CROWD_RANGE) crowd++;
       const worth = gem.value / ((distance + 60) * (1 + BOTS.SPILL_CROWD_PENALTY * crowd));
@@ -283,23 +354,31 @@ export class BotBrain {
    * one. Never one big enough to capture the bot. Bolder bots hunt farther. A chase that hasn't closed
    * in HUNT_GIVE_UP_MS is dropped and that creature left alone for SHUN_MS (it was faster).
    */
-  private huntTarget(bot: PlayerSchema, world: GameState, now: number, injuredOnly = false): PlayerSchema | null {
+  private huntTarget(bot: PlayerSchema, world: GameState, now: number, injuredOnly = false, rivalsOnly = false): PlayerSchema | null {
     const cx = bot.x + bot.width / 2;
     const cy = bot.y + bot.height / 2;
     const leader = world.leader();
-    const range = BOTS.HUNT_RANGE * (0.6 + this.aggression);
+    const range = BOTS.HUNT_RANGE * (0.6 + this.aggression) * BOTS.SKILLS[this.skill].hunt;
     if (this.hunt && now - this.hunt.since > BOTS.HUNT_GIVE_UP_MS) {
       this.shunned.set(this.hunt.id, now + BOTS.SHUN_MS);
       this.hunt = null;
     }
     let best: PlayerSchema | null = null;
     let bestAppeal = 0;
+    const inView = new Set<string>();
     world.players.forEach((other) => {
       if (!botPreyAvailable(world, bot, other, now)) return;
       if (injuredOnly && !injuryVulnerable(world, other)) return;
+      if (rivalsOnly && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) return;
       if ((this.shunned.get(other.sessionId) ?? 0) > now) return;
       const distance = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy) - other.width / 2;
       if (distance > range) return;
+      // A new chance has to stay in view for a moment before the bot reacts to it
+      inView.add(other.sessionId);
+      // (A bot's first look takes in whatever is already there; only later arrivals need noticing)
+      const firstSeen = this.seen.get(other.sessionId) ?? (this.looked ? now : now - this.noticeMs);
+      this.seen.set(other.sessionId, firstSeen);
+      if (now - firstSeen < this.noticeMs && this.hunt?.id !== other.sessionId) return;
       const edible = other.width * INHALE.EAT_RATIO <= bot.width;
       const reach = INHALE.REACH + bot.width * INHALE.REACH_PER_SIZE;
       const arrivalMs = Math.max(0, distance - reach) / moveSpeed(bot.width) * 1000;
@@ -310,12 +389,25 @@ export class BotBrain {
         if (id !== bot.sessionId && brain.victim === other) pursuers++;
       });
       if (pursuers >= BOTS.MAX_PURSUERS) return;
-      const appeal = ((edible ? 2 : 1) * (other === leader && this.aggression > 0.15 ? 1.2 : 1) * (other.gems + 5) * (0.8 + 0.4 * this.liking(other))) / ((distance + 100) * (1 + BOTS.PURSUIT_PENALTY * pursuers));
+      // Every bot sees who was just caught, and spreads its attention instead of farming them
+      let recentCatches = 0;
+      world.brains.forEach(brain => { if (brain.caughtRecently(other.sessionId, now)) recentCatches++; });
+      // What it stands to gain (gems to rob, plus a catch's worth as ammunition), how good the opening is
+      // (busy or hurt creatures can't slip away as easily), and whether it can close the gap at all:
+      // a quicker creature farther than its inhale reach is a chase it will likely lose. Size alone is not appeal.
+      const gain = other.gems + (edible ? BOTS.CAPTURE_VALUE : 0);
+      const busy = other.inhaling || other.gulping || other.stunned || injuryVulnerable(world, other);
+      const quicker = moveSpeed(other.width) > moveSpeed(bot.width);
+      const feasible = quicker ? reach / (reach + Math.max(0, distance - reach)) : 1;
+      const appeal = (gain * (busy ? 1.5 : 1) * feasible * (other === leader && this.aggression > 0.15 ? 1.2 : 1) * (0.8 + 0.4 * this.liking(other)))
+        / ((distance + 100) * (1 + BOTS.PURSUIT_PENALTY * pursuers) * (1 + BOTS.RECENT_CATCH_PENALTY * recentCatches));
       if (appeal > bestAppeal) {
         bestAppeal = appeal;
         best = other;
       }
     });
+    for (const id of this.seen.keys()) if (!inView.has(id)) this.seen.delete(id);
+    this.looked = true;
     const pick = best as PlayerSchema | null;
     if (!pick) {
       this.hunt = null;

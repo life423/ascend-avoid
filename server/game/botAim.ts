@@ -70,7 +70,8 @@ export class BotCannonAim {
   private error = 0;
   private alignedSince: number | null = null;
 
-  constructor(private readonly random: () => number = Math.random) {}
+  /** aim and react scale the shared aim error and reaction delay by the bot's skill tier (1 = average) */
+  constructor(private readonly random: () => number = Math.random, private readonly aim = 1, private readonly react = 1) {}
   get targetId(): string | null { return this.target?.id ?? null; }
 
   reset(): void { this.capture = ''; this.target = null; this.alignedSince = null; this.fireAt = Infinity; }
@@ -94,8 +95,8 @@ export class BotCannonAim {
         this.target = null; this.alignedSince = null; this.fireAt = Infinity;
       } else {
         if (observed.id !== this.target?.id) {
-          this.error = (this.random() < .5 ? -1 : 1) * (BOTS.FIRE_ERROR_MIN + this.random() * (BOTS.FIRE_ERROR_MAX - BOTS.FIRE_ERROR_MIN));
-          this.fireAt = now + BOTS.FIRE_REACT_MIN_MS + this.random() * (BOTS.FIRE_REACT_MAX_MS - BOTS.FIRE_REACT_MIN_MS);
+          this.error = (this.random() < .5 ? -1 : 1) * this.aim * (BOTS.FIRE_ERROR_MIN + this.random() * (BOTS.FIRE_ERROR_MAX - BOTS.FIRE_ERROR_MIN));
+          this.fireAt = now + this.react * (BOTS.FIRE_REACT_MIN_MS + this.random() * (BOTS.FIRE_REACT_MAX_MS - BOTS.FIRE_REACT_MIN_MS));
           this.alignedSince = null;
         }
         // Keep the same imperfect offset while observing this target, rather than jitter every read.

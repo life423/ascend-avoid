@@ -102,6 +102,20 @@ export const BOTS = {
   GUST_SKILL: 0.75, // missed opportunities and ordinary turning/breath rules keep defense fallible
   WEAPON_PLACE_READ_MS: 900, // read the completed cargo and choose a spot; shared deployment rules still apply
   WEAPON_PLACE_WAIT_MS: 4000, // do not carry a completed weapon forever if its chosen spot is obstructed
+  // Skill tiers: every arena gets a mix (a few clumsy, most average, a few sharp). Tiers change only
+  // how well a bot decides (how fast it notices, how well it aims, how often it slips up, how greedy
+  // it is), never a rule: every bot still moves, inhales and fires under the same rules as people.
+  SKILLS: {
+    clumsy: { share: 0.25, thinkMs: [300, 420], mistakes: 2, noticeMs: [800, 1200], aim: 1.6, fireReact: 1.5, hunt: 0.75, inhaleAim: 0.45, content: [450, 800] },
+    average: { share: 0.6, thinkMs: [220, 320], mistakes: 1, noticeMs: [500, 800], aim: 1, fireReact: 1, hunt: 1, inhaleAim: 0.28, content: [800, 1400] },
+    sharp: { share: 0.15, thinkMs: [190, 250], mistakes: 0.5, noticeMs: [300, 500], aim: 0.75, fireReact: 0.85, hunt: 1.1, inhaleAim: 0.16, content: [1400, 2200] },
+  },
+  INHALE_AIM_SETTLE_MS: 1200, // a bot's first aim at someone is off by its tier's error, and it corrects over about this long, like a thumb on a stick
+  AFTER_CATCH_SHUN_MS: 30000, // a bot that just caught someone looks for someone else to chase for this long
+  RECENT_CATCH_MS: 45000, // a creature caught by any bot this recently is less appealing to every bot...
+  RECENT_CATCH_PENALTY: 1.5, // ...by this much per recent catch, so attention spreads across the arena instead of farming one creature
+  CONTENT_RIVAL_RATIO: 0.75, // a satisfied bot still takes on creatures at least this share of its width (rivals and challengers), never smaller ones
+  CAPTURE_VALUE: 15, // what a catch is worth to a bot (as ammunition), compared with gems it could rob
 } as const;
 
 /**

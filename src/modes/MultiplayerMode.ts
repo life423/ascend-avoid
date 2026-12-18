@@ -23,6 +23,7 @@ import { Airflow } from '../render/airflow'
 import { INTRO, IntroSpark, drawIntro, makeIntroSparks } from '../render/intro'
 import { COMPACT, GOLD } from '../render/style'
 import { View } from '../render/shared'
+import { LifeRecord } from '../core/LifeRecord'
 import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
@@ -139,6 +140,8 @@ export class MultiplayerMode {
     knockedOutAt: number | null = null
     /** The last time someone got you (and how), for the knocked-out screen: "Blasted by Drew" */
     knockoutCause: { how: string; by: string; at: number; title?: string } | null = null
+    /** How this life went and the device's best size, for the knocked-out screen */
+    readonly lifeRecord = new LifeRecord()
     /** Messages at the top right: who joined, who shoved whom off the edge, who took the jackpot */
     notices: { text: string; at: number; strong: boolean; category?: 'weapon' }[] = []
     /** Whether everyone is protected right now (a shift's grace period) */
@@ -891,7 +894,9 @@ export class MultiplayerMode {
             if (targetIsYou && data?.out) this.knockoutCause = { how: 'cannon', by: String(data?.by ?? 'Someone'), at: performance.now() }
             const shotByYou = data?.byId === localId
             const flownByYou = data?.projectileId === localId
-            if (shotByYou || flownByYou) this.banner = { title: data?.out ? 'Cannonball knockout!' : 'Cannonball hit!', sub: data?.out ? `+${Number(data?.earned) || 0} GEMS EARNED` : `${Number(data?.gems) || 0} GEMS SPILLED`, at: performance.now() }
+            // The celebration belongs to the shooter. The creature that was fired is the victim, not the winner.
+            if (shotByYou) this.banner = { title: data?.out ? 'Cannonball knockout!' : 'Cannonball hit!', sub: data?.out ? `+${Number(data?.earned) || 0} GEMS EARNED` : `${Number(data?.gems) || 0} GEMS SPILLED`, at: performance.now() }
+            else if (flownByYou) this.addNotice(`${String(data?.by ?? 'Someone')} fired you into ${target}`)
             else this.addNotice(`${String(data?.by ?? 'Someone')} landed a cannonball hit on ${target}!`)
             return
         }
@@ -1095,6 +1100,7 @@ export class MultiplayerMode {
     }
 
     private trackKnockout(me: SyncedPlayer | undefined): void {
+        if (me && !this.isPractice) this.lifeRecord.observe(me.state === 'alive', Number(me.gems) || 0, performance.now())
         if (me && me.state !== 'alive') {
             if (this.knockedOutAt === null) this.knockedOutAt = performance.now()
         } else {
