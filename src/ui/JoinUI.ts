@@ -1,3 +1,4 @@
+import { requestedArenaRoom } from '../network/arenaLink';
 import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
 import { isGeneratedPlayerName } from '../core/PlayerName';
 import { NicknameField } from './NicknameField';
@@ -9,6 +10,7 @@ import './join.css';
 export type JoinDestination = 'play' | 'tutorial';
 
 export class JoinUI {
+    private readonly invited = Boolean(requestedArenaRoom());
     private readonly dialog = document.createElement('dialog');
     private readonly form: HTMLFormElement;
     private readonly name: HTMLInputElement;
@@ -30,6 +32,7 @@ export class JoinUI {
         this.dialog.setAttribute('aria-labelledby', 'join-title');
         this.dialog.innerHTML = `
             <h2 id="join-title">Ascend Avoid</h2>
+            ${this.invited ? '<p class="join-invite">You’re invited to a public arena.</p>' : ''}
             <form class="join-form">
                 <div class="join-name">
                     <label for="join-name">Public nickname</label>
@@ -121,7 +124,7 @@ export class JoinUI {
         this.touchHint.hidden = !this.touchLayout;
         this.mouse.checked = mouseControlEnabled();
         this.keyboard.checked = !this.mouse.checked;
-        this.play.textContent = returning ? 'Play' : 'Play now';
+        this.play.textContent = this.invited ? 'Join arena' : returning ? 'Play' : 'Play now';
         this.tutorial.hidden = returning;
         this.status.textContent = '';
         this.fitViewport();

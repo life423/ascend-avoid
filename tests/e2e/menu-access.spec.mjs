@@ -90,8 +90,9 @@ test('menu groups stay together with a full feed, narrow windows and enlarged te
     return {
       height: el.clientHeight, overflow: el.scrollWidth - el.clientWidth,
       scroll: el.scrollHeight - el.clientHeight, guideX: guide.left,
+      // At 200% text Firefox can report the same shared edge as 563.60002 and 563.59998.
       aligned: controls.every((b,i) => b.height >= 44 && b.width === controls[0].width &&
-        b.left === controls[0].left && (!i || controls[i-1].bottom <= b.top)),
+        b.left === controls[0].left && (!i || controls[i-1].bottom <= b.top + .001)),
       rows: new Set([...el.querySelector('.drawer-content').children].map(c => c.offsetTop)).size,
       feedScroll: el.querySelector('.activity-history').scrollHeight - box('.activity-history').height,
     };

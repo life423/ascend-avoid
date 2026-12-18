@@ -1,4 +1,15 @@
 import type { Room } from 'colyseus.js';
 
-// Keep the player list attached to the live public connection and out of private lessons.
-export const activeArena: { room: Room | null } = { room: null };
+// Only the current public connection may supply a player list or an invite.
+class ActiveArena extends EventTarget {
+    private current: Room | null = null;
+
+    get room(): Room | null { return this.current; }
+    set room(next: Room | null) {
+        if (next === this.current) return;
+        this.current = next;
+        this.dispatchEvent(new Event('change'));
+    }
+}
+
+export const activeArena = new ActiveArena();

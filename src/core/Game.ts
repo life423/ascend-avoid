@@ -253,7 +253,8 @@ export default class Game {
                     this.currentGameMode = new MultiplayerMode(this, { kind: 'practice', lesson, sequence, token: Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('') })
                     break
                 case 'multiplayer':
-                    this.currentGameMode = new MultiplayerMode(this)
+                    // A friend can try the tutorial before following the invitation.
+                    this.currentGameMode = new MultiplayerMode(this, { kind: 'play', roomId: requestedArenaRoom() })
                     break
                 case 'preview':
                     this.currentGameMode = new MultiplayerMode(this, { kind: 'play', preview: true, roomId: requestedArenaRoom() })

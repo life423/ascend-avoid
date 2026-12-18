@@ -4,7 +4,7 @@ export async function playFromEntry(page) {
     !!window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer());
   const entry = page.getByRole('dialog', { name: 'Ascend Avoid' });
   if (await entry.isVisible()) {
-    await entry.getByRole('button', { name: /^Play( now)?$/ }).click();
+    await entry.getByRole('button', { name: /^(Play( now)?|Join arena)$/ }).click();
     await entry.waitFor({ state: 'hidden' });
   }
   await page.waitForFunction(spawned);

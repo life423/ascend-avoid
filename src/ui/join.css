@@ -65,6 +65,7 @@ body:has(.join-dialog[open]) .hamburger-button {
     .join-dialog h2 { background-image: none; color: CanvasText; }
 }
 
+.join-invite { margin-bottom: 12px; font-weight: 650; color: var(--join-accent); }
 .join-form { display: grid; gap: 16px; }
 .join-name { display: grid; gap: 6px; }
 .join-name input { min-width: 0; }
