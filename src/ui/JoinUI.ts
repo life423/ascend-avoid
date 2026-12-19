@@ -1,3 +1,5 @@
+import { arenaHourMessage } from './arenaHour';
+import './arena-hour.css';
 import { requestedArenaRoom } from '../network/arenaLink';
 import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
 import { isGeneratedPlayerName } from '../core/PlayerName';
@@ -23,6 +25,10 @@ export class JoinUI {
     private readonly play: HTMLButtonElement;
     private readonly tutorial: HTMLButtonElement;
     private readonly status: HTMLParagraphElement;
+    private readonly arenaHour: HTMLDivElement;
+    private readonly arenaHourWhen: HTMLParagraphElement;
+    private readonly arenaHourDetail: HTMLParagraphElement;
+    private arenaHourTimer = 0;
     private readonly finePointer = window.matchMedia('(pointer: fine)');
     private readonly coarsePointer = window.matchMedia('(pointer: coarse)');
     private selectGeneratedName = false;
@@ -65,6 +71,10 @@ export class JoinUI {
                     <button type="submit" class="join-tutorial">Tutorial</button>
                 </div>
             </form>
+            <div class="join-arena-hour" hidden>
+                <p class="join-arena-hour-when"></p>
+                <p class="join-arena-hour-detail"></p>
+            </div>
             <p class="join-status" role="status"></p>
             <div class="join-links">
                 <button type="button" class="join-safety">Safe names</button>
@@ -87,6 +97,9 @@ export class JoinUI {
         this.play = element('.join-play');
         this.tutorial = element('.join-tutorial');
         this.status = element('.join-status');
+        this.arenaHour = element('.join-arena-hour');
+        this.arenaHourWhen = element('.join-arena-hour-when');
+        this.arenaHourDetail = element('.join-arena-hour-detail');
         element('.join-safety').addEventListener('click', () => openSafety(false));
         // Android browsers get the one-line banner once per visit; otherwise the website shows the small store
         // badge. The Android app itself shows neither. Both sit below Play, so the main button never moves
@@ -140,6 +153,9 @@ export class JoinUI {
         this.play.textContent = this.invited ? 'Join arena' : returning ? 'Play' : 'Play now';
         this.tutorial.hidden = returning;
         this.status.textContent = '';
+        this.showArenaHour();
+        // A quiet refresh so "on now" and "next" stay true while the screen is left open. Not a countdown.
+        this.arenaHourTimer = window.setInterval(this.showArenaHour, 60_000);
         this.fitViewport();
         this.dialog.showModal();
         (window.visualViewport ?? window).addEventListener('resize', this.fitViewport);
@@ -148,10 +164,24 @@ export class JoinUI {
 
     close(): void {
         if (!this.isOpen) return;
+        window.clearInterval(this.arenaHourTimer);
         this.dialog.close();
         (window.visualViewport ?? window).removeEventListener('resize', this.fitViewport);
         window.visualViewport?.removeEventListener('scroll', this.fitViewport);
     }
+
+    private showArenaHour = (): void => {
+        let message: ReturnType<typeof arenaHourMessage> = null;
+        try {
+            message = arenaHourMessage(new Date());
+        } catch {
+            // Without time-zone support, say nothing rather than show a wrong time.
+        }
+        this.arenaHour.hidden = !message;
+        if (!message) return;
+        this.arenaHourWhen.textContent = message.headline;
+        this.arenaHourDetail.textContent = message.detail;
+    };
 
     private fitViewport = (): void => {
         const viewport = window.visualViewport;
