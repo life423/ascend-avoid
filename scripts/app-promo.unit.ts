@@ -10,6 +10,6 @@ const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 assert.equal(promoAudience(chrome, 'https:'), 'android-web', 'Android browsers get the banner and card');
 assert.equal(promoAudience(webView, 'https:'), 'app', 'the Android app never advertises itself');
 assert.equal(promoAudience(desktop, 'https:'), 'web', 'desktop gets only the badge');
-assert.equal(promoAudience(iphone, 'https:'), 'web', 'iPhone gets only the badge');
+assert.equal(promoAudience(iphone, 'https:'), 'ios-web', 'iPhone sees no Google Play promotion');
 assert.equal(promoAudience(iphone, 'capacitor:'), 'app', 'a packaged client shows nothing');
 console.log('App promotion audience passed.');

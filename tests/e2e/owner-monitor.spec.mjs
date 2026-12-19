@@ -53,6 +53,7 @@ test('history and device registration are private, with protected login and no k
 });
 
 test('actual Play, owner room joining, rename and departure are counted without bots or public notification prompts', async ({ page, browser }, testInfo) => {
+  test.setTimeout(120_000); // may first wait out earlier specs' reconnect holds
   await login(page);
   const origin = new URL(testInfo.project.use.baseURL || process.env.E2E_URL).origin;
   const guestContext = await browser.newContext({ baseURL: origin });
@@ -69,6 +70,9 @@ test('actual Play, owner room joining, rename and departure are counted without 
         Notification.requestPermission = (...args) => { window.__notificationPrompts++; return original(...args); };
       }
     });
+    // Earlier specs' pages closed without a goodbye, so their creatures may still be held for a reconnect
+    // (up to 20 s once the server notices). Start from an empty arena.
+    await expect.poll(async () => (await snapshot(page)).online.arena, { timeout: 45000 }).toBe(0);
     const guest = await guestContext.newPage();
     const errors = []; guest.on('pageerror', error => errors.push(error.message));
     await guest.goto('/');
@@ -113,12 +117,15 @@ test('actual Play, owner room joining, rename and departure are counted without 
       await menu.getByRole('button', { name: 'Save', exact: true }).click();
     }
     await expect.poll(async () => (await snapshot(page)).active.find(session => session.id === joined.id)?.name).toBe(renamed);
-    await guestContext.close();
+    // about:blank can't run the init script's localStorage setup, so check for page errors before leaving.
+    expect(errors).toEqual([]);
+    // Leaving the page is a deliberate exit: the creature goes at once instead of waiting for a reconnect.
+    await guest.goto('about:blank');
     await expect.poll(async () => (await snapshot(page)).online.arena).toBe(0);
+    await guestContext.close();
     const departed = (await snapshot(page)).recent.find(session => session.id === joined.id);
     expect(departed.endedAt).toBeGreaterThanOrEqual(departed.startedAt);
     expect(departed.name).toBe(renamed);
-    expect(errors).toEqual([]);
   } finally {
     await guestContext.close();
     if (ownerGame) await ownerGame.close();

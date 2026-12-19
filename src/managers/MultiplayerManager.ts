@@ -9,7 +9,12 @@ import { activeArena } from '../network/activeArena';
 
 /** The server's answer when the arena to reconnect to no longer exists (Colyseus MATCHMAKE_INVALID_ROOM_ID) */
 const ARENA_CLOSED = 4212;
-/** How long after a drop the client keeps trying to take back its creature: the server's 20 s hold plus time to notice the drop */
+/**
+ * How long after the server was last heard from the client keeps trying to take back its creature: up to 20 s
+ * for the server to notice the drop (pings every 5 s, 3 misses) plus its 20 s hold. Measured from the last
+ * message, not from when the client notices, so an app that comes back after minutes in the background goes
+ * straight to a fresh creature instead of retrying a hold that has long expired.
+ */
 const RESUME_WINDOW_MS = 40_000;
 
 export type OnlineSession = { kind: 'play'; preview?: boolean; roomId?: string } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
@@ -18,8 +23,13 @@ export class MultiplayerManager {
     private generation = 0;
     private disposed = false;
     private reconnectionToken = '';
-    /** Until when (performance.now()) a dropped public arena may still be holding this player's creature */
+    /** Until when (Date.now()) a dropped public arena may still be holding this player's creature */
     private resumeUntil = 0;
+    /**
+     * When (Date.now()) the server last sent anything. Wall-clock time, because a sleeping phone can pause the
+     * monotonic clock that performance.now() follows, which would make a long-expired hold look fresh.
+     */
+    private lastHeard = 0;
     private client: Client | null = null;
     private room: Room | null = null;
     private eventBus: EventBus;
@@ -90,7 +100,7 @@ export class MultiplayerManager {
         // once it notices the drop (which can itself take a few pings), so keep asking until RESUME_WINDOW_MS
         // has passed. Only a closed arena, or the end of that window, sends the player to a fresh creature.
         const token = this.reconnectionToken;
-        if (token && performance.now() < this.resumeUntil) {
+        if (token && Date.now() < this.resumeUntil) {
             try {
                 const room = await client.reconnect(token);
                 if (room.name === GAME.ROOM_NAME) {
@@ -160,6 +170,8 @@ export class MultiplayerManager {
         window.removeEventListener(NAME_EVENT, this.onNameChange);
         window.addEventListener(NAME_EVENT, this.onNameChange);
         window.addEventListener(FAMILY_CHANGED, this.onNameChange);
+        window.removeEventListener('pagehide', this.onPageHide);
+        window.addEventListener('pagehide', this.onPageHide);
         if (!this.room) {
             console.error('❌ Cannot setup room handlers - no room instance');
             return;
@@ -179,8 +191,10 @@ export class MultiplayerManager {
         const display = (id?: string, name?: string) => name && this.session.kind === 'play' ? visibleName(id, name, id === room.sessionId) : name;
 
         // Handle state changes
+        this.lastHeard = Date.now();
         this.room.onStateChange((state) => {
             if (!current()) return;
+            this.lastHeard = Date.now();
             this.eventBus.emit(GameEvents.MULTIPLAYER_STATE_UPDATE, state);
         });
 
@@ -190,6 +204,7 @@ export class MultiplayerManager {
         });
 
         onMessage('pong', (data: { t: number }) => {
+            this.lastHeard = Date.now();
             const sample = performance.now() - Number(data?.t);
             if (!(sample >= 0 && sample < 5000)) return;
             this.roundTripMs = this.roundTripMs === 0 ? sample : this.roundTripMs * 0.7 + sample * 0.3;
@@ -241,7 +256,7 @@ export class MultiplayerManager {
             // nothing waits to be taken back.
             if (this.session.kind === 'play') {
                 if (code === 4000 || code === 4002) this.reconnectionToken = '';
-                else this.resumeUntil = performance.now() + RESUME_WINDOW_MS;
+                else this.resumeUntil = this.lastHeard + RESUME_WINDOW_MS;
             }
             this.eventBus.emit(GameEvents.MULTIPLAYER_DISCONNECTED, { code });
             this.client = null;
@@ -305,6 +320,7 @@ export class MultiplayerManager {
         if (activeArena.room === this.room) activeArena.room = null;
         window.removeEventListener(FAMILY_CHANGED, this.onNameChange);
         window.removeEventListener(NAME_EVENT, this.onNameChange);
+        window.removeEventListener('pagehide', this.onPageHide);
         this.stopPinging();
         if (this.room) {
             const old = this.room; this.room = null;
@@ -348,6 +364,18 @@ export class MultiplayerManager {
     }
 
     /** You picked a new name (in the drawer, say): everyone sees it right away */
+    /**
+     * Closing or reloading the page is a deliberate exit. Browsers close the socket with 1001, which the server
+     * cannot tell from a dropped connection, so say goodbye first: the creature leaves at once instead of
+     * waiting out the reconnect hold (and a reload doesn't leave a still twin behind). A page kept in the
+     * back/forward cache (persisted) may return, so it keeps the hold.
+     */
+    private onPageHide = (event: PageTransitionEvent): void => {
+        if (event.persisted || !this.room) return;
+        this.reconnectionToken = '';
+        void this.room.leave(true);
+    };
+
     private onNameChange = (event: Event): void => {
         const name = this.getPlayerName();
         if (safeNames() && event.type === NAME_EVENT) return;

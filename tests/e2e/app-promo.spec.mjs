@@ -29,10 +29,21 @@ test('Android browsers see the app banner once per visit, and closing it keeps i
   await expect(banner(page)).toHaveCount(0);
 });
 
-test('desktop and iPhone visitors see only the store badge', async ({ page }, info) => {
-  test.skip(!['Chrome (desktop)', 'iPhone (Safari)'].includes(info.project.name), 'website badge');
+test('desktop visitors see only the official store badge', async ({ page }, info) => {
+  test.skip(info.project.name !== 'Chrome (desktop)', 'website badge');
   await page.goto('/');
   await expect(badge(page)).toHaveAttribute('href', PLAY);
+  const art = badge(page).locator('img');
+  await expect(art).toHaveAttribute('src', '/badges/google-play-badge.png');
+  await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth)).toBe(646);
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test('iPhone visitors see no Google Play promotion', async ({ page }, info) => {
+  test.skip(info.project.name !== 'iPhone (Safari)', 'iPhone website');
+  await page.goto('/');
+  await expect(joinScreen(page)).toBeVisible();
+  await expect(badge(page)).toHaveCount(0);
   await expect(banner(page)).toHaveCount(0);
 });
 

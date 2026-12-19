@@ -390,8 +390,9 @@ async function roomLifecycle(): Promise<void> {
   room.onJoin(owner, { name: 'Drew' });
   assert.equal((await monitor.snapshot()).online.owner, 1);
   assert.equal(alerts.length, 2, 'authenticated owner joins do not create owner alerts');
-  room.onLeave(viewer);
-  room.onLeave(viewer);
+  // A deliberate exit (a dropped connection would first wait RECONNECT_SECONDS for the same device).
+  await room.onLeave(viewer, true);
+  await room.onLeave(viewer, true);
   assert.doesNotMatch(JSON.stringify(await monitor.snapshot()), /pilot@example|202-555/);
   assert.equal((await monitor.snapshot()).totals.departures, 1);
   const previewOnly = browserClient('preview-only');

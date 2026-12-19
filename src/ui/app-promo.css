@@ -3,21 +3,11 @@
 /* Badge: a compact dark store button for the website */
 .play-badge {
     display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 6px 14px 6px 10px;
-    border: 1px solid #a6a6a6;
     border-radius: 8px;
-    background: #000;
-    color: #fff;
-    text-decoration: none;
-    line-height: 1.05;
+    line-height: 0;
 }
-.play-badge .play-glyph { width: 22px; height: 22px; color: #94eee0; }
-.play-badge span { display: flex; flex-direction: column; font-size: 16px; font-weight: 600; letter-spacing: 0.01em; }
-.play-badge small { font-size: 9px; font-weight: 600; letter-spacing: 0.06em; }
-.play-badge:hover { border-color: #fff; }
+/* Google's official badge, shown as supplied: scaled only, never recoloured or cropped (the margin is built in) */
+.play-badge img { display: block; width: auto; height: 58px; }
 .play-badge:focus-visible, .app-banner :focus-visible, .app-card :focus-visible { outline: 2px solid #94eee0; outline-offset: 2px; }
 
 /* Banner: one line at the top of the entry dialog on Android browsers */

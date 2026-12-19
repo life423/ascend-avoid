@@ -48,10 +48,14 @@ function storeLink(className: string, label: string): HTMLAnchorElement {
     return link;
 }
 
-/** The small "Get it on Google Play" badge for the website (nothing inside the app) */
+/** Google's official "Get it on Google Play" badge artwork, unmodified (its transparent margin is part of the badge) */
+export const PLAY_BADGE_SRC = '/badges/google-play-badge.png';
+
+/** The small "Get it on Google Play" badge for the website (nothing inside the app, nothing on iPhone or iPad) */
 export function playBadge(): HTMLAnchorElement | null {
-    if (promoAudience() === 'app') return null;
-    const badge = storeLink('play-badge', `${playGlyph}<span><small>GET IT ON</small>Google Play</span>`);
+    const audience = promoAudience();
+    if (audience === 'app' || audience === 'ios-web') return null;
+    const badge = storeLink('play-badge', `<img src="${PLAY_BADGE_SRC}" alt="" width="646" height="250" decoding="async">`);
     badge.setAttribute('aria-label', 'Get Ascend Avoid on Google Play');
     return badge;
 }
