@@ -86,6 +86,6 @@ export class TutorialRoom extends GameRoom {
       try { await this.allowReconnection(client, 10); this.controller.connected = true; return; }
       catch { /* Expired reconnection is an ordinary departure. */ }
     }
-    super.onLeave(client, true);
+    this.leaveArena(client);
   }
 }

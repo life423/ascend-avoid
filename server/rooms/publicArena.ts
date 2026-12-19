@@ -8,6 +8,21 @@ const GROUP_WINDOW_MS = 350;
 const OVERFLOW_WINDOW_MS = 1800;
 
 type Listing = { clients: number; maxClients: number; locked: boolean };
+type RoomListing = Listing & { roomId: string; createdAt?: Date | string | number };
+
+/**
+ * Where an ordinary Play request sits down: the busiest arena with a free seat, so the few humans online
+ * end up together instead of spread over several arenas. An arena at NEARLY_FULL or more is used only when
+ * no other arena has room, which keeps its last seats for arena links and lets a group that just opened a
+ * new arena stay together.
+ */
+export function admissionTarget<T extends RoomListing>(rooms: T[]): T | undefined {
+  const time = (room: RoomListing) => new Date(room.createdAt ?? 0).getTime();
+  return rooms
+    .filter(room => !room.locked && room.clients < room.maxClients)
+    .sort((a, b) => Number(a.clients >= NEARLY_FULL) - Number(b.clients >= NEARLY_FULL)
+      || b.clients - a.clients || time(a) - time(b))[0];
+}
 
 /** Remaining delay is measured from Play, so new requests never restart the clock. */
 export function nextAdmission(rooms: Listing[], pending: number, elapsed: number): 'create' | 'joinOrCreate' | number {
@@ -32,7 +47,8 @@ export function nextAdmission(rooms: Listing[], pending: number, elapsed: number
  */
 export function registerPublicArena(server: Server, roomType: typeof GameRoom = GameRoom): void {
   const name = GAME.ROOM_NAME;
-  const handler = server.define(name, roomType).sortBy({ clients: 1, createdAt: 1 });
+  // admissionTarget picks the arena for ordinary Play; this order is only the fallback when that seat vanished.
+  const handler = server.define(name, roomType).sortBy({ clients: -1, createdAt: 1 });
 
   // The single-process matchmaker can start several asynchronous room creations
   // before the first listing is visible. Serialize just the seat decisions, never
@@ -81,6 +97,16 @@ export function registerPublicArena(server: Server, roomType: typeof GameRoom = 
         const rooms = await matchMaker.query({ name, private: false });
         if (cancelled || socket?.destroyed || matchMaker.isGracefullyShuttingDown) throw new Error('Play request closed');
         const decision = nextAdmission(rooms, pending, performance.now() - arrived);
+        if (decision === 'joinOrCreate') {
+          const target = admissionTarget(rooms);
+          if (target) {
+            try {
+              return await original.call(controller, 'joinById', target.roomId, options, auth);
+            } catch {
+              // The seat went to an arena link or the arena closed in the meantime: let Colyseus choose.
+            }
+          }
+        }
         if (typeof decision !== 'number') {
           return original.call(controller, decision, name, options, auth);
         }
