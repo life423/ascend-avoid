@@ -90,6 +90,9 @@ test('actual Play, owner room joining, rename and departure are counted without 
     expect(await guest.evaluate(() => window.__notificationPrompts)).toBe(0);
     expect(await guest.evaluate(async () => 'serviceWorker' in navigator ? (await navigator.serviceWorker.getRegistrations()).length : 0)).toBe(0);
     await expect.poll(() => page.locator('#arena-count').textContent(), { timeout: 12000 }).toBe('1');
+    // The dashboard refreshes every 5 s and may still show a creature an earlier spec left held for a reconnect,
+    // so wait until its join button points at this player's arena.
+    await expect(page.locator('#join-first')).toHaveAttribute('href', new RegExp(`[?&]room=${joined.roomId}$`), { timeout: 12000 });
     await page.screenshot({ path: testInfo.outputPath('owner-player-online.png'), animations: 'disabled' });
 
     const [popup] = await Promise.all([
