@@ -9,6 +9,8 @@ import { activeArena } from '../network/activeArena';
 
 /** The server's answer when the arena to reconnect to no longer exists (Colyseus MATCHMAKE_INVALID_ROOM_ID) */
 const ARENA_CLOSED = 4212;
+/** A WebSocket close code the server treats as leaving on purpose (Colyseus WS_CLOSE_CONSENTED) */
+const CONSENTED_CLOSE = 4000;
 /**
  * How long after the server was last heard from the client keeps trying to take back its creature: up to 20 s
  * for the server to notice the drop (pings every 5 s, 3 misses) plus its 20 s hold. Measured from the last
@@ -367,13 +369,17 @@ export class MultiplayerManager {
     /**
      * Closing or reloading the page is a deliberate exit. Browsers close the socket with 1001, which the server
      * cannot tell from a dropped connection, so say goodbye first: the creature leaves at once instead of
-     * waiting out the reconnect hold (and a reload doesn't leave a still twin behind). A page kept in the
-     * back/forward cache (persisted) may return, so it keeps the hold.
+     * waiting out the reconnect hold (and a reload doesn't leave a still twin behind). This also covers pages
+     * entering the back/forward cache: browsers close their sockets anyway, so there is nothing to keep.
+     * The goodbye message and a consented close (4000) both tell the server; whichever arrives first counts,
+     * so a page torn down before the server answers is still a deliberate exit.
      */
-    private onPageHide = (event: PageTransitionEvent): void => {
-        if (event.persisted || !this.room) return;
+    private onPageHide = (): void => {
+        const room = this.room;
+        if (!room) return;
         this.reconnectionToken = '';
-        void this.room.leave(true);
+        void room.leave(true);
+        try { room.connection.close(CONSENTED_CLOSE, 'page closed'); } catch { /* already closed */ }
     };
 
     private onNameChange = (event: Event): void => {
