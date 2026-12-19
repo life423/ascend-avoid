@@ -1,5 +1,6 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { visibleName } from '../core/NameSafety'
+import { describeLife } from '../core/LifeRecord'
 import { WORLD } from '../../server/constants/gameConstants'
 import { COMPACT, FONT, GOLD, drawCrown, hudPanel, roundedRect } from './style'
 import { JOIN_NOTICE_MS } from './shared'
@@ -262,11 +263,13 @@ export function drawKnockedOut(mode: MultiplayerMode, ctx: CanvasRenderingContex
         if (cause.how === 'burnup') title = 'Burned up in flight'
         if (cause.how === 'blackhole') title = 'Shot into a black hole'
     }
-    drawMessage(mode, ctx, canvas, title, seconds > 0 ? `Back in ${seconds}` : 'Finding clear space…')
+    const life = mode.lifeRecord.last
+    const summary = life ? describeLife(life) : null
+    drawMessage(mode, ctx, canvas, title, seconds > 0 ? `Back in ${seconds}` : 'Finding clear space…', summary ? [summary.line, summary.best] : [], life?.newBest ?? false)
 }
 
 /** Dim the screen and show a centered title and subtitle */
-export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, title: string, subtitle: string) : void {
+export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, title: string, subtitle: string, details: string[] = [], highlightLast = false) : void {
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = 'rgba(5, 12, 24, 0.55)'
@@ -286,6 +289,14 @@ export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
     ctx.font = `500 ${Math.max(13, Math.round(canvas.height * 0.03))}px ${FONT}`
     ctx.fillText(subtitle, canvas.width / 2, canvas.height * 0.55, canvas.width * 0.9)
+    // Optional lines under the countdown: how that life went, then the best on this device
+    const detailSize = Math.max(13, Math.round(canvas.height * 0.026))
+    details.forEach((line, index) => {
+        const last = index === details.length - 1
+        ctx.fillStyle = highlightLast && last ? GOLD : 'rgba(255, 255, 255, 0.7)'
+        ctx.font = `${highlightLast && last ? 700 : 500} ${detailSize}px ${FONT}`
+        ctx.fillText(line, canvas.width / 2, canvas.height * 0.55 + detailSize * 1.9 * (index + 1), canvas.width * 0.9)
+    })
     ctx.restore()
 }
 

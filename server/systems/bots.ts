@@ -2,7 +2,7 @@ import type { Direction } from "../game/movement.js";
 import { deployWeapon } from "./weapons.js";
 import type { GameState } from "../schema/GameState.js";
 import { PlayerSchema } from "../schema/PlayerSchema.js";
-import { BotBrain } from "../game/bots.js";
+import { BotBrain, pickBotSkill } from "../game/bots.js";
 import { CANNON, EXHALE, GAME_CONSTANTS } from "../constants/gameConstants.js";
 import { cannonImpactSpeed, launchSpeed } from "../game/cannon.js";
 import { botShotView, botShotVisible, cannonTargetAppeal, leaderShotOpportunity } from '../game/botAim.js';
@@ -36,6 +36,7 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
   const cx = bot.x + bot.width / 2;
   const cy = bot.y + bot.height / 2;
   if (bot.gulping) {
+    brain?.noteCatch(bot.gulping, now);
     if (!bot.stunned) botFire(state, bot, cx, cy, now);
     return;
   }
@@ -91,7 +92,8 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     const primary = bot.stealingFrom ? state.players.get(bot.stealingFrom) : undefined;
     const held = [primary, brain?.victim, state.players.get(bot.latchTarget)].find(other => other && botPreyAvailable(state, bot, other, now) && stealWeight(state, bot, other) > 0);
     if (held) {
-      bot.aimAt(held.x + held.width / 2 - cx, held.y + held.height / 2 - cy);
+      const aim = brain ? brain.inhaleAim(held.sessionId, held.x + held.width / 2 - cx, held.y + held.height / 2 - cy, now) : { x: held.x + held.width / 2 - cx, y: held.y + held.height / 2 - cy };
+      bot.aimAt(aim.x, aim.y);
       bot.inhaleIdleSince = 0;
     } else if (primary && !botPreyAvailable(state, bot, primary, now)) {
       bot.stopInhale(now); bot.inhaleIdleSince = 0;
@@ -104,29 +106,32 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     return;
   }
   if (Math.random() > 0.12) return;
+  // A satisfied bot leaves small creatures alone, even ones that wander into its mouth (rivals near its size are still fair game)
+  const gorged = brain?.isContent(bot, state) ?? false;
   const reach = INHALE.REACH + bot.width * INHALE.REACH_PER_SIZE;
-  let want: { x: number; y: number } | null = null;
+  let want: { x: number; y: number; id?: string } | null = null;
   let nearest = reach;
   let captureAppeal = 0;
   // An injured rival cannot counter-inhale. Exploit that finite real opening before collecting ammo.
   state.players.forEach(other => {
-    if (!botPreyAvailable(state, bot, other, now) || !injuryVulnerable(state, other) || other.gems < 1 || robbersOf(state, other.sessionId) >= BOTS.MAX_ROBBERS) return;
+    if ((gorged && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) || !botPreyAvailable(state, bot, other, now) || !injuryVulnerable(state, other) || other.gems < 1 || robbersOf(state, other.sessionId) >= BOTS.MAX_ROBBERS) return;
     const ox = other.x + other.width / 2, oy = other.y + other.height / 2, d = Math.hypot(ox - cx, oy - cy);
     if (d - other.width / 2 > reach + bot.width * .3) return;
     const appeal = (other.gems + 2) / (d + 60);
-    if (appeal > captureAppeal) { captureAppeal = appeal; want = { x: ox, y: oy }; }
+    if (appeal > captureAppeal) { captureAppeal = appeal; want = { x: ox, y: oy, id: other.sessionId }; }
   });
   const injuredOpening = want !== null;
   state.players.forEach((other) => {
     if (injuredOpening) return;
     if (!botPreyAvailable(state, bot, other, now) || other.width * INHALE.EAT_RATIO > bot.width) return;
+    if (gorged && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) return;
     if (robbersOf(state, other.sessionId) >= BOTS.MAX_ROBBERS) return;
     const d = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy);
     const appeal = (other.gems + 2) / (d + 60);
     if (d < reach && appeal > captureAppeal) {
       captureAppeal = appeal;
       nearest = d;
-      want = { x: other.x + other.width / 2, y: other.y + other.height / 2 };
+      want = { x: other.x + other.width / 2, y: other.y + other.height / 2, id: other.sessionId };
     }
   });
   state.bombs.forEach((bomb) => {
@@ -137,12 +142,13 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
       want = { x: bomb.x, y: bomb.y };
     }
   });
-  const goal = want as { x: number; y: number } | null;
+  const goal = want as { x: number; y: number; id?: string } | null;
   if (!goal) return;
   // As long as its breath lasts (it lets go once nobody is in its inhale)
   bot.inhaleIdleSince = 0;
   bot.startInhale(now, INHALE.MAX_MS);
-  bot.aimAt(goal.x - cx, goal.y - cy);
+  const aim = brain && goal.id ? brain.inhaleAim(goal.id, goal.x - cx, goal.y - cy, now) : { x: goal.x - cx, y: goal.y - cy };
+  bot.aimAt(aim.x, aim.y);
 }
 
 /** How many creatures are robbing this one right now */
@@ -188,7 +194,7 @@ function addBot(state: GameState, now: number) : void {
   bot.name = free.length > 0 ? free[Math.floor(Math.random() * free.length)] : `Bot ${state.nextBotId}`;
   bot.isBot = true;
   state.players.set(id, bot);
-  state.brains.set(id, new BotBrain());
+  state.brains.set(id, new BotBrain(pickBotSkill(state)));
   state.spawn(bot, now);
 }
 

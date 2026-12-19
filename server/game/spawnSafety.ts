@@ -9,6 +9,11 @@ import { arenaContains } from './arenaBoundary.js';
 import { airflowQuality } from './airflow.js';
 import { canCatch } from './cannon.js';
 export const SPAWN_RETRY_MS = 250;
+/** Beyond half a newborn's view: how far in from the wall the crowded-arena search stays */
+export const SPAWN_EDGE_EXTRA = 120;
+/** A spawn that has waited this long accepts the least clearance below (it still keeps two exits and stays off the wall) */
+export const SPAWN_RELAX_MS = 3000;
+export const SPAWN_MIN_CLEARANCE_SHARE = 0.4;
 const ESCAPE_DISTANCE = 180;
 const OPENING = {
   GEM_RANGE: 260,
@@ -100,7 +105,7 @@ function preferOpeningCandidate(state: GameState, player: PlayerSchema, safest: 
   return best;
 }
 
-export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpening = false): {
+export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpening = false, waitedMs = 0): {
   x: number;
   y: number;
 } | null {
@@ -122,17 +127,22 @@ export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpenin
   for (let row = 0; row < 5; row++)
     for (let col = 0; col < 5; col++)
       add(mx + col / 4 * (state.worldWidth - size - 2 * mx), my + row / 4 * (state.worldHeight - size - 2 * my));
+  // Full clearance at first; after a few crowded retries, accept a little less rather than leave someone waiting
+  const clearance = WORLD.SPAWN_CLEARANCE * Math.max(SPAWN_MIN_CLEARANCE_SHARE, 1 - Math.max(0, waitedMs) / SPAWN_RELAX_MS * (1 - SPAWN_MIN_CLEARANCE_SHARE));
   const safest = () => {
     candidates.sort((a, b) => b.score - a.score);
-    return candidates.find(p => p.score >= WORLD.SPAWN_CLEARANCE && hasEscapeRoutes(state, player, p.x, p.y)) ?? null;
+    return candidates.find(p => p.score >= clearance && hasEscapeRoutes(state, player, p.x, p.y)) ?? null;
   };
   let best = safest();
   if (!best) {
-    // The camera already supports off-centre boundary views. Expand the search, keeping two exits.
-    const margin = 60;
+    // A crowded interior: search a denser grid, still far enough in that the camera can keep the
+    // creature near the middle of a phone screen and clear of the touch controls at the edges.
+    // Never fall back to the arena wall; with no clear spot, wait a moment and try again.
+    const mxWide = Math.min(viewShort(size) / 2 + SPAWN_EDGE_EXTRA, (state.worldWidth - size) / 3);
+    const myWide = Math.min(viewShort(size) / 2 + SPAWN_EDGE_EXTRA, (state.worldHeight - size) / 3);
     for (let row = 0; row < 7; row++)
       for (let col = 0; col < 7; col++)
-        add(margin + col / 6 * (state.worldWidth - size - 2 * margin), margin + row / 6 * (state.worldHeight - size - 2 * margin));
+        add(mxWide + col / 6 * (state.worldWidth - size - 2 * mxWide), myWide + row / 6 * (state.worldHeight - size - 2 * myWide));
     best = safest();
   }
   if (best && preferOpening) best = preferOpeningCandidate(state, player, best, candidates);
