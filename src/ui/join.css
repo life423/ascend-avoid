@@ -208,4 +208,4 @@ body:has(.join-dialog[open]) .hamburger-button {
 
 .join-store { display: flex; justify-content: center; margin: 4px 0 8px; }
 .join-compact .join-store { display: none; }
-.join-compact .app-banner { margin-bottom: 8px; padding-block: 4px; }
+.join-compact .app-banner { margin-block: 4px 8px; padding-block: 4px; }

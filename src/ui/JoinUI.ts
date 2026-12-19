@@ -89,10 +89,11 @@ export class JoinUI {
         this.status = element('.join-status');
         element('.join-safety').addEventListener('click', () => openSafety(false));
         // Android browsers get the one-line banner once per visit; otherwise the website shows the small store
-        // badge. The Android app itself shows neither.
+        // badge. The Android app itself shows neither. Both sit below Play, so the main button never moves
+        // because of a promotion.
         const banner = promoAudience() === 'android-web' ? appBanner() : null;
         const badge = banner ? null : playBadge();
-        if (banner) element('#join-title').after(banner);
+        if (banner) element('.join-links').after(banner);
         if (badge) {
             const store = document.createElement('p');
             store.className = 'join-store';
