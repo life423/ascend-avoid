@@ -119,9 +119,12 @@ test('actual Play, owner room joining, rename and departure are counted without 
     await expect.poll(async () => (await snapshot(page)).active.find(session => session.id === joined.id)?.name).toBe(renamed);
     // about:blank can't run the init script's localStorage setup, so check for page errors before leaving.
     expect(errors).toEqual([]);
-    // Leaving the page is a deliberate exit: the creature goes at once instead of waiting for a reconnect.
+    // Leaving the page is a deliberate exit: Chromium sends the pagehide goodbye, so the creature goes at once.
+    // In Firefox CI the goodbye doesn't reach the server before navigation closes the socket, so there it counts as
+    // a dropped connection and the creature is held for the reconnect window before the departure is recorded.
     await guest.goto('about:blank');
-    await expect.poll(async () => (await snapshot(page)).online.arena).toBe(0);
+    const departure = guest.context().browser()?.browserType().name() === 'firefox' ? 45000 : 5000;
+    await expect.poll(async () => (await snapshot(page)).online.arena, { timeout: departure }).toBe(0);
     await guestContext.close();
     const departed = (await snapshot(page)).recent.find(session => session.id === joined.id);
     expect(departed.endedAt).toBeGreaterThanOrEqual(departed.startedAt);
