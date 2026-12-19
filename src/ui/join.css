@@ -205,3 +205,7 @@ body:has(.join-dialog[open]) .hamburger-button {
     .join-compact .join-links, .join-compact .join-terms { display: inline-flex; align-items: center; }
     .join-compact .join-terms { margin-left: 12px; white-space: nowrap; }
 }
+
+.join-store { display: flex; justify-content: center; margin: 4px 0 8px; }
+.join-compact .join-store { display: none; }
+.join-compact .app-banner { margin-block: 4px 8px; padding-block: 4px; }

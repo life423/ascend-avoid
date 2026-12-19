@@ -5,7 +5,7 @@ import { Server, matchMaker } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { GAME } from '../constants/gameConstants.js';
 import { GameRoom } from '../rooms/GameRoom.js';
-import { nextAdmission, registerPublicArena } from '../rooms/publicArena.js';
+import { admissionTarget, nextAdmission, registerPublicArena } from '../rooms/publicArena.js';
 
 const room = (clients: number) => ({ clients, locked: clients === 30, maxClients: 30 });
 assert.equal(nextAdmission([], 1, 0), 'joinOrCreate', 'first human starts immediately');
@@ -18,6 +18,15 @@ assert.equal(nextAdmission([room(30)], 1, 1500), 300);
 assert.equal(nextAdmission([room(30)], 1, 1800), 'joinOrCreate', 'the wait is bounded');
 assert.equal(nextAdmission([room(30)], 2, 5), 'joinOrCreate', 'a pair can start now');
 assert.equal(nextAdmission([room(29)], 1, 600), 'joinOrCreate', 'a freed seat ends the overflow wait');
+
+const listing = (roomId: string, clients: number, createdAt = 0) => ({ ...room(clients), roomId, createdAt });
+assert.equal(admissionTarget([listing('quiet', 2), listing('busy', 9), listing('mid', 5)])?.roomId, 'busy',
+  'humans join the busiest arena with space, not the emptiest');
+assert.equal(admissionTarget([listing('late', 9, 2), listing('early', 9, 1)])?.roomId, 'early', 'ties go to the older arena');
+assert.equal(admissionTarget([listing('nearly', 26), listing('group', 3)])?.roomId, 'group',
+  'a nearly full arena keeps its last seats while another has room');
+assert.equal(admissionTarget([listing('full', 30), listing('nearly', 27)])?.roomId, 'nearly', 'nearly full still beats none');
+assert.equal(admissionTarget([listing('full', 30)]), undefined, 'no free seat means a new arena');
 
 // Exercise real Colyseus reservations without consuming them over WebSockets.
 // The multiplayer suite covers connected players, bots, links and departures.

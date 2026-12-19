@@ -23,6 +23,9 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
  * change, so at most a couple of hundred messages a second on a 120 Hz screen; anything past this
  * budget is dropped, and a client that keeps flooding is disconnected.
  */
+/** How long a dropped player's creature waits for the same device to come back */
+export const RECONNECT_SECONDS = 20;
+
 const MESSAGE_BUDGET = { PER_SECOND: 300, BURST: 400, KICK_AFTER_DROPPED: 1500, KICK_WINDOW_MS: 5000 } as const;
 
 /** What a client may send when joining; anything else is ignored */
@@ -423,7 +426,31 @@ export class GameRoom extends Room<GameState> {
     logger.info(`${player.name} joined room ${this.roomId} (${this.state.players.size} players)`);
   }
 
-  onLeave(client: Client, _consented?: boolean): void | Promise<void> {
+  /**
+   * A dropped connection (a lift, a Wi-Fi to mobile handoff, a backgrounded app) keeps the creature in the
+   * arena for a short while so the same device can come back to it. Meanwhile it stops steering and stays
+   * exactly as exposed as any other creature that holds still: no shield, no freeze, nothing a bot lacks.
+   * Leaving on purpose, a kick for flooding, or a room that is closing removes the creature at once.
+   */
+  async onLeave(client: Client, consented = false): Promise<void> {
+    const player = this.state.players.get(client.sessionId);
+    const kicked = this.messageBudgets.get(client.sessionId)?.kicked === true;
+    if (!consented && !kicked && player && RECONNECT_SECONDS > 0) {
+      player.stopInhale(); player.steer(0, 0); player.aimAt(0, 0);
+      try {
+        await this.allowReconnection(client, RECONNECT_SECONDS);
+        // The new connection starts with a fresh message budget; the creature is exactly where it was left.
+        this.messageBudgets.delete(client.sessionId);
+        logger.info(`${player.name} reconnected to room ${this.roomId}`);
+        return;
+      } catch {
+        // The window ran out (or the room is closing): an ordinary departure.
+      }
+    }
+    this.leaveArena(client);
+  }
+
+  protected leaveArena(client: Client): void {
     this.messageBudgets.delete(client.sessionId);
     this.reports.delete(client.sessionId);
     this.presenceMonitor.end(this.roomId, client.sessionId);
