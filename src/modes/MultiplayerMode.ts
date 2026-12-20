@@ -26,6 +26,7 @@ import { COMPACT, GOLD } from '../render/style'
 import { View } from '../render/shared'
 import { LifeRecord } from '../core/LifeRecord'
 import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
+import { GemHint } from '../render/gemHint'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { clearIncoming, drawIncoming, noteIncomingLaunch } from '../render/incoming'
@@ -214,6 +215,8 @@ export class MultiplayerMode {
     theftParticles: { from: string; to: string; at: number; angle: number; flight: number; power: number }[] = []
     pickups: { amount: number; at: number }[] = []
     private shakeUntil = 0
+    /** First-life hint to chase gems, until you hold a few (see GemHint) */
+    private readonly gemHint = new GemHint()
     /** Gems shown in the header (as Score), and the most you've held this visit (as High Score) */
     private shownGems = -1
     private bestGems = 0
@@ -761,6 +764,9 @@ export class MultiplayerMode {
                 drawTrafficChip(this, ctx, canvas, state, timestamp)
                 drawBanner(this, ctx, canvas)
                 drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
+                this.gemHint.observe(me)
+                if (me && this.gemHint.active && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && !this.game.joinUI?.isOpen)
+                    this.gemHint.draw(ctx, canvas, view, state, me, this.predicted ?? me, this.cssScale, timestamp, 1)
             }
             const loaded = Boolean(me?.gulping)
             if (loaded && !this.wasLoaded) sound.play('ready')
