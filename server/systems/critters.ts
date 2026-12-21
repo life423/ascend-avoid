@@ -6,7 +6,7 @@ import { constrainArenaPoint } from "../game/arenaBoundary.js";
 import { gemClearOfHoles } from "../game/arenaPlacement.js";
 import { sprayGems } from "./gems.js";
 
-const { CRITTERS, GEMS, PLAYER_STATE } = GAME_CONSTANTS;
+const { CRITTERS, GEMS, INHALE, PLAYER_STATE } = GAME_CONSTANTS;
 
 /** How far (0..1) along the segment a→b first comes within radius of c, or Infinity if it never does. */
 export function sweepAlong(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, radius: number): number {
@@ -59,8 +59,8 @@ export function inhaleCritters(state: GameState, eater: PlayerSchema, mouthX: nu
   for (const critter of state.critters) {
     if (critter.heldBy || critter.respawnAt || critter.flying || eater.mouth) continue;
     const d = inCone(critter.x, critter.y);
-    if (d < 0) continue;
-    if (d <= eater.width * 0.35 + critter.radius) {
+    if (d < 0 && !touchingFront(eater, critter)) continue;
+    if (d < 0 || d <= eater.width * 0.35 + critter.radius) {
       critter.hold(eater.sessionId);
       eater.mouth = "critter";
       return;
@@ -68,6 +68,15 @@ export function inhaleCritters(state: GameState, eater: PlayerSchema, mouthX: nu
     const step = Math.min(d, CRITTERS.PULL * deltaTime);
     critter.place(critter.x + ((mouthX - critter.x) / d) * step, critter.y + ((mouthY - critter.y) / d) * step);
   }
+}
+
+/** A critter touching your front (the same contact rule that catches creatures) is caught with no aiming. */
+function touchingFront(eater: PlayerSchema, critter: CritterSchema): boolean {
+  const dx = critter.x - (eater.x + eater.width / 2), dy = critter.y - (eater.y + eater.height / 2);
+  const d = Math.hypot(dx, dy);
+  if (d > eater.width / 2 + critter.radius + INHALE.CONTACT_GAP) return false;
+  if (d < 1) return true;
+  return (dx * Math.cos(eater.facing) + dy * Math.sin(eater.facing)) / d >= Math.cos((INHALE.CONTACT_ARC * Math.PI) / 180);
 }
 
 /** Spit the held critter along (dx, dy). Returns false when the mouth holds no critter. */

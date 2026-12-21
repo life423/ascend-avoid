@@ -53,7 +53,7 @@ for(const kind of weaponKinds) {
   assert.equal([...s.gems.values()].reduce((n,g)=>n+g.value,0),25,'unclaimable rewards still conserve value');
 }
 {
-  const {s}=world();initializeWeaponSets(s);
+  const {s}=world();initializeWeaponSets(s,9); // the full fleet with repeats
   const all=allWeapons(s);assert.equal(all.filter(w=>w.kind==='pinwheel').length,2);assert.equal(all.filter(w=>w.kind==='pulsar').length,2);
   for(const w of all.filter(w=>w.kind==='pinwheel'||w.kind==='pulsar'))assert(Math.hypot(w.spawnX-s.worldWidth/2,w.spawnY-s.worldHeight/2)<450,'classic weapons retain central spawn areas');
   for(const gems of [40,100,1000,10000]) {

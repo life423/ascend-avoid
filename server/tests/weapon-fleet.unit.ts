@@ -11,9 +11,13 @@ function setup() {
   const s = new GameState(0); s.botFill = 0; s.weaponsOn = true; s.time = 1000;
   const a = s.addPlayer('a', 'Builder', NOW), b = s.addPlayer('b', 'Rival', NOW);
   for (const p of [a, b]) { p.spawnProtected = false; p.placeAt(100, 100); }
-  initializeWeaponSets(s);
+  initializeWeaponSets(s, 9); // the full fleet with repeats, so contested duplicates stay covered
   for (const w of allWeapons(s)) spawnWeapon(s, w.spawnX, w.spawnY, w.kind, w);
   return { s, a, b, builds: allWeapons(s) };
+}
+{
+  const s = new GameState(); initializeWeaponSets(s);
+  assert.equal(allWeapons(s).length, WEAPON_FLEET.SETS); assert.equal(new Set(allWeapons(s).map(w => w.kind)).size, 6, 'the live arena keeps one set of every recipe');
 }
 {
   const { s, a, b, builds } = setup();

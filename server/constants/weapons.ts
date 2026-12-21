@@ -57,7 +57,7 @@ export const WEAPON_RECIPES = {
 } as const;
 export type WeaponKind = keyof typeof WEAPON_RECIPES;
 
-export const WEAPON_FLEET = { SETS: 9, PARTS_INTERVAL_MS: 12000, ORBIT_RESPAWN_MS: 35000, CLAIM_PULSE_MS: 900, ORBIT_MS: 26000, ORBIT_ENTRY_MS: 1800, ION_RANGE: 560, ION_PERIOD_MS: 1800, ION_WARNING_MS: 600, ION_FIRE_MS: 500 } as const;
+export const WEAPON_FLEET = { SETS: 6, PARTS_INTERVAL_MS: 12000, ORBIT_RESPAWN_MS: 35000, CLAIM_PULSE_MS: 900, ORBIT_MS: 26000, ORBIT_ENTRY_MS: 1800, ION_RANGE: 560, ION_PERIOD_MS: 1800, ION_WARNING_MS: 600, ION_FIRE_MS: 500 } as const;
 
 /** Visible launch/approach, shared by every builder and target; damage itself is unchanged. */
 export const WEAPON_SHOTS = {
