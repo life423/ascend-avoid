@@ -240,7 +240,8 @@ export class MultiplayerManager {
             nextAt: Number(data?.nextAt) || 0,
             standings: (Array.isArray(data?.standings) ? data.standings : []).map(entry => {
                 const id = String(entry?.id ?? '')
-                return { id, name: display(id, String(entry?.name ?? 'Someone')) ?? 'Someone', gems: Math.max(0, Number(entry?.gems) || 0) }
+                // Names stay raw here: the results card filters them every frame, so a later visibility change applies at once
+                return { id, name: String(entry?.name ?? 'Someone'), gems: Math.max(0, Number(entry?.gems) || 0) }
             }),
         }));
         onMessage('roundStart', (data: { round?: unknown }) => this.eventBus.emit('multiplayer:roundStart', { round: Number(data?.round) || 0 }));

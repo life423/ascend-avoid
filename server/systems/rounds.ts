@@ -1,4 +1,4 @@
-import { PLAYER_STATE, ROUND } from '../constants/gameConstants.js';
+import { PLAYER_STATE, ROUND, SURGE } from '../constants/gameConstants.js';
 import type { GameState } from '../schema/GameState.js';
 import { resetWeaponsForRound } from './weapons.js';
 import { dropRelic, enableRelic } from './relic.js';
@@ -82,7 +82,13 @@ function resetArena(state: GameState, now: number): void {
   state.jackpotOn = false;
   state.jackpotHolder = '';
   state.jackpotProgress = 0;
+  // A field gem riding through a turbine is still counted in the field: uncount it, or the field slowly thins
+  state.flights.forEach(flight => { if (flight.counted) state.fieldGems = Math.max(0, state.fieldGems - 1); });
   state.flights.clear();
+  // A surge in progress ends too (its shower and jackpot would otherwise land during the pause); the next comes on its opening delay
+  state.surgePhase = 'waiting';
+  state.surgeAt = state.time + ROUND.RESULTS_MS + SURGE.FIRST_MS;
+  state.surgeJackpotDropped = false;
   state.gustWaves.clear();
   resetWeaponsForRound(state, ROUND.RESULTS_MS);
   for (const player of state.players.values()) dropRelic(state, player.sessionId);

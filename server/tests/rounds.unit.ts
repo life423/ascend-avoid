@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { GameState } from '../schema/GameState.js';
 import { ROUND, WORLD } from '../constants/gameConstants.js';
-import { enableRounds, roundSlotEnd, type RoundOver } from '../systems/rounds.js';
+import { enableRounds, endRound, roundSlotEnd, type RoundOver } from '../systems/rounds.js';
 import { initializeWeaponSets } from '../systems/weapons.js';
 import { allWeapons } from '../game/weaponKit.js';
 import { enableRelic } from '../systems/relic.js';
@@ -145,6 +145,30 @@ function liveArena(now: number) {
   assert.equal(s.roundPhase, 'results');
   const late = s.addPlayer('late', 'Late', now);
   if (late.state === 'alive') assert(late.protectionEndsAt >= now + (s.roundEndsAt - s.time), `a new arrival is protected until play resumes (${late.protectionEndsAt - now} vs ${s.roundEndsAt - s.time})`);
+}
+
+{
+  // Field gems inside a turbine and a surge in progress don't survive into the pause
+  let now = NOON;
+  const { s } = liveArena(now);
+  s.addPlayer('p', 'P', now);
+  now += 50; s.update(0.05, now);
+  const turbine = s.turbines.at(0) ?? (s.placeTurbine(1000, 1000, 0, true), s.turbines.at(0));
+  assert(turbine);
+  const field = s.fieldGems;
+  s.addFlight(turbine, '', turbine.x, turbine.y, 1, true, turbine.x, turbine.y);
+  s.addFlight(turbine, '', turbine.x, turbine.y, 1, false, turbine.x, turbine.y);
+  const added = [...s.flights.keys()];
+  s.surgePhase = 'active'; s.surgeAt = s.time + 20_000; s.surgeShowerAt = s.time; s.surgeX = s.surgeY = 2100;
+  endRound(s, now);
+  assert.equal(s.roundPhase, 'results');
+  assert.equal(s.fieldGems, field - 1, 'a counted gem lost with its turbine flight is uncounted from the field');
+  assert(added.every(id => !s.flights.has(id)), 'flights in progress at the buzzer are cleared');
+  assert.equal(s.surgePhase, 'waiting', 'a surge in progress ends at the buzzer');
+  assert(s.surgeAt >= s.roundEndsAt, 'the next surge waits for the new round');
+  for (let i = 0; i < 20 * 6; i++) { now += 50; s.update(0.05, now); }
+  assert.equal(s.jackpotOn, false, 'no jackpot lands during the pause');
+  assert([...s.players.values()].every(p => p.gems === 0), 'nobody gains gems during the pause');
 }
 
 console.log('rounds: ok');

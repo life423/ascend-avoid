@@ -1,6 +1,7 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
 import { COMPACT, FONT, GOLD, drawCrown, roundedRect } from './style'
+import { visibleName } from '../core/NameSafety'
 import { clockText, resultLines } from '../ui/roundText'
 
 export type { RoundResultView } from '../ui/roundText'
@@ -80,7 +81,9 @@ export function drawRoundGo(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
 /** The results pause: who won, the podium, where you finished, and the countdown to the next round */
 export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, state: SyncedGameState, timestamp: number, localId: string | null): void {
     if (!state.roundsOn || state.roundPhase !== 'results') return
-    const result = mode.roundResult && mode.roundResult.nextAt === state.roundEndsAt ? mode.roundResult : null
+    const cached = mode.roundResult && mode.roundResult.nextAt === state.roundEndsAt ? mode.roundResult : null
+    // Filtered every frame like the leaderboard, so safe names or a newly hidden name apply immediately
+    const result = cached && { ...cached, standings: cached.standings.map(entry => ({ ...entry, name: visibleName(entry.id, entry.name, entry.id === localId) })) }
     const lines = resultLines(result, localId)
     const seconds = Math.max(1, Math.ceil((state.roundEndsAt - mode.worldNow(state, timestamp)) / 1000))
     const w = canvas.width, h = canvas.height

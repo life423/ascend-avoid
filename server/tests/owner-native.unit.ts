@@ -47,7 +47,7 @@ class Sender implements NativeSender {
 }
 function webKeys() {
   const ecdh = createECDH('prime256v1'); ecdh.generateKeys();
-  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: ecdh.getPrivateKey().toString('base64url') };
+  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: Buffer.from(ecdh.getPrivateKey().toString('hex').padStart(64, '0'), 'hex').toString('base64url') }; // getPrivateKey drops a leading zero byte about 1 run in 256
 }
 
 async function checkFcm(): Promise<void> {
