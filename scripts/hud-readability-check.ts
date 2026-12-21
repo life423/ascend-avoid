@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { HudBackingFade, hudFocus, hudObstruction } from '../src/render/hudReadability.ts';
-import { pickupLabels } from '../src/render/pickupReadability.ts';
+import { GemStreak, livePickups, pickupLabels } from '../src/render/pickupReadability.ts';
+import { collectorOf, slurpPose, SLURP_MS } from '../src/render/gemCollect.ts';
 
 const rect = { x: 10, y: 52, width: 132, height: 80 };
 assert.equal(hudObstruction(rect, [{ x: 900, y: 900, radius: 200 }], 1), 0);
@@ -21,9 +22,9 @@ assert(Math.abs(fade.update(0, 850) - low) < .005, 'brief threshold jitter canno
 for (let t = 1050; t <= 3000; t += 16) fade.update(0, t);
 assert(fade.alpha > .998, 'clear space smoothly restores the original HUD');
 
-const events = [{ amount: 1, at: 500 }, { amount: 2, at: 550 }, { amount: -4, at: 600 }, { amount: 500, at: 1001 }, { amount: 900, at: 0 }];
+const events = [{ amount: 1, at: 500 }, { amount: 2, at: 550 }, { amount: -4, at: 600 }, { amount: 500, at: 1001 }, { amount: 900, at: -200 }];
 const labels = pickupLabels(events, 1000, 800, 1, false, false);
-assert.deepEqual(labels.map(l => l.amount), [3, -4], 'ignore future/expired events; preserve actual positive and negative totals');
+assert.deepEqual(labels.map(l => l.amount), [3, -4], 'ignore future events and older streaks; preserve actual positive and negative totals');
 assert.equal(labels.length, 2, 'rapid theft and collection never create an overlapping text stack');
 assert(labels[1].offsetY - labels[0].offsetY >= labels[0].fontSize + 4, 'gain and loss lanes remain separated');
 for (const zoom of [.12, .25, .6, 1, 2]) {
@@ -37,4 +38,32 @@ const stillLater = pickupLabels([{ amount: 1, at: 900 }], 1200, 800, 3, true, tr
 assert.equal(still.offsetY, stillLater.offsetY, 'reduced motion keeps labels still');
 assert(stillLater.alpha < still.alpha, 'the reduced-motion counter still retires quietly');
 assert.deepEqual(pickupLabels(events, 2000, 800, 1, false, false), [], 'expired effects leave no stale UI');
+// Pickup streaks: a steady run keeps one counter climbing past the fade time instead of restarting
+const run = Array.from({ length: 30 }, (_, i) => ({ amount: 1, at: i * 100 }));
+const climbing = pickupLabels(run, 2950, 800, 1, false, false)[0];
+assert.equal(climbing.amount, 30, 'a streak of pickups adds up while gems keep arriving');
+assert(climbing.fontSize > pickupLabels([{ amount: 1, at: 2900 }], 2950, 800, 1, false, false)[0].fontSize, 'a longer streak reads a little bigger');
+assert(climbing.fontSize <= Math.max(18, 12) * 1.3 + 1e-9, 'streak growth is capped');
+assert.equal(pickupLabels([...run, { amount: 1, at: 4000 }], 4000, 800, 1, false, false)[0].amount, 1, 'a gap longer than the streak window starts a fresh count');
+const popped = pickupLabels([{ amount: 1, at: 1000 }], 1000, 800, 1, false, false)[0];
+const settled = pickupLabels([{ amount: 1, at: 1000 }], 1200, 800, 1, false, false)[0];
+assert(popped.scale > 1.2 && settled.scale === 1, 'each new gem makes the counter pop, then it settles');
+assert.equal(pickupLabels([{ amount: 1, at: 1000 }], 1000, 800, 1, false, true)[0].scale, 1, 'reduced motion: no pop');
+assert.equal(livePickups(run, 2950, 800).length, 30, 'events stay while their streak is on screen');
+assert.equal(livePickups(run, 4000, 800).length, 0, 'and are dropped once it has faded');
+assert.equal(livePickups([{ amount: 1, at: 5000 }], 4000, 800).length, 1, 'staggered future events are kept until they land');
+const streak = new GemStreak();
+assert.equal(streak.add(4, 0), null); assert.equal(streak.add(5, 300), null); assert.equal(streak.add(1, 500), 10, 'crossing 10 in one streak earns the chime');
+assert.equal(streak.add(1, 600), null, 'once per milestone');
+assert.equal(streak.add(30, 2000), 25, 'a pause restarts the count; a single big grab can still earn it');
+// Slurp: only gems that vanish against a body animate, into the nearest one
+const bodies = [{ id: 'a', x: 0, y: 0, radius: 30 }, { id: 'b', x: 200, y: 0, radius: 60 }];
+assert.equal(collectorOf({ x: 40, y: 0, radius: 8 }, bodies), 'a');
+assert.equal(collectorOf({ x: 125, y: 0, radius: 8 }, bodies), 'b', 'the nearer rim wins');
+assert.equal(collectorOf({ x: 0, y: 500, radius: 8 }, bodies), null, 'gems that vanish far from anyone (expired, reset) are not slurped');
+const slurp = { x: 40, y: 0, radius: 8, color: '#fff', target: 'a', at: 0 };
+const startPose = slurpPose(slurp, { x: 0, y: 0 }, 0), endPose = slurpPose(slurp, { x: 0, y: 0 }, SLURP_MS * .95);
+assert(startPose && endPose && endPose.x < 5 && endPose.radius < slurp.radius, 'the gem is pulled into the centre and shrinks');
+assert.equal(slurpPose(slurp, { x: 0, y: 0 }, SLURP_MS), null, 'and is gone once it arrives');
+console.log('Gem pickup juice: streak counter, pop, milestones and slurp targeting passed.');
 console.log('HUD readability: projected face/airflow, pixel-ratio parity, continuous overlap/grace, score retention, pickup totals/expiry, giant text/crown spacing and reduced motion passed.');

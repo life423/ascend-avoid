@@ -4,6 +4,7 @@ import { MovementPrediction } from './MovementPrediction'
 import { ArenaCamera } from './ArenaCamera'
 import { drawArena } from '../render/arena'
 import { GemRenderer } from '../render/gems'
+import { GemStreak } from '../render/pickupReadability'
 import type { CannonHitEffect } from '../render/cannonHits'
 import { VISIBILITY_CHANGED } from '../core/NameSafety'
 import type { CombatRewardEvent, CombatRewardEffect } from '../render/combatRewards'
@@ -220,6 +221,8 @@ export class MultiplayerMode {
     theftGems = new Map<string, number>()
     theftParticles: { from: string; to: string; at: number; angle: number; flight: number; power: number }[] = []
     pickups: { amount: number; at: number }[] = []
+    /** Your current run of pickups, for the streak chime */
+    private gemStreak = new GemStreak()
     private shakeUntil = 0
     private hurtFlashUntil = 0
     /** Gems shown in the header (as Score), and the most you've held this visit (as High Score) */
@@ -405,7 +408,7 @@ export class MultiplayerMode {
                 // Reading freezes motion, but a thumb still held from the previous step stays prepared.
                 // Explicit lesson selection, blur, pointer cancellation and exit still discard movement input.
                 // Scenario inventories are setup, not pickups. Genuine in-attempt gains still animate.
-                this.lastSeen.clear(); this.pickups = []; this.gemPops.clear(); this.drawnSizes.clear()
+                this.lastSeen.clear(); this.pickups = []; this.gemStreak.reset(); this.gemPops.clear(); this.drawnSizes.clear()
                 this.stamina = 1; this.staminaAt = performance.now(); this.breath = { phase: 'ready' }
                 const me = this.multiplayerManager?.getLocalPlayer()
                 if (me) { this.facing = { x: Math.cos(me.facing), y: Math.sin(me.facing) }; this.aim = { ...this.facing }; this.localFacing = me.facing; this.sentAim = { x: 0, y: 0 } }
@@ -1075,6 +1078,11 @@ export class MultiplayerMode {
                     sound.play('gem')
                     // Stealing: a "+1" for each gem coming in (head-on, whoever is winning the exchange); otherwise what you grabbed
                     const gained = player.gems - before.gems
+                    // A long streak of pickups earns a chime and a ring (display only)
+                    if (this.gemStreak.add(gained, timestamp) !== null) {
+                        sound.play('streak')
+                        this.gems.celebrate(id, timestamp)
+                    }
                     if (player.stealingFrom && gained <= 6) for (let i = 0; i < gained; i++) this.pickups.push({ amount: 1, at: timestamp + i * 70 })
                     else this.pickups.push({ amount: gained, at: timestamp })
                 } else if (id === localId && player.gems < before.gems && this.beingRobbed(state, id)) {
