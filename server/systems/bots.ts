@@ -56,7 +56,10 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
       }
     });
     const aim = target as PlayerSchema | null;
-    if (bot.mouth === "lit") {
+    if (bot.mouth === "critter") {
+      // Same spit as a person's; a bot lines it up a little before letting go
+      if (aim && Math.random() < 0.06) state.spit(bot, aim.x + aim.width / 2 - cx + (Math.random() - 0.5) * 60, aim.y + aim.height / 2 - cy + (Math.random() - 0.5) * 60, now);
+    } else if (bot.mouth === "lit") {
       state.spit(bot, aim ? aim.x + aim.width / 2 - cx : Math.cos(bot.facing), aim ? aim.y + aim.height / 2 - cy : Math.sin(bot.facing), now);
     } else if (aim && Math.random() < 0.03) {
       state.spit(bot, aim.x + aim.width / 2 - cx + (Math.random() - 0.5) * 60, aim.y + aim.height / 2 - cy + (Math.random() - 0.5) * 60, now);
@@ -144,6 +147,14 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     if (d < Math.min(nearest, 170)) {
       nearest = d;
       want = { x: bomb.x, y: bomb.y };
+    }
+  });
+  state.critters.forEach((critter) => {
+    if (critter.heldBy || critter.respawnAt || critter.flying) return;
+    const d = Math.hypot(critter.x - cx, critter.y - cy);
+    if (d < Math.min(nearest, 200)) {
+      nearest = d;
+      want = { x: critter.x, y: critter.y };
     }
   });
   const goal = want as { x: number; y: number; id?: string } | null;

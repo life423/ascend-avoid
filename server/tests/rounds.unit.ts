@@ -5,6 +5,7 @@ import { enableRounds, endRound, roundSlotEnd, type RoundOver } from '../systems
 import { initializeWeaponSets } from '../systems/weapons.js';
 import { allWeapons } from '../game/weaponKit.js';
 import { enableRelic } from '../systems/relic.js';
+import { enableCritters } from '../systems/critters.js';
 
 const SLOT = ROUND.LENGTH_MS;
 // 20:02:30 UTC: halfway into the 20:00 slot
@@ -37,6 +38,7 @@ function liveArena(now: number) {
   const s = new GameState();
   initializeWeaponSets(s);
   enableRelic(s);
+  enableCritters(s);
   s.update(0, now);
   enableRounds(s, now);
   const events: { type: string; data: Record<string, unknown> }[] = [];
@@ -62,6 +64,10 @@ function liveArena(now: number) {
   const best = before[0];
   assert(best.gems > 0);
 
+  // Hold a critter (if this arena has them) into the buzzer
+  const critter = s.critters.at(0);
+  assert(critter, 'the live arena has critters');
+  if (!critter.heldBy) { critter.respawnAt = 0; critter.hold('human'); human.mouth = 'critter'; }
   // The buzzer
   s.roundEndsAt = s.time + 1;
   now += 50; s.update(dt, now);
@@ -97,6 +103,8 @@ function liveArena(now: number) {
   }
   assert(![...s.gems.values()].some(g => g.sprayed), 'last round\'s spills are gone');
   assert.equal(s.relic.carrierId, '');
+  assert(s.critters.every(c => !c.heldBy && !c.flying), 'no critter is carried into the new round');
+  assert([...s.players.values()].every(p => p.mouth !== 'critter'));
 
   // The results pause: nobody moves, people and bots alike
   // (A creature still waiting for a clear spot is placed later in the pause, as any spawn is)

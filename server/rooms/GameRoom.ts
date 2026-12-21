@@ -1,6 +1,7 @@
 import { syncInjuryState } from '../systems/inhale.js';
 import { Room, Client } from "colyseus";
 import { GAME_CONSTANTS } from "../constants/gameConstants";
+import { enableCritters } from "../systems/critters";
 import logger from "../utils/logger";
 import { GameState } from "../schema/GameState";
 import { exhale, fireCaptive } from "../systems/inhale";
@@ -358,6 +359,8 @@ export class GameRoom extends Room<GameState> {
     if (testBots !== undefined) this.state.botFill = testBots;
     // Test worlds have no turbines unless they ask: testTurbines true runs them as usual, "manual" places them by hand
     const testRoom = !IS_PRODUCTION && Object.keys(options).some((key) => key.startsWith("test"));
+    // Public arenas get wild critters; a test world only when it asks
+    if (!testRoom || options.testCritters === true) enableCritters(this.state);
     if (testRoom) {
       await this.setPrivate(true);
       this.state.surgesOn = options.testSurges === true;

@@ -63,6 +63,18 @@ export interface SyncedCore {
     radius: number
 }
 
+/** CritterSchema, as synced to the browser */
+export interface SyncedCritter {
+    x: number
+    y: number
+    radius: number
+    vx: number
+    vy: number
+    facing: number
+    kind: number
+    flying: boolean
+}
+
 /** GameState, as synced to the browser */
 export interface SyncedGameState {
     players: SyncedMap<SyncedPlayer>
@@ -70,6 +82,7 @@ export interface SyncedGameState {
     balls: SyncedArray<SyncedBall>
     comets: SyncedArray<SyncedComet>
     bombs: SyncedArray<SyncedBomb>
+    critters: SyncedArray<SyncedCritter>
     gems: SyncedMap<SyncedGem>
     turbines: SyncedArray<SyncedTurbine>
     cores: SyncedArray<SyncedCore>
