@@ -5,7 +5,7 @@ import { BlackHoleSchema } from '../schema/BlackHoleSchema.js';
 import { clearCapture, updateInhales, injuryVulnerable } from '../systems/inhale.js';
 import { spawnWeapon, updateWeapons, deployWeapon } from '../systems/weapons.js';
 import { EXHALE, RELIC } from '../constants/gameConstants.js';
-import { PRACTICE_ARENA, PRACTICE_STAGES, PRACTICE_LESSONS, COMBAT_LESSON, MOVING_SHOT, BLACK_HOLE_LESSON, DEFENSE_LESSON, ASTEROID_LESSON, type PracticeLesson } from './definitions.js';
+import { PRACTICE_ARENA, PRACTICE_STAGES, nextCoreLesson, COMBAT_LESSON, MOVING_SHOT, BLACK_HOLE_LESSON, DEFENSE_LESSON, ASTEROID_LESSON, type PracticeLesson } from './definitions.js';
 
 type FinishCheckpoint = { gems: number; targetGems: number };
 type AsteroidCheckpoint = { gems: number; x: number; y: number; facing: number; relicX: number; relicY: number; towMs: number; unclaimedMs: number };
@@ -100,7 +100,7 @@ export class PracticeController {
     this.clearScene(now); this.view.phase = 'choosing'; this.view.attempt++;
     this.view.targetId = ''; this.view.objectiveKind = ''; this.lastActivity = now;
     if (this.view.sequence) {
-      const next = PRACTICE_LESSONS[PRACTICE_LESSONS.indexOf(this.view.lesson as PracticeLesson) + 1];
+      const next = nextCoreLesson(this.view.lesson);
       if (next) this.select(next, true, now, true); else this.view.phase = 'finished';
     }
   }
@@ -406,7 +406,7 @@ export class PracticeController {
     if (!this.connected || !this.learner) return;
     const p = this.learner, lesson = this.view.lesson as PracticeLesson, stage = this.view.stage;
     if (this.view.phase === 'complete' && this.view.sequence && now - this.lastActivity >= 1400) {
-      const next = PRACTICE_LESSONS[PRACTICE_LESSONS.indexOf(lesson) + 1];
+      const next = nextCoreLesson(lesson);
       if (next) this.select(next, true, now, true, lesson === 'basics' && !!p.gulping);
       return;
     }

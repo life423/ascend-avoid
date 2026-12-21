@@ -1,5 +1,4 @@
 import { arenaHourMessage } from './arenaHour';
-import './arena-hour.css';
 import { requestedArenaRoom } from '../network/arenaLink';
 import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
 import { isGeneratedPlayerName } from '../core/PlayerName';
@@ -8,6 +7,7 @@ import { openSafety } from './SafetyDialog';
 import { sound } from '../core/Sound';
 import { recoverAndroidFullscreen } from './androidFullscreen';
 import { appBanner, playBadge, promoAudience } from './AppPromo';
+import '@fontsource/fredoka/latin-700.css';
 import './join.css';
 
 export type JoinDestination = 'play' | 'tutorial';
@@ -36,51 +36,63 @@ export class JoinUI {
 
     constructor(private readonly choose: (destination: JoinDestination) => Promise<boolean>) {
         this.dialog.className = 'join-dialog';
-        this.dialog.setAttribute('aria-labelledby', 'join-title');
+        // The logo is drawn letters, so the dialog carries its plain name for screen readers.
+        this.dialog.setAttribute('aria-label', 'Ascend Avoid');
         this.dialog.innerHTML = `
-            <h2 id="join-title">Ascend Avoid</h2>
-            ${this.invited ? '<p class="join-invite">You’re invited to a public arena.</p>' : ''}
-            <form class="join-form">
-                <div class="join-name">
-                    <label for="join-name">Public nickname</label>
-                    <input id="join-name" type="text" spellcheck="false" autocomplete="off" autocorrect="off"
-                        autocapitalize="sentences" enterkeyhint="go" aria-required="true" aria-describedby="join-name-note">
-                    <p id="join-name-note" role="status"></p>
-                </div>
-                <fieldset class="join-steering" aria-describedby="join-space-help">
-                    <legend>Steering</legend>
-                    <div class="join-steering-options">
-                        <label>
-                            <input type="radio" name="join-steering" value="keyboard" aria-label="Keyboard"
-                                aria-describedby="join-keyboard-help">
-                            <span><strong>Keyboard</strong><small id="join-keyboard-help">WASD or arrows</small></span>
-                        </label>
-                        <label>
-                            <input type="radio" name="join-steering" value="mouse" aria-label="Mouse"
-                                aria-describedby="join-mouse-help">
-                            <span><strong>Mouse</strong><small id="join-mouse-help">Follow your cursor</small></span>
-                        </label>
-                    </div>
-                    <p id="join-space-help" class="join-space-help">
-                        <kbd>Space</kbd><span>Hold to inhale · Tap to shoot when loaded</span>
-                    </p>
-                </fieldset>
-                <p class="join-touch" hidden>Left stick to move and aim · Hold INHALE</p>
-                <div class="join-actions">
-                    <button type="submit" class="join-play" autofocus>Play now</button>
-                    <button type="submit" class="join-tutorial">Tutorial</button>
-                </div>
-            </form>
             <div class="join-arena-hour" hidden>
                 <p class="join-arena-hour-when"></p>
                 <p class="join-arena-hour-detail"></p>
             </div>
-            <p class="join-status" role="status"></p>
-            <div class="join-links">
-                <button type="button" class="join-safety">Safe names</button>
-                <a class="join-privacy" href="/privacy-policy.html">Privacy Policy</a>
+            <header class="join-brand">
+                <h2 id="join-title" class="join-logo" aria-hidden="true"><span>Ascend</span> <span>Avoid</span></h2>
+                <p class="join-tagline">Inhale. Launch. Grow huge.</p>
+            </header>
+            <img class="join-hero" src="/title/critters-800.webp" srcset="/title/critters-800.webp 800w, /title/critters.webp 1600w"
+                sizes="(min-aspect-ratio: 5/4) 50vw, 100vw" width="800" height="700" alt="" decoding="async">
+            <div class="join-panel">
+                ${this.invited ? '<p class="join-invite">You’re invited to a public arena.</p>' : ''}
+                <form class="join-form">
+                    <div class="join-name">
+                        <div class="join-name-chip">
+                            <span class="join-name-prefix" aria-hidden="true">Playing as</span>
+                            <label for="join-name" class="join-sr">Public nickname</label>
+                            <input id="join-name" type="text" spellcheck="false" autocomplete="off" autocorrect="off"
+                                autocapitalize="sentences" enterkeyhint="go" aria-required="true" aria-describedby="join-name-note">
+                            <svg class="join-name-pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                        </div>
+                        <p id="join-name-note" role="status"></p>
+                    </div>
+                    <fieldset class="join-steering" aria-describedby="join-space-help">
+                        <legend class="join-sr">Steering</legend>
+                        <div class="join-steering-options">
+                            <label>
+                                <input type="radio" name="join-steering" value="keyboard" aria-label="Keyboard"
+                                    aria-describedby="join-keyboard-help">
+                                <span><strong>Keyboard</strong><small id="join-keyboard-help">WASD or arrows</small></span>
+                            </label>
+                            <label>
+                                <input type="radio" name="join-steering" value="mouse" aria-label="Mouse"
+                                    aria-describedby="join-mouse-help">
+                                <span><strong>Mouse</strong><small id="join-mouse-help">Follow your cursor</small></span>
+                            </label>
+                        </div>
+                        <p id="join-space-help" class="join-space-help">
+                            <kbd>Space</kbd><span>Hold to inhale · Tap to shoot when loaded</span>
+                        </p>
+                    </fieldset>
+                    <p class="join-touch" hidden>Left stick to move and aim · Hold INHALE</p>
+                    <div class="join-actions">
+                        <button type="submit" class="join-play" autofocus>Play now</button>
+                        <button type="submit" class="join-tutorial">How to play</button>
+                    </div>
+                </form>
+                <p class="join-status" role="status"></p>
+                <p class="join-terms">By playing, you agree to the <button type="button">nickname rules</button>.</p>
+                <div class="join-links">
+                    <button type="button" class="join-safety">Safe names</button>
+                    <a class="join-privacy" href="/privacy-policy.html">Privacy Policy</a>
+                </div>
             </div>
-            <p class="join-terms">By playing, you agree to the <button type="button">nickname rules</button>.</p>
         `;
         const element = <T extends HTMLElement>(selector: string): T => {
             const found = this.dialog.querySelector<T>(selector);

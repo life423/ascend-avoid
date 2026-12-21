@@ -4,7 +4,7 @@ import { PracticeController } from '../practice/PracticeController.js';
 import { fireCaptive, exhale } from '../systems/inhale.js';
 import { fireRelicComet } from '../systems/relic.js';
 import { deployWeapon } from '../systems/weapons.js';
-import { ASTEROID_LESSON, PRACTICE_LESSONS, type PracticeLesson } from '../practice/definitions.js';
+import { ASTEROID_LESSON, CORE_LESSONS, PRACTICE_LESSONS, type PracticeLesson } from '../practice/definitions.js';
 import { GEMS, RELIC } from '../constants/gameConstants.js';
 import { arenaClearance } from '../game/arenaBoundary.js';
 
@@ -332,8 +332,10 @@ for (const holding of [false, true]) {
   }
   assert.equal(s.practice.lesson, 'combat'); assert(actualCaptive && p.gulping === actualCaptive, 'the full sequence carries the real captured opponent into aiming');
   assert.deepEqual(p.steering(), { x: 0, y: 0 }, 'reading clears the walking intent inherited from a moving capture');
-  play(() => s.practice.lesson === 'asteroid' && s.practice.phase === 'complete');
-  assert.deepEqual(s.practice.completed.split(','), [...PRACTICE_LESSONS]);
+  play(() => s.practice.lesson === 'defense' && s.practice.phase === 'complete');
+  assert.deepEqual(s.practice.completed.split(','), [...CORE_LESSONS], 'the guided tutorial covers only the three core lessons');
+  for (let i = 0; i < 120; i++) step();
+  assert.equal(s.practice.lesson, 'defense', 'the guided tutorial stops after the core lessons; advanced lessons stay in the list');
   c.startSequence(now()); c.skip(s.practice.attempt, now());
   assert.equal(s.practice.lesson, 'combat'); assert.equal(s.practice.completed, '', 'skip remains unfinished');
   c.select('defense', false, now()); assert(!s.practice.sequence);

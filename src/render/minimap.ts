@@ -154,6 +154,9 @@ export function drawMinimap(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     for (const w of allWeapons(state)) {
         if (w.phase === 'waiting') continue;
         const own = ownsWeapon(w, localId), locked = Boolean(w.owner && !own);
+        // A newcomer's map leaves out loose parts they haven't started collecting. Built weapons, which can
+        // hit anyone, and every hazard and creature stay on it.
+        if (w.phase === 'parts' && !own && mode.newcomer) continue;
         ctx.globalAlpha = locked ? .3 : 1;
         if (w.phase === 'parts') {
             const letters = weaponRecipe(w.kind).letters;

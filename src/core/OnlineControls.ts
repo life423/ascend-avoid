@@ -80,6 +80,8 @@ export class OnlineControls {
     action: 'INHALE' | 'CAPTURED' | 'INJURED' | 'FIRE' | 'SPIT' = 'INHALE'
     puffCooldown = 0
     puffNeedsBreath = false
+    /** A newcomer's labels: just the verb, without the puff timer and breath cost (display only). */
+    simpleLabels = false
     /** A held press cannot silently restart after exhaustion or a denied inhale. */
     releaseToInhale = false
     private inhaleConfirmed = false
@@ -369,7 +371,7 @@ export class OnlineControls {
             ctx.font = `700 12px ${FONT}`
             ctx.fillStyle = inhaling ? breathColor : `rgba(255, 255, 255, ${recovering ? 0.35 : 0.65})`
             const fireHint = this.followsMouse ? 'SPACE  tap to FIRE' : 'A/D or ←/→ to aim · SPACE to fire'
-            const hint = this.action === 'CAPTURED' ? 'Captured' : this.action === 'INJURED' ? 'Injured · move to escape' : this.action === 'FIRE' ? fireHint : this.action === 'SPIT' ? 'SPACE  tap to SPIT' : release ? 'SPACE  release, then hold again' : inhaling ? 'SPACE  inhaling' : `SPACE  hold to inhale · ${this.puffCooldown > 0 ? `puff in ${this.puffCooldown.toFixed(1)}s` : this.puffNeedsBreath ? `puff needs ${PUFF_COST} breath` : `puff costs ${PUFF_COST} breath`}`
+            const hint = this.action === 'CAPTURED' ? 'Captured' : this.action === 'INJURED' ? 'Injured · move to escape' : this.action === 'FIRE' ? fireHint : this.action === 'SPIT' ? 'SPACE  tap to SPIT' : release ? 'SPACE  release, then hold again' : inhaling ? 'SPACE  inhaling' : this.simpleLabels ? 'SPACE  hold to inhale' : `SPACE  hold to inhale · ${this.puffCooldown > 0 ? `puff in ${this.puffCooldown.toFixed(1)}s` : this.puffNeedsBreath ? `puff needs ${PUFF_COST} breath` : `puff costs ${PUFF_COST} breath`}`
             if (release) ctx.fillStyle = breathColor
             ctx.fillText(hint, 14 + this.insets.left, height - this.insets.bottom - 16)
             if (inhaling || recovering) {
@@ -424,7 +426,7 @@ export class OnlineControls {
         ctx.strokeStyle = OUTLINE
         ctx.lineJoin = 'round'
         ctx.textBaseline = 'alphabetic'
-        const helper = r < 40 ? '' : release ? 'HOLD AGAIN' : this.action === 'INJURED' ? 'MOVE TO ESCAPE' : this.action === 'CAPTURED' ? '' : this.action === 'INHALE' ? this.puffCooldown > 0 ? `PUFF ${this.puffCooldown.toFixed(1)}s` : this.puffNeedsBreath ? `NEED ${PUFF_COST} BREATH` : `PUFF −${PUFF_COST}` : ''
+        const helper = r < 40 ? '' : release ? 'HOLD AGAIN' : this.action === 'INJURED' ? 'MOVE TO ESCAPE' : this.action === 'CAPTURED' ? '' : this.action === 'INHALE' ? this.simpleLabels ? '' : this.puffCooldown > 0 ? `PUFF ${this.puffCooldown.toFixed(1)}s` : this.puffNeedsBreath ? `NEED ${PUFF_COST} BREATH` : `PUFF −${PUFF_COST}` : ''
         const lines = [{ text: release ? 'LET GO' : this.action, weight: 800, size: 17 }, ...(helper ? [{ text: helper, weight: 600, size: 10 }] : [])]
         const measured = lines.map(line => {
             ctx.font = `${line.weight} ${line.size}px ${FONT}`
