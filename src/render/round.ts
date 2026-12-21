@@ -1,6 +1,6 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
-import { COMPACT, FONT, GOLD, drawCrown, roundedRect } from './style'
+import { COMPACT, FONT, GOLD, HUD, HUD_FONT, drawCrown, roundedRect } from './style'
 import { visibleName } from '../core/NameSafety'
 import { clockText, resultLines } from '../ui/roundText'
 
@@ -32,14 +32,14 @@ export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContex
     ctx.scale(pulse, pulse)
     ctx.translate(-canvas.width / 2, -(y + height / 2))
     roundedRect(ctx, x, y, width, height, height / 2)
-    ctx.fillStyle = final ? 'rgba(120, 20, 28, 0.88)' : closing ? 'rgba(70, 48, 6, 0.88)' : 'rgba(6, 16, 30, 0.8)'
+    ctx.fillStyle = final ? 'rgba(120, 20, 28, 0.88)' : closing ? 'rgba(70, 48, 6, 0.88)' : HUD.glass
     ctx.fill()
     ctx.lineWidth = 1.5 * u
-    ctx.strokeStyle = final ? 'rgba(255, 140, 140, 0.95)' : closing ? 'rgba(255, 209, 102, 0.9)' : 'rgba(79, 209, 197, 0.55)'
+    ctx.strokeStyle = final ? 'rgba(255, 140, 140, 0.95)' : closing ? 'rgba(255, 209, 102, 0.9)' : HUD.rim
     ctx.stroke()
     ctx.textAlign = 'left'
     ctx.font = labelFont
-    ctx.fillStyle = closing ? GOLD : 'rgba(207, 230, 235, 0.85)'
+    ctx.fillStyle = closing ? GOLD : HUD.muted
     ctx.fillText(label, x + 14 * u, y + height / 2)
     ctx.font = timeFont
     ctx.fillStyle = '#ffffff'
@@ -64,7 +64,7 @@ export function drawRoundGo(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
     const size = Math.round(Math.min(canvas.height * 0.09, canvas.width * 0.11))
-    ctx.font = `900 ${size}px ${FONT}`
+    ctx.font = `700 ${size}px ${HUD_FONT}`
     ctx.lineWidth = Math.max(4, size * 0.14)
     ctx.strokeStyle = 'rgba(5, 12, 24, 0.85)'
     ctx.strokeText('Go!', 0, 0)
@@ -101,18 +101,18 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
     const nextY = y + contentHeight + 46 * unit
     const cardWidth = Math.min(w - 24 * unit, 340 * unit)
     roundedRect(ctx, (w - cardWidth) / 2, y - 30 * unit, cardWidth, nextY - y + 70 * unit, 18 * unit)
-    ctx.fillStyle = 'rgba(6, 16, 30, 0.94)'
+    ctx.fillStyle = 'rgba(20, 12, 40, 0.95)'
     ctx.fill()
     ctx.lineWidth = 1.5 * unit
-    ctx.strokeStyle = 'rgba(79, 209, 197, 0.5)'
+    ctx.strokeStyle = HUD.rim
     ctx.stroke()
-    ctx.fillStyle = '#4fd1c5'
+    ctx.fillStyle = HUD.muted
     ctx.font = `800 ${15 * unit}px ${FONT}`
     ctx.fillText(lines.heading.toUpperCase(), w / 2, y, fit)
     y += 56 * unit
     if (lines.winnerGems) { drawCrown(ctx, w / 2, y - 16 * unit, 30 * unit); y += 14 * unit }
     ctx.fillStyle = GOLD
-    ctx.font = `900 ${30 * unit}px ${FONT}`
+    ctx.font = `700 ${32 * unit}px ${HUD_FONT}`
     ctx.fillText(lines.winner, w / 2, y, fit)
     if (lines.winnerGems) {
         y += 30 * unit
@@ -125,22 +125,22 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
         y += 26 * unit
         const rowWidth = Math.min(fit, 260 * unit), rowX = (w - rowWidth) / 2
         roundedRect(ctx, rowX, y - 12 * unit, rowWidth, 24 * unit, 12 * unit)
-        ctx.fillStyle = place.you ? 'rgba(79, 209, 197, 0.22)' : 'rgba(255, 255, 255, 0.07)'
+        ctx.fillStyle = place.you ? HUD.youRow : 'rgba(255, 255, 255, 0.07)'
         ctx.fill()
         ctx.font = `700 ${13 * unit}px ${FONT}`
         ctx.textAlign = 'left'
         ctx.fillStyle = 'rgba(207, 216, 220, 0.85)'
         ctx.fillText(place.place, rowX + 12 * unit, y)
-        ctx.fillStyle = place.you ? '#4fd1c5' : '#ffffff'
+        ctx.fillStyle = place.you ? HUD.you : HUD.text
         ctx.fillText(place.name, rowX + 48 * unit, y, rowWidth - 120 * unit)
         ctx.textAlign = 'right'
-        ctx.fillStyle = place.you ? '#4fd1c5' : GOLD
+        ctx.fillStyle = place.you ? HUD.you : GOLD
         ctx.fillText(place.gems, rowX + rowWidth - 12 * unit, y)
         ctx.textAlign = 'center'
     }
     if (lines.you) {
         y += 36 * unit
-        ctx.fillStyle = '#4fd1c5'
+        ctx.fillStyle = HUD.you
         ctx.font = `700 ${14 * unit}px ${FONT}`
         ctx.fillText(lines.you, w / 2, y, fit)
     }

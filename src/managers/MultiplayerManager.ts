@@ -217,6 +217,7 @@ export class MultiplayerManager {
 
         // Moments worth showing everyone: who shoved whom off the edge, who took the jackpot
         onMessage('combatReward', (data) => this.eventBus.emit('multiplayer:combatReward', data));
+        onMessage('gustGems', (data: { id: string; targetId: string; gems: number }) => this.eventBus.emit('multiplayer:gustGems', data));
         onMessage('credit', (data: { byId?: string; by?: string; targetId: string; target: string; struckId?: string; struckName?: string }) => this.eventBus.emit('multiplayer:credit', {
             ...data, by: display(data.byId, data.by), target: display(data.targetId, data.target),
             struckName: display(data.struckId, data.struckName),
