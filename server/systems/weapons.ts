@@ -15,8 +15,9 @@ import { findPartLayout, PLACEMENT } from '../game/arenaPlacement.js';
 export function initializeWeaponSets(state: GameState, count: number = WEAPON_FLEET.SETS): void {
   state.weaponSets.clear();
   state.nextWeaponPartsAt = state.time;
+  // One set of each recipe; WEAPON_FLEET.SETS above 6 adds the repeats at the end.
   const kinds: WeaponKind[] = ['pulsar', 'pinwheel', 'sentinel', 'ricochet', 'ion', 'comet', 'pulsar', 'pinwheel', 'comet'];
-  for (let i = 0; i < Math.max(1, Math.min(WEAPON_FLEET.SETS, count)); i++) {
+  for (let i = 0; i < Math.max(1, Math.min(kinds.length, count)); i++) {
     const w = i === 0 ? state.pinwheel : new PinwheelSchema();
     w.fixedRecipe = count > 1; w.kind = kinds[i];
     const classic = w.kind === 'pinwheel' || w.kind === 'pulsar', second = i >= 6;
