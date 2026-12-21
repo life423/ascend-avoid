@@ -6,7 +6,8 @@ const KEY = 'ascend.bestGems'
 
 export interface LifeSummary { seconds: number; peak: number; best: number; newBest: boolean }
 
-function loadBest(): number {
+/** The most gems this device has ever held in one life. */
+export function loadBest(): number {
     try { return Math.max(0, Math.floor(Number(localStorage.getItem(KEY)) || 0)) } catch { return 0 }
 }
 

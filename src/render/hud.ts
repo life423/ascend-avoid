@@ -1,6 +1,7 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { visibleName } from '../core/NameSafety'
 import { describeLife } from '../core/LifeRecord'
+import { stickerLine } from '../core/StickerBook'
 import { WORLD } from '../../server/constants/gameConstants'
 import { COMPACT, FONT, GOLD, drawCrown, hudPanel, roundedRect } from './style'
 import { JOIN_NOTICE_MS } from './shared'
@@ -265,11 +266,18 @@ export function drawKnockedOut(mode: MultiplayerMode, ctx: CanvasRenderingContex
     }
     const life = mode.lifeRecord.last
     const summary = life ? describeLife(life) : null
-    drawMessage(mode, ctx, canvas, title, seconds > 0 ? `Back in ${seconds}` : 'Finding clear space…', summary ? [summary.line, summary.best] : [], life?.newBest ?? false)
+    const sticker = mode.isPractice ? null : stickerLine(mode.stickers)
+    const details = summary ? [summary.line, summary.best] : []
+    if (sticker) details.push(sticker)
+    // Gold marks good news: a new best, or a sticker earned in that life.
+    const gold = new Set<number>()
+    if (life?.newBest && summary) gold.add(1)
+    if (sticker && mode.stickers.lifeEarned.length) gold.add(details.length - 1)
+    drawMessage(mode, ctx, canvas, title, seconds > 0 ? `Back in ${seconds}` : 'Finding clear space…', details, gold)
 }
 
 /** Dim the screen and show a centered title and subtitle */
-export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, title: string, subtitle: string, details: string[] = [], highlightLast = false) : void {
+export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, title: string, subtitle: string, details: string[] = [], highlight: ReadonlySet<number> | boolean = false) : void {
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = 'rgba(5, 12, 24, 0.55)'
@@ -292,9 +300,9 @@ export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2
     // Optional lines under the countdown: how that life went, then the best on this device
     const detailSize = Math.max(13, Math.round(canvas.height * 0.026))
     details.forEach((line, index) => {
-        const last = index === details.length - 1
-        ctx.fillStyle = highlightLast && last ? GOLD : 'rgba(255, 255, 255, 0.7)'
-        ctx.font = `${highlightLast && last ? 700 : 500} ${detailSize}px ${FONT}`
+        const gold = typeof highlight === 'boolean' ? highlight && index === details.length - 1 : highlight.has(index)
+        ctx.fillStyle = gold ? GOLD : 'rgba(255, 255, 255, 0.7)'
+        ctx.font = `${gold ? 700 : 500} ${detailSize}px ${FONT}`
         ctx.fillText(line, canvas.width / 2, canvas.height * 0.55 + detailSize * 1.9 * (index + 1), canvas.width * 0.9)
     })
     ctx.restore()

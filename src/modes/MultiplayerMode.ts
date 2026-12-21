@@ -25,6 +25,7 @@ import { INTRO, IntroSpark, drawIntro, makeIntroSparks } from '../render/intro'
 import { COMPACT, GOLD } from '../render/style'
 import { View } from '../render/shared'
 import { LifeRecord } from '../core/LifeRecord'
+import { stickerBook } from '../core/StickerBook'
 import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
@@ -71,6 +72,8 @@ let introPlayed = false
 export class MultiplayerMode {
     constructor(readonly game: Game, readonly session: OnlineSession = { kind: 'play' }) {}
     get isPractice(): boolean { return this.session.kind === 'practice' }
+    /** Stickers come only from real public play: not lessons, and not the menu's background preview. */
+    private get countsForStickers(): boolean { return !this.isPractice && !this.showingPreview }
     private get showingPreview(): boolean { return this.session.kind === 'play' && this.session.preview === true }
     private practiceReset = -1
     cancelInput(preserveMovement = false): void {
@@ -144,6 +147,11 @@ export class MultiplayerMode {
     knockoutCause: { how: string; by: string; at: number; title?: string } | null = null
     /** How this life went and the device's best size, for the knocked-out screen */
     readonly lifeRecord = new LifeRecord()
+    /** Device-only stickers and records (no gameplay effect); fed only by real public arenas. */
+    readonly stickers = stickerBook()
+    /** Each player's gems at the last state update, so a knockout can tell who was bigger. */
+    private lastSizes = new Map<string, number>()
+    private wasGulping = false
     /** Messages at the top right: who joined, who shoved whom off the edge, who took the jackpot */
     notices: { text: string; at: number; strong: boolean; category?: 'weapon' }[] = []
     /** Whether everyone is protected right now (a shift's grace period) */
@@ -294,6 +302,12 @@ export class MultiplayerMode {
             if (!this.isPractice && !this.showingPreview && state.relic?.phase !== 'disabled') {
                 this.relicUnlock.update(me, performance.now())
             }
+            if (this.countsForStickers) {
+                if (me?.gulping && !this.wasGulping) this.stickers.noteGulp()
+                this.wasGulping = Boolean(me?.gulping)
+                this.lastSizes.clear()
+                state.players?.forEach((player: SyncedPlayer, id: string) => this.lastSizes.set(id, Number(player.gems) || 0))
+            }
             const damage = me?.weaponDamage ?? 0, knockouts = me?.weaponKnockouts ?? 0
             const record = `${damage}/${knockouts}`
             if (!this.isPractice && record !== this.weaponRecord) {
@@ -308,7 +322,10 @@ export class MultiplayerMode {
         eventBus.on('multiplayer:credit', (data: CreditEvent) => this.noteCredit(data))
         eventBus.on('multiplayer:weaponTheft', (data: { by: string; byId: string; from: string; fromId: string; kind: string }) => {
             this.addNotice(`${this.nameOf(data.byId, data.by)} stole a ${weaponRecipe(data.kind).name} part from ${this.nameOf(data.fromId, data.from)}!`)
-            if (data.byId === this.multiplayerManager?.localSessionId) sound.play('gem')
+            if (data.byId === this.multiplayerManager?.localSessionId) {
+                sound.play('gem')
+                if (this.countsForStickers) this.stickers.noteWeaponTheft()
+            }
         })
         eventBus.on('multiplayer:burst', (data: BurstEvent) => this.noteBurst(data))
         eventBus.on('multiplayer:impact', (data: ImpactEvent) => this.noteImpact(data))
@@ -346,6 +363,7 @@ export class MultiplayerMode {
         })
         eventBus.on('multiplayer:jackpot', (data: { byId: string; by: string; value: number }) => {
             this.addNotice(`${this.nameOf(data?.byId, data?.by)} took the jackpot! +${data?.value ?? ''}`, true)
+            if (this.countsForStickers && data?.byId === this.multiplayerManager?.localSessionId) this.stickers.noteJackpot()
         })
 
         eventBus.on('multiplayer:serverUpdating', () => {
@@ -354,6 +372,10 @@ export class MultiplayerMode {
         })
         eventBus.on('multiplayer:resumed', () => this.addNotice('Reconnected. Your creature is right where you left it.'))
         eventBus.on('multiplayer:arenaFallback', () => this.addNotice('That arena is full or closed. You joined another.'))
+        if (this.countsForStickers) this.stickers.onEarn = sticker => {
+            this.addNotice(`Sticker earned: ${sticker.icon} ${sticker.name}!`, true)
+            sound.play('ready')
+        }
         if (!this.showingPreview) this.connect()
     }
 
@@ -827,6 +849,7 @@ export class MultiplayerMode {
             const name = weaponRecipe(w.kind).name
             if (w.phase === 'carried' && before.phase !== 'carried') {
                 this.addNotice(`${name} assembled — choose a spot`, false, 'weapon')
+                if (this.countsForStickers) this.stickers.noteWeaponBuilt()
             } else if (w.phase === 'charging' && before.phase === 'carried') {
                 this.addNotice(`${name} deployed`, false, 'weapon')
             } else if (w.phase === 'parts') {
@@ -851,6 +874,7 @@ export class MultiplayerMode {
 
     private noteCredit(data: CreditEvent): void {
         const localId = this.multiplayerManager?.localSessionId
+        if (this.countsForStickers) this.stickers.noteCredit(data, localId, this.lastSizes)
         const targetIsYou = data?.targetId === localId
         const target = targetIsYou ? 'you' : String(data?.target ?? 'someone')
         const how = String(data?.how ?? '')
@@ -1104,6 +1128,7 @@ export class MultiplayerMode {
 
     private trackKnockout(me: SyncedPlayer | undefined): void {
         if (me && !this.isPractice) this.lifeRecord.observe(me.state === 'alive', Number(me.gems) || 0, performance.now())
+        if (me && this.countsForStickers) this.stickers.observe(me.state === 'alive', Number(me.gems) || 0, performance.now())
         if (me && me.state !== 'alive') {
             if (this.knockedOutAt === null) {
                 this.knockedOutAt = performance.now()

@@ -159,7 +159,7 @@ body:has(.join-dialog[open]) .hamburger-button {
 .join-actions .join-tutorial:hover:not([aria-disabled="true"]) { background: #11263a; color: var(--join-text); }
 .join-actions .join-play:hover:not([aria-disabled="true"]) { background: #b5ffe8; }
 
-.join-links { display: flex; justify-content: center; gap: 20px; }
+.join-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; }
 .join-links > *, .join-terms button {
     display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px;
     background: none; border: none; font: inherit; font-size: 13px;

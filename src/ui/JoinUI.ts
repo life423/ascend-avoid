@@ -5,6 +5,8 @@ import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
 import { isGeneratedPlayerName } from '../core/PlayerName';
 import { NicknameField } from './NicknameField';
 import { openSafety } from './SafetyDialog';
+import { openStickerBook } from './StickerBookDialog';
+import { stickerBook } from '../core/StickerBook';
 import { sound } from '../core/Sound';
 import { recoverAndroidFullscreen } from './androidFullscreen';
 import { appBanner, playBadge, promoAudience } from './AppPromo';
@@ -25,6 +27,7 @@ export class JoinUI {
     private readonly play: HTMLButtonElement;
     private readonly tutorial: HTMLButtonElement;
     private readonly status: HTMLParagraphElement;
+    private readonly stickers: HTMLButtonElement;
     private readonly arenaHour: HTMLDivElement;
     private readonly arenaHourWhen: HTMLParagraphElement;
     private readonly arenaHourDetail: HTMLParagraphElement;
@@ -77,6 +80,7 @@ export class JoinUI {
             </div>
             <p class="join-status" role="status"></p>
             <div class="join-links">
+                <button type="button" class="join-stickers">Stickers</button>
                 <button type="button" class="join-safety">Safe names</button>
                 <a class="join-privacy" href="/privacy-policy.html">Privacy Policy</a>
             </div>
@@ -101,6 +105,8 @@ export class JoinUI {
         this.arenaHourWhen = element('.join-arena-hour-when');
         this.arenaHourDetail = element('.join-arena-hour-detail');
         element('.join-safety').addEventListener('click', () => openSafety(false));
+        this.stickers = element('.join-stickers');
+        this.stickers.addEventListener('click', () => openStickerBook());
         // Android browsers get the one-line banner once per visit; otherwise the website shows the small store
         // badge. The Android app itself shows neither. Both sit below Play, so the main button never moves
         // because of a promotion.
@@ -153,6 +159,8 @@ export class JoinUI {
         this.play.textContent = this.invited ? 'Join arena' : returning ? 'Play' : 'Play now';
         this.tutorial.hidden = returning;
         this.status.textContent = '';
+        const book = stickerBook();
+        this.stickers.textContent = `Stickers ${book.count}/${book.total}`;
         this.showArenaHour();
         // A quiet refresh so "on now" and "next" stay true while the screen is left open. Not a countdown.
         this.arenaHourTimer = window.setInterval(this.showArenaHour, 60_000);
