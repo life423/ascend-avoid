@@ -27,6 +27,8 @@ import { slideBlackHoleRims } from "../game/blackHole.js";
 import { updateFlights } from "../systems/flights.js";
 import { balanceBots, updateBots } from "../systems/bots.js";
 import { updateBombs } from "../systems/bombs.js";
+import { updateCritters, spitCritter } from "../systems/critters.js";
+import { CritterSchema } from "./CritterSchema.js";
 import { updateShift, startGrace, startShift, endShift, fall } from "../systems/shift.js";
 import { GemPickupGrid, moveGems, collectGems, sprayGems, spreadSettledGems, topUpField } from "../systems/gems.js";
 import { keepApart } from "../systems/bodies.js";
@@ -41,7 +43,7 @@ import { dropRelic, relicReservesHazard, updateRelic } from '../systems/relic.js
 import { preservesGiantRoutes } from '../game/giantRoutes.js';
 import { holdForResults, updateRounds } from '../systems/rounds.js';
 
-const { WORLD, GEMS, PLAYER_STATE, PUSH, BOTS, SHIFT, TRAFFIC, BALLS, COMETS, BOMBS, TURBINE, SURGE } = GAME_CONSTANTS;
+const { WORLD, GEMS, PLAYER_STATE, PUSH, BOTS, SHIFT, TRAFFIC, BALLS, COMETS, BOMBS, CRITTERS, TURBINE, SURGE } = GAME_CONSTANTS;
 // The established-room boundary used in the newcomer pacing playtest.
 const ESTABLISHED_ARENA_MS = 5 * 60_000;
 /**
@@ -61,6 +63,8 @@ class GameState extends Schema {
   balls: schema.ArraySchema<BallSchema>;
   comets: schema.ArraySchema<CometSchema>;
   bombs: schema.ArraySchema<BombSchema>;
+  /** Wild critters anyone can inhale and spit (public arenas; see systems/critters) */
+  critters: schema.ArraySchema<CritterSchema>;
   gems: schema.MapSchema<GemSchema>;
   /** Turbines, and the gems on their way through them (see updateTurbines) */
   turbines: schema.ArraySchema<TurbineSchema>;
@@ -162,6 +166,7 @@ class GameState extends Schema {
     this.balls = new ArraySchema<BallSchema>();
     this.comets = new ArraySchema<CometSchema>();
     this.bombs = new ArraySchema<BombSchema>();
+    this.critters = new ArraySchema<CritterSchema>();
     this.gems = new MapSchema<GemSchema>();
     this.turbines = new ArraySchema<TurbineSchema>();
     this.cores = new ArraySchema<CoreSchema>();
@@ -269,6 +274,7 @@ class GameState extends Schema {
     updateGustWaves(this, now);
     updateLatches(this, now, deltaTime);
     updateBombs(this, now, deltaTime);
+    updateCritters(this, now, deltaTime);
     updateTurbines(this, now, deltaTime);
     moveTraffic(this, deltaTime);
     moveGems(this, deltaTime, now);
@@ -394,11 +400,19 @@ class GameState extends Schema {
       if (bomb.heldBy === player.sessionId) held = bomb;
     });
     const bomb = held as BombSchema | null;
-    player.mouth = "";
-    if (!bomb) return;
     const length = Math.hypot(x, y);
     const dx = Number.isFinite(length) && length > 1e-6 ? x / length : Math.cos(player.facing);
     const dy = Number.isFinite(length) && length > 1e-6 ? y / length : Math.sin(player.facing);
+    if (player.mouth === "critter") {
+      player.mouth = "";
+      if (spitCritter(this, player, dx, dy)) {
+        player.facing = Math.atan2(dy, dx);
+        player.spitReadyAt = now + CRITTERS.SPIT_COOLDOWN_MS;
+      }
+      return;
+    }
+    player.mouth = "";
+    if (!bomb) return;
     const out = player.width / 2 + bomb.radius + 2;
     bomb.launch(player.x + player.width / 2 + dx * out, player.y + player.height / 2 + dy * out, dx, dy, BOMBS.SPIT_SPEED, player.sessionId);
     // The fuse starts now (a bomb caught already lit keeps its fuse)
@@ -674,6 +688,7 @@ type([ObstacleSchema])(GameState.prototype, "obstacles");
 type([BallSchema])(GameState.prototype, "balls");
 type([CometSchema])(GameState.prototype, "comets");
 type([BombSchema])(GameState.prototype, "bombs");
+type([CritterSchema])(GameState.prototype, "critters");
 type({ map: GemSchema })(GameState.prototype, "gems");
 type([TurbineSchema])(GameState.prototype, "turbines");
 type([CoreSchema])(GameState.prototype, "cores");

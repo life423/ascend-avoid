@@ -99,6 +99,14 @@ function resetArena(state: GameState, now: number): void {
     enableRelic(state);
     state.relic.availableAt += ROUND.RESULTS_MS;
   }
+  // A critter in someone's mouth or mid-flight is a carried weapon: it goes back to the wild after the pause
+  for (const critter of state.critters) {
+    if (!critter.heldBy && !critter.flying) continue;
+    critter.heldBy = ''; critter.flying = false; critter.thrownBy = '';
+    critter.place(-500, -500);
+    critter.respawnAt = state.time + ROUND.RESULTS_MS;
+  }
+  for (const player of state.players.values()) if (player.mouth === 'critter') player.mouth = '';
   if (state.relicComet.phase !== 'idle') { state.relicComet.phase = 'idle'; state.relicComet.ownerId = ''; }
   // Let go of every captive in place first: a release launches the captive, which a fresh start mustn't do
   for (const player of state.players.values()) { player.capturedBy = ''; player.gulping = ''; player.captureNeedsRelease = false; }
