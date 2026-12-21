@@ -3,6 +3,7 @@ import { enterGame } from './enter-game.mjs';
 import { RELIC } from '../../../server/dist/constants/gameConstants.js';
 
 export const LESSONS = ['basics', 'combat', 'defense', 'blackhole', 'weapon', 'asteroid'];
+export const CORE_LESSONS = ['basics', 'combat', 'defense'];
 export const readPractice = page => page.evaluate(() => {
   const mode = window.game.currentGameMode, manager = mode.multiplayerManager, state = manager.getState(), p = manager.getLocalPlayer(), v = state.practice;
   const t = state.players.get(v.targetId);
@@ -17,7 +18,7 @@ export async function openLesson(page, lesson = 'basics', sequence = false) {
   await page.waitForFunction(() => !!window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer());
   await page.evaluate(() => window.drawerUI.open());
   await page.getByRole('button', { name: 'Practice / Tutorials', exact: true }).click();
-  if (sequence) await page.getByRole('button', { name: 'Start full tutorial', exact: true }).click();
+  if (sequence) await page.getByRole('button', { name: 'Start tutorial', exact: true }).click();
   else await page.locator(`[data-lesson="${lesson}"]`).click();
   await page.waitForFunction(id => window.game?.currentGameMode?.multiplayerManager?.getState()?.practice?.lesson === id && ['ready','waiting'].includes(window.game.currentGameMode.multiplayerManager.getState().practice.phase), lesson);
   await settled(page);

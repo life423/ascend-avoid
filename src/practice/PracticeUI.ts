@@ -1,5 +1,5 @@
 import type { SyncedPractice } from '../types/synced';
-import { PRACTICE_LESSONS, type PracticeLesson, isPracticeLesson } from '../../server/practice/definitions';
+import { CORE_LESSONS, PRACTICE_LESSONS, type PracticeLesson, isPracticeLesson, nextCoreLesson } from '../../server/practice/definitions';
 import { browserPracticeStore } from './progress';
 import { sound } from '../core/Sound';
 import { music } from '../core/Music';
@@ -170,9 +170,9 @@ export class PracticeUI {
     if (lesson === 'defense' && defenseStages[view.stage]) instruction = `${defenseStages[view.stage]}: ${instruction}`;
     if (view.phase === 'success') instruction = view.feedback || 'That worked.';
     if (view.phase === 'reset') instruction = view.feedback || 'This attempt is being restored.';
-    const next = PRACTICE_LESSONS[PRACTICE_LESSONS.indexOf(lesson) + 1];
+    const next = nextCoreLesson(lesson);
     if (view.phase === 'complete') instruction = view.sequence && next ? `Lesson complete. Next: ${LESSON_NAMES[next]}.` : 'Lesson complete. Take it into the arena.';
-    if ((view.phase === 'complete' && view.sequence && !next) || view.phase === 'finished') instruction = PRACTICE_LESSONS.every(id => view.completed.split(',').includes(id)) ? 'Tutorial complete. You’re ready for the arena.' : 'Practice run finished. Revisit any unfinished lesson whenever you like.';
+    if ((view.phase === 'complete' && view.sequence && !next) || view.phase === 'finished') instruction = CORE_LESSONS.every(id => view.completed.split(',').includes(id)) ? 'Tutorial complete. You’re ready for the arena. The advanced lessons are in the menu whenever you want them.' : 'Practice run finished. Revisit any unfinished lesson whenever you like.';
     const completed = (view.phase === 'complete' && !(view.sequence && next)) || view.phase === 'finished';
     const detailOpen = this.panel.querySelector('details')?.open ?? false;
     const active = ['waiting', 'resolving'].includes(view.phase);
@@ -246,9 +246,12 @@ export class PracticeUI {
     if (['aim', 'shatter', 'wound', 'shoot'].includes(v.stage)) return this.touch ? 'Aim with the left stick. Lift to keep that direction, then tap FIRE.' : `${DESKTOP_LOADED_AIM} Release Space before tapping it again.`;
     return 'Follow the single outlined target. Only this step needs another try.';
   }
+  private lessonGroup(title: string, lessons: readonly PracticeLesson[]): string {
+    return `<h3 class="practice-group">${title}</h3><div class="practice-lessons">${lessons.map(id => `<button type="button" data-lesson="${id}"><strong>${LESSON_NAMES[id]}</strong><span>${descriptions[id]}</span><small>${this.store.value.lessons[id] === 'completed' ? 'Completed' : this.store.value.lessons[id] === 'skipped' ? 'Unfinished · skipped' : this.store.value.legacyCompleted[id] ? id === 'asteroid' ? 'Updated — tow the relic' : 'Updated — try the escape gust' : this.store.value.lessons[id] === 'in-progress' ? 'Unfinished · in progress' : 'Ready to try'}</small></button>`).join('')}</div>`;
+  }
   open = (): void => {
     this.cancel(); this.store.offered(); this.returnFocus = document.activeElement as HTMLElement;
-    this.chooser.innerHTML = `<div class="practice-dialog"><div class="practice-dialog-heading"><h2 id="practice-title">Practice / Tutorials</h2><button type="button" data-do="close" aria-label="Close lesson picker">Close</button></div><p>Follow all six in order, or choose any lesson.</p><button type="button" data-do="sequence" class="practice-start practice-primary">Start full tutorial</button><div class="practice-lessons">${PRACTICE_LESSONS.map(id => `<button type="button" data-lesson="${id}"><strong>${LESSON_NAMES[id]}</strong><span>${descriptions[id]}</span><small>${this.store.value.lessons[id] === 'completed' ? 'Completed' : this.store.value.lessons[id] === 'skipped' ? 'Unfinished · skipped' : this.store.value.legacyCompleted[id] ? id === 'asteroid' ? 'Updated — tow the relic' : 'Updated — try the escape gust' : this.store.value.lessons[id] === 'in-progress' ? 'Unfinished · in progress' : 'Ready to try'}</small></button>`).join('')}</div><button type="button" data-do="${this.active ? 'exit' : 'close'}">${this.active ? 'Exit tutorial' : 'Keep playing'}</button></div>`;
+    this.chooser.innerHTML = `<div class="practice-dialog"><div class="practice-dialog-heading"><h2 id="practice-title">Practice / Tutorials</h2><button type="button" data-do="close" aria-label="Close lesson picker">Close</button></div><p>Three short lessons cover the basics. Try the advanced ones once you meet those things in the arena.</p><button type="button" data-do="sequence" class="practice-start practice-primary">Start tutorial</button>${this.lessonGroup('Basics', CORE_LESSONS)}${this.lessonGroup('Advanced', PRACTICE_LESSONS.filter(id => !CORE_LESSONS.includes(id)))}<button type="button" data-do="${this.active ? 'exit' : 'close'}">${this.active ? 'Exit tutorial' : 'Keep playing'}</button></div>`;
     this.chooser.hidden = false; this.chooser.querySelector<HTMLButtonElement>('.practice-start')?.focus();
   };
   private close(): void { this.chooser.hidden = true; this.returnFocus?.focus(); this.returnFocus = null; }
