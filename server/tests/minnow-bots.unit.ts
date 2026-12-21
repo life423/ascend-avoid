@@ -25,7 +25,7 @@ function addGem(s: GameState, x: number, y: number): void {
 /** Center of a creature */
 const mid = (p: { x: number; y: number; width: number }) => ({ x: p.x + p.width / 2, y: p.y + p.width / 2 });
 
-// About one bot in four is a minnow, and the share holds as bots come and go.
+// About three bots in ten are minnows, and the share holds as bots come and go.
 {
   const s = new GameState(0);
   s.botFill = BOTS.FILL_TO;

@@ -126,10 +126,10 @@ export const BOTS = {
   RICH_PREY_RANGE: 0.8, // ...up to this much more than the bot's usual hunting range
   RICH_PREY_GEMS: 600, // a loaded bot values knocking out a creature by its gems (at least KO_FLOOR_GEMS) out of this many
   KO_FLOOR_GEMS: 40,
-  // Minnows: about one bot in four plays small and skittish. Once it holds FULL_GEMS it stops gathering,
+  // Minnows: about three bots in ten play small and skittish. Once a minnow holds FULL_GEMS it stops gathering,
   // hunting and inhaling, and idles in quiet spots, so every arena keeps a few creatures small enough to catch.
   // Only its choices differ: it moves, grows, flees and is caught under exactly the same rules as everyone.
-  MINNOW: { SHARE: 0.25, FULL_GEMS: 8, DRIFT: 120, DRIFT_MS: [4000, 9000], WARY: 120 },
+  MINNOW: { SHARE: 0.3, FULL_GEMS: 8, DRIFT: 120, DRIFT_MS: [4000, 9000], WARY: 120 },
 } as const;
 
 /**
