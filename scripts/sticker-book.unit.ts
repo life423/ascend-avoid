@@ -54,6 +54,19 @@ book.observe(false, 0, 110_000)
 assert.equal(book.records.longestLife, 95, 'a shorter life does not lower the record')
 assert.equal(stickerLine(book), `Next sticker: ${book.next?.goal}`)
 
+// Leaving for a lesson mid-life ends that life; time away never counts toward survival or knockouts.
+const fresh = new StickerBook(null)
+fresh.observe(true, 0, 0)
+for (let i = 0; i < 3; i++) fresh.noteCredit({ how: 'mouth', byId: me, targetId: `a${i}`, out: true }, me)
+fresh.leave(30_000)
+assert.equal(fresh.records.longestLife, 30)
+fresh.observe(true, 0, 900_000)
+fresh.observe(true, 0, 910_000)
+assert.ok(!fresh.has('life6') && !fresh.has('life1'), 'a new arena starts a new life')
+for (let i = 0; i < 2; i++) fresh.noteCredit({ how: 'mouth', byId: me, targetId: `b${i}`, out: true }, me)
+assert.ok(!fresh.has('five'), 'knockouts from separate lives are not combined')
+assert.deepEqual(fresh.records, { longestLife: 30, mostKnockouts: 3, totalKnockouts: 5 })
+
 // Everything survives a reload; corrupt storage starts empty instead of breaking the game.
 const again = new StickerBook(storage)
 assert.equal(again.count, book.count)

@@ -118,6 +118,13 @@ export class StickerBook {
         this.save()
     }
 
+    /** Leaving the arena ends the current life (kept in records), so the next arena starts a new one. */
+    leave(now: number): void {
+        if (this.startedAt !== null) this.endLife(now)
+        this.lifeKnockouts = 0
+        this.lifeEarned = []
+    }
+
     noteGulp(): void { this.earn('gulp') }
     noteWeaponBuilt(): void { this.earn('smith') }
     noteWeaponTheft(): void { this.earn('partThief') }

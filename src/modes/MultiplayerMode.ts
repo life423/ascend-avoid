@@ -25,7 +25,7 @@ import { INTRO, IntroSpark, drawIntro, makeIntroSparks } from '../render/intro'
 import { COMPACT, GOLD } from '../render/style'
 import { View } from '../render/shared'
 import { LifeRecord } from '../core/LifeRecord'
-import { stickerBook } from '../core/StickerBook'
+import { stickerBook, type Sticker } from '../core/StickerBook'
 import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
@@ -372,10 +372,8 @@ export class MultiplayerMode {
         })
         eventBus.on('multiplayer:resumed', () => this.addNotice('Reconnected. Your creature is right where you left it.'))
         eventBus.on('multiplayer:arenaFallback', () => this.addNotice('That arena is full or closed. You joined another.'))
-        if (this.countsForStickers) this.stickers.onEarn = sticker => {
-            this.addNotice(`Sticker earned: ${sticker.icon} ${sticker.name}!`, true)
-            sound.play('ready')
-        }
+        // The menu preview turns into public play on this same mode, so register now and check when it fires.
+        if (!this.isPractice) this.stickers.onEarn = this.stickerEarned
         if (!this.showingPreview) this.connect()
     }
 
@@ -872,6 +870,12 @@ export class MultiplayerMode {
         if (this.rewardEffects.length > 24) this.rewardEffects.shift()
     }
 
+    private stickerEarned = (sticker: Sticker): void => {
+        if (!this.countsForStickers || this.disposed) return
+        this.addNotice(`Sticker earned: ${sticker.icon} ${sticker.name}!`, true)
+        sound.play('ready')
+    }
+
     private noteCredit(data: CreditEvent): void {
         const localId = this.multiplayerManager?.localSessionId
         if (this.countsForStickers) this.stickers.noteCredit(data, localId, this.lastSizes)
@@ -1167,6 +1171,11 @@ export class MultiplayerMode {
         this.weaponPlacement?.dispose()
         this.relicCometAim?.dispose()
         this.relicTutorial?.dispose()
+        if (!this.isPractice) {
+            // Leaving public play ends that life, so a later arena (say, after a lesson) starts fresh.
+            this.stickers.leave(performance.now())
+            if (this.stickers.onEarn === this.stickerEarned) this.stickers.onEarn = null
+        }
         this.disposed = true
         if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
         this.reconnectTimer = null
