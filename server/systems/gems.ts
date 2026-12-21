@@ -6,6 +6,7 @@ import { GemSchema } from "../schema/GemSchema.js";
 import { GAME_CONSTANTS } from "../constants/gameConstants.js";
 import { randomFloorPoint, closestFloorPoint, isFloor } from '../game/layouts.js';
 import { gemClearOfHoles, clearGemPoint } from '../game/arenaPlacement.js';
+import { gustGemsLoose } from '../game/gustGems.js';
 
 const { GEMS, PLAYER_STATE, SHIFT } = GAME_CONSTANTS;
 
@@ -227,4 +228,20 @@ export function moveGems(state: GameState, deltaTime: number, now: number): void
     }
   });
   expired.forEach((id) => state.gems.delete(id));
+}
+
+/**
+ * A puff or gust shoved this creature: knock some of its gems loose (see gustGemsLoose). They spray
+ * out like any hit, and the usual owner delay gives the puffer the first chance to grab them.
+ */
+export function shakeGemsLoose(state: GameState, target: PlayerSchema, byId: string, now: number): number {
+  if (target.state !== PLAYER_STATE.ALIVE || target.spawnProtected || target.capturedBy || target.flying) return 0;
+  const lost = gustGemsLoose(target.gems);
+  if (lost <= 0) return 0;
+  const centerX = target.x + target.width / 2;
+  const centerY = target.y + target.height / 2;
+  target.setGems(target.gems - lost, state.worldWidth, state.worldHeight);
+  sprayGems(state, centerX, centerY, lost, now, target.sessionId);
+  state.onEvent?.('gustGems', { id: byId, targetId: target.sessionId, gems: lost });
+  return lost;
 }
