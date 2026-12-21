@@ -76,13 +76,13 @@ test('normal fan arrivals and replacements leave room for black holes and stagge
   await send('test:moveTo', { x: 100, y: 100 });
   await expect.poll(async () => (await scene(page)).builds.filter(w => w.phase === 'parts').length, { timeout: 22000 }).toBeGreaterThanOrEqual(2);
   const before = await scene(page); checkClear(before);
-  expect(before.fans.length).toBeGreaterThanOrEqual(3); expect(before.fans.length).toBeLessThanOrEqual(5);
+  expect(before.fans.length).toBeGreaterThanOrEqual(2); expect(before.fans.length).toBeLessThanOrEqual(3);
   const oldIds = before.fans.map(f => f.id);
   // Advance the existing active -> ending -> replacement lifecycle, keeping the real selector.
   await send('test:endTurbines'); await page.waitForTimeout(100);
   await send('test:endTurbines'); await page.waitForTimeout(100);
-  await expect.poll(async () => (await scene(page)).fans.filter(f => !oldIds.includes(f.id)).length, { timeout: 12000 }).toBeGreaterThanOrEqual(3);
-  await expect.poll(async () => (await scene(page)).fans.filter(f => !oldIds.includes(f.id) && f.phase === 'active').length, { timeout: 6000 }).toBeGreaterThanOrEqual(3);
+  await expect.poll(async () => (await scene(page)).fans.filter(f => !oldIds.includes(f.id)).length, { timeout: 12000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => (await scene(page)).fans.filter(f => !oldIds.includes(f.id) && f.phase === 'active').length, { timeout: 6000 }).toBeGreaterThanOrEqual(2);
   const after = await scene(page); checkClear(after);
   const closest = after.fans.flatMap(fan => after.holes.map(hole => ({ fan, hole, distance: Math.hypot(fan.x - hole.x, fan.y - hole.y) }))).toSorted((a, b) => a.distance - b.distance)[0];
   // Frame the actual closest pair for screenshot review, without moving either landmark.

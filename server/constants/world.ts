@@ -167,8 +167,8 @@ export const SHIFT = {
  */
 export const TURBINE = {
   ENABLED: true,
-  COUNT_MIN: 3, // how many there are at once: between these two...
-  COUNT_MAX: 5, // ...rolled again every time one goes, so the number drifts; the only gap is a turbine on its way back (RESPAWN_*)
+  COUNT_MIN: 2, // how many there are at once: between these two... (fewer since Dec 2026 so a new player's screen reads calmer)
+  COUNT_MAX: 3, // ...rolled again every time one goes, so the number drifts; the only gap is a turbine on its way back (RESPAWN_*)
   BODY_RADIUS: 60, // the turbine itself is solid
   OPENING_WIDTH: 54, // shared intake throat and outlet width; only fitting creatures can pass
   INTAKE_REACH: 520, // how far in front of the intake its suction reaches...

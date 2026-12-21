@@ -133,11 +133,12 @@ for (const bot of [false, true]) for (const contact of [false, true]) {
 
 const layouts: { order: string; seed: number; fans: number; retries: number }[] = [];
 for (const order of ['fans-first', 'parts-first']) for (let seed = 1; seed <= 64; seed++) seeded(seed, () => {
-  const s = empty(); initializeWeaponSets(s);
+  // Stress the busiest arena the placement code supports (nine builds, five fans), above the live counts.
+  const s = empty(); initializeWeaponSets(s, 9);
   const parts = () => { for (const w of allWeapons(s)) assert(spawnWeapon(s, w.spawnX, w.spawnY, w.kind, w)); };
   if (order === 'parts-first') parts();
   let retries = 0;
-  for (let i = 0; i < TURBINE.COUNT_MAX; i++) {
+  for (let i = 0; i < Math.max(5, TURBINE.COUNT_MAX); i++) {
     let spot = null;
     for (let attempt = 0; attempt < 10 && !spot; attempt++) { spot = s.turbineSpot(); if (!spot) retries++; }
     if (spot) s.turbines.push(new TurbineSchema(String(i), spot.x, spot.y, spot.intake, 0));
