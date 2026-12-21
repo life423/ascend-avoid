@@ -6,12 +6,12 @@ test.skip(process.env.E2E_TEST_HOOKS !== '1', 'requires the local build with the
 const joinScreen = page => page.getByRole('dialog', { name: 'Ascend Avoid', exact: true });
 const nameField = page => joinScreen(page).getByRole('textbox', { name: 'Public nickname', exact: true });
 const play = (page, returning = false) => joinScreen(page).getByRole('button', { name: returning ? 'Play' : 'Play now', exact: true });
-const tutorial = page => joinScreen(page).getByRole('button', { name: 'Tutorial', exact: true });
+const tutorial = page => joinScreen(page).getByRole('button', { name: 'How to play', exact: true });
 const steering = (page, mode) => joinScreen(page).getByRole('radio', { name: mode, exact: true });
 
 for (const [scenario, action, expectedRequests] of [
   ['clipped app', 'Play now', 1],
-  ['clipped app', 'Tutorial', 1],
+  ['clipped app', 'How to play', 1],
   ['full-height app', 'Play now', 0],
   ['browser tab', 'Play now', 0],
   ['request denied', 'Play now', 1],
