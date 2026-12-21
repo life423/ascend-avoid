@@ -2,6 +2,7 @@ import { knockoutText, wrapText } from '../ui/knockoutCause'
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { visibleName } from '../core/NameSafety'
 import { describeLife } from '../core/LifeRecord'
+import { stickerLine } from '../core/StickerBook'
 import { WORLD } from '../../server/constants/gameConstants'
 import { COMPACT, FONT, GOLD, HUD, HUD_FONT, drawCrown, hudPanel, roundedRect } from './style'
 import { drawCreature } from './creatures'
@@ -90,10 +91,10 @@ export function drawShiftChip(mode: MultiplayerMode, ctx: CanvasRenderingContext
     ctx.save()
     ctx.font = `700 ${urgent ? 15 : 13}px ${FONT}`
     const width = ctx.measureText(text).width + 32
-    ctx.fillStyle = urgent ? 'rgba(120, 20, 20, 0.85)' : 'rgba(5, 12, 24, 0.8)'
+    ctx.fillStyle = urgent ? 'rgba(120, 20, 20, 0.85)' : 'rgba(20, 12, 40, 0.82)'
     roundedRect(ctx, (canvas.width - width) / 2, y, width, 30, 15)
     ctx.fill()
-    ctx.strokeStyle = urgent ? 'rgba(255, 130, 130, 0.9)' : 'rgba(79, 209, 197, 0.7)'
+    ctx.strokeStyle = urgent ? 'rgba(255, 130, 130, 0.9)' : 'rgba(255, 209, 102, 0.85)'
     ctx.lineWidth = 1.5
     ctx.stroke()
     ctx.fillStyle = '#ffffff'
@@ -263,12 +264,22 @@ export function drawKnockedOut(mode: MultiplayerMode, ctx: CanvasRenderingContex
     const summary = life ? describeLife(life) : null
     const countdown = seconds > 0 ? `Back in ${seconds}` : 'Finding clear space…'
     // What you hit and one short tip sit between the countdown and the life summary.
-    const lines = [text.detail, text.tip, ...(summary ? [summary.line, summary.best] : [])].filter((line): line is string => !!line)
-    drawMessage(mode, ctx, canvas, text.title, countdown, lines, life?.newBest ?? false)
+    const lines = [text.detail, text.tip, summary?.line].filter((line): line is string => !!line)
+    const gold = new Set<number>()
+    // Last line: a new best or a sticker earned in that life (gold), else the next sticker goal, else your best.
+    // The sticker book keeps the records, so the card stays as short as it was.
+    if (summary && life?.newBest) { lines.push(summary.best); gold.add(lines.length - 1) }
+    const sticker = mode.isPractice ? null : stickerLine(mode.stickers)
+    if (sticker && mode.stickers.lifeEarned.length) { lines.push(sticker); gold.add(lines.length - 1) }
+    else if (!life?.newBest) {
+        const fallback = sticker ?? summary?.best
+        if (fallback) lines.push(fallback)
+    }
+    drawMessage(mode, ctx, canvas, text.title, countdown, lines, gold)
 }
 
 /** Dim the screen and show a centered title and subtitle */
-export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, title: string, subtitle: string, details: string[] = [], highlightLast = false) : void {
+export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, title: string, subtitle: string, details: string[] = [], highlight: ReadonlySet<number> | boolean = false) : void {
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     // A plum dim and a glass card, with your own critter (dazed after a knockout) above the title
@@ -325,9 +336,9 @@ export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2
     // Long lines (a knockout tip on a narrow phone) wrap at word breaks rather than squashing.
     let row = 0
     details.forEach((line, index) => {
-        const last = index === details.length - 1
-        ctx.fillStyle = highlightLast && last ? GOLD : 'rgba(255, 255, 255, 0.7)'
-        ctx.font = `${highlightLast && last ? 700 : 500} ${detailSize}px ${FONT}`
+        const gold = typeof highlight === 'boolean' ? highlight && index === details.length - 1 : highlight.has(index)
+        ctx.fillStyle = gold ? GOLD : 'rgba(255, 255, 255, 0.7)'
+        ctx.font = `${gold ? 700 : 500} ${detailSize}px ${FONT}`
         const wrapped = wrapText(line, canvas.width * 0.86, text => ctx.measureText(text).width)
         wrapped.forEach((part, partIndex) => {
             row += partIndex === 0 ? 1.9 : 1.3

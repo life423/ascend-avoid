@@ -8,7 +8,9 @@ const NOW = 1800000000000;
 function keys(): { publicKey: string; privateKey: string } {
   const ecdh = createECDH('prime256v1');
   ecdh.generateKeys();
-  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: Buffer.from(ecdh.getPrivateKey().toString('hex').padStart(64, '0'), 'hex').toString('base64url') }; // getPrivateKey drops a leading zero byte about 1 run in 256
+  // getPrivateKey drops leading zero bytes (about 1 key in 256), but a VAPID private key is always 32 bytes.
+  const privateKey = Buffer.concat([Buffer.alloc(32), ecdh.getPrivateKey()]).subarray(-32);
+  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: privateKey.toString('base64url') };
 }
 const vapid = keys();
 const browser = keys();

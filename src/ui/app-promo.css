@@ -8,7 +8,7 @@
 }
 /* Google's official badge, shown as supplied: scaled only, never recoloured or cropped (the margin is built in) */
 .play-badge img { display: block; width: auto; height: 58px; }
-.play-badge:focus-visible, .app-banner :focus-visible, .app-card :focus-visible { outline: 2px solid #94eee0; outline-offset: 2px; }
+.play-badge:focus-visible, .app-banner :focus-visible, .app-card :focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
 
 /* Banner: one line at the top of the entry dialog on Android browsers */
 .app-banner {
@@ -19,13 +19,13 @@
     gap: 10px;
     margin: 4px 0 12px;
     padding: 8px 6px 8px 12px;
-    border: 1px solid #2f5a6e;
+    border: 1px solid #462d70;
     border-radius: 12px;
-    background: #0f2a3c;
-    color: #f2f7fc;
+    background: #1f0e3d;
+    color: #f6f2fc;
     font-size: 13px;
 }
-.app-banner .play-glyph { color: #94eee0; }
+.app-banner .play-glyph { color: #ffd166; }
 .app-banner p { flex: 1 1 7rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .app-banner-get {
     flex: none;
@@ -34,8 +34,8 @@
     align-items: center;
     padding: 0 12px;
     border-radius: 999px;
-    background: #94eee0;
-    color: #062027;
+    background: #ffd166;
+    color: #2a1446;
     font-weight: 700;
     text-decoration: none;
 }
@@ -46,7 +46,7 @@
     border: 0;
     border-radius: 50%;
     background: none;
-    color: #b6cadc;
+    color: #c4b5dd;
     font-size: 22px;
     line-height: 1;
     cursor: pointer;
@@ -65,10 +65,10 @@
     gap: 8px 12px;
     align-items: center;
     padding: 12px 14px;
-    border: 1px solid #456079;
+    border: 1px solid #58447a;
     border-radius: 14px;
-    background: #0b1929f2;
-    color: #f2f7fc;
+    background: #160a2af2;
+    color: #f6f2fc;
     box-shadow: 0 10px 32px #0006;
     font: 500 13px/1.35 Montserrat, system-ui, sans-serif;
 }
@@ -78,7 +78,7 @@
 @keyframes app-card-enter { from { opacity: 0; translate: 0 -6px; } }
 .app-card p { grid-column: 1 / -1; margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .app-card strong { font-size: 15px; }
-.app-card span { color: #b6cadc; }
+.app-card span { color: #c4b5dd; }
 .app-card-get {
     display: inline-flex;
     align-items: center;
@@ -86,18 +86,18 @@
     gap: 6px;
     min-height: 44px;
     border-radius: 10px;
-    background: #94eee0;
-    color: #062027;
+    background: #ffd166;
+    color: #2a1446;
     font-weight: 700;
     text-decoration: none;
 }
 .app-card-later {
     min-height: 44px;
     padding: 0 12px;
-    border: 1px solid #456079;
+    border: 1px solid #58447a;
     border-radius: 10px;
     background: none;
-    color: #f2f7fc;
+    color: #f6f2fc;
     font: inherit;
     cursor: pointer;
 }
