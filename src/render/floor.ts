@@ -77,7 +77,7 @@ export function drawFloor(ctx: CanvasRenderingContext2D, state: Pick<SyncedGameS
         ctx.fillStyle = pattern
         ctx.fillRect(left, top, right - left, bottom - top)
     } else {
-        ctx.strokeStyle = 'rgba(79, 209, 197, 0.09)'
+        ctx.strokeStyle = 'rgba(201, 189, 230, 0.09)'
         ctx.lineWidth = 1 / view.scale
         ctx.beginPath()
         for (let x = Math.ceil(left / GRID) * GRID; x <= right; x += GRID) {
@@ -137,7 +137,7 @@ export function drawShiftFloor(mode: MultiplayerMode, ctx: CanvasRenderingContex
             if (isVoid(row, col)) ctx.fillRect(col * tile, row * tile, tile, tile)
         }
     }
-    ctx.strokeStyle = grace ? 'rgba(255, 130, 130, 0.9)' : 'rgba(79, 209, 197, 0.7)'
+    ctx.strokeStyle = grace ? 'rgba(255, 130, 130, 0.9)' : 'rgba(201, 189, 230, 0.7)'
     ctx.lineWidth = 4
     ctx.setLineDash(grace ? [16, 10] : [])
     ctx.beginPath()

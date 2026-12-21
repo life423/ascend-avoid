@@ -52,7 +52,7 @@ export default class Background {
     this.height = this.canvas.height;
     this.gradient = this.ctx.createLinearGradient(0, 0, 0, this.height);
     this.gradient.addColorStop(0, '#000000');
-    this.gradient.addColorStop(1, '#0a192f');
+    this.gradient.addColorStop(1, '#180b2e');
     // Create stars based on canvas size
     const starCount = Math.min(MAX_STARS, Math.floor(this.canvas.width * this.canvas.height / 2000));
     
@@ -118,7 +118,7 @@ export default class Background {
    */
   update(timestamp: number): void {
     // Draw dark background gradient
-    this.ctx.fillStyle = this.gradient ?? '#0a192f';
+    this.ctx.fillStyle = this.gradient ?? '#180b2e';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     
     // Draw and update stars

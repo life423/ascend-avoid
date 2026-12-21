@@ -1,8 +1,8 @@
-.practice-ui { --practice-bg:#0b1929; --practice-line:#456079; --practice-text:#f2f7fc; --practice-muted:#b6cadc; --practice-accent:#94eee0; font:500 14px/1.45 Montserrat,system-ui,sans-serif; color:var(--practice-text); }
+.practice-ui { --practice-bg:#160a2a; --practice-line:#58447a; --practice-text:#f6f2fc; --practice-muted:#c4b5dd; --practice-accent:#ffd166; font:500 14px/1.45 Montserrat,system-ui,sans-serif; color:var(--practice-text); }
 .practice-ui [hidden] { display:none !important; }
-.practice-ui button { font:inherit; color:inherit; cursor:pointer; border:1px solid var(--practice-line); border-radius:8px; min-height:44px; padding:8px 12px; background:#11263a; }
-.practice-ui button:hover { background:#1e3b52; }
-.practice-ui button:active { background:#29516b; }
+.practice-ui button { font:inherit; color:inherit; cursor:pointer; border:1px solid var(--practice-line); border-radius:8px; min-height:44px; padding:8px 12px; background:#20103b; }
+.practice-ui button:hover { background:#311d53; }
+.practice-ui button:active { background:#41276d; }
 .practice-ui button:focus-visible,.practice-ui summary:focus-visible { outline:3px solid var(--practice-accent); outline-offset:3px; }
 .practice-panel { position:fixed; z-index:250; top:calc(8px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:480px; max-width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding:8px 12px; box-sizing:border-box; border:1px solid var(--practice-line); border-radius:12px; background:var(--practice-bg); }
 .practice-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; color:var(--practice-muted); }
@@ -10,12 +10,12 @@
 .practice-instruction { margin:0 0 4px; font-weight:600; }
 .practice-actions { display:flex; flex-wrap:wrap; gap:4px 12px; }
 .practice-actions button { background:transparent; border-color:transparent; padding:6px 4px; color:var(--practice-muted); font-size:12px; }
-.practice-actions .practice-primary { background:var(--practice-accent); color:#08262a; padding:8px 12px; font-weight:700; }
+.practice-actions .practice-primary { background:var(--practice-accent); color:#2a1446; padding:8px 12px; font-weight:700; }
 .practice-hint { color:var(--practice-muted); font-size:12px; margin:4px 0; }
 .practice-ui details { font-size:12px; color:var(--practice-muted); margin:0 0 4px; }
 .practice-ui summary { cursor:pointer; min-height:44px; display:flex; align-items:center; }
 .practice-ui details p { max-height:20vh; overflow:auto; margin:4px 0 8px; }
-.practice-chooser { position:fixed; inset:0; z-index:1200; background:#030b16d9; display:grid; place-items:center; padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); box-sizing:border-box; }
+.practice-chooser { position:fixed; inset:0; z-index:1200; background:#0a0514d9; display:grid; place-items:center; padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); box-sizing:border-box; }
 .practice-chooser { grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr); overflow:hidden; }
 .practice-dialog { max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 .practice-dialog { width:560px; max-width:100%; max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto; box-sizing:border-box; padding:24px; background:var(--practice-bg); border:1px solid var(--practice-line); border-radius:16px; }
@@ -39,7 +39,7 @@ body.practice-mode .app-header,body.practice-mode .bar-tab,body.practice-mode .h
   .practice-panel details,.practice-panel .practice-hint { grid-column:1 / -1; }
 }
 
-.practice-ui .practice-primary { background:var(--practice-accent); color:#08262a; font-weight:700; }
+.practice-ui .practice-primary { background:var(--practice-accent); color:#2a1446; font-weight:700; }
 .practice-feedback { margin:4px 0; color:#f3cf9e; font-size:12px; }
 @media(max-height:500px) { .practice-panel .practice-feedback { grid-column:1 / -1; } }
 .practice-start { width:100%; margin:0 0 16px; }

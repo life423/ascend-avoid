@@ -259,7 +259,7 @@ export default class UIManager {
       }
       
       .game-over-restart {
-        background: var(--accent-primary, #00bcd4);
+        background: var(--accent-primary, #ffd166);
         color: var(--text-dark, #000);
         border: none;
         padding: ${isTouchDevice ? '16px 32px' : '12px 24px'};
