@@ -20,6 +20,9 @@ import type { SyncedGameState, SyncedObstacle, SyncedPlayer } from '../types/syn
 import { drawCannon } from './cannon'
 import { drawWeapons } from './weapons'
 import { drawRelicComet } from './relicComet'
+import { drawPredatorRings } from './threatCues'
+
+const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Paint world layers under the camera transform, leaving the HUD in screen space. */
 export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
@@ -118,6 +121,8 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         if (captorOf(state, player, sessionId)) return // held in a mouth: its captor draws it there (see drawPlayer)
         drawPlayer(mode, ctx, player, sessionId, sessionId === localId, sessionId === leaderId, timestamp)
     })
+    // Display only: mark creatures wide enough to catch you (the server's own canCatch rule).
+    drawPredatorRings(mode, ctx, state, me, localId, view.scale, timestamp, REDUCED_MOTION.matches)
     if (!mode.isPractice || state.practice?.lesson === 'asteroid') drawRelicComet(mode, ctx, state, timestamp)
     for (const id of mode.drawnPositions.keys()) {
         if (!present.has(id)) mode.drawnPositions.delete(id)
