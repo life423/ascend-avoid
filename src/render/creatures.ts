@@ -2,6 +2,8 @@ import type { Breath } from '../core/OnlineControls'
 import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
 import { drawInjury } from './injury'
 import type { InjuryVisual } from './injury'
+import { drawCritterBody } from './species'
+import type { Species } from './species'
 
 /** A coordinate moved by `distance` between `low` and `high`, bouncing off the ends (how balls move) */
 export function bounce(position: number, distance: number, low: number, high: number): number {
@@ -27,22 +29,23 @@ const IDLE_SPRITE_CACHE_LIMIT = 32
 const IDLE_SPRITE_SIZE = 256
 const IDLE_SPRITE_BODY = 234
 
-function drawIdleCreature(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number): boolean {
-    let image = idleCreatures.get(color)
+function drawIdleCreature(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number, species: Species | null): boolean {
+    const key = species ? `${species}|${color}` : color
+    let image = idleCreatures.get(key)
     if (!image) {
         image = document.createElement('canvas')
         image.width = image.height = IDLE_SPRITE_SIZE
         const paint = image.getContext('2d')
         if (!paint) return false
-        drawCreaturePaths(paint, IDLE_SPRITE_SIZE / 2, IDLE_SPRITE_SIZE / 2, IDLE_SPRITE_BODY, color, 0, 0, '', false, 0, false, null)
+        drawCreaturePaths(paint, IDLE_SPRITE_SIZE / 2, IDLE_SPRITE_SIZE / 2, IDLE_SPRITE_BODY * (species ? .75 : 1), color, 0, 0, '', false, 0, false, null, species)
         // The arena palette is fixed. Bound memory even if a new color is added elsewhere.
         if (idleCreatures.size >= IDLE_SPRITE_CACHE_LIMIT) {
             const oldest = idleCreatures.keys().next()
             if (!oldest.done) idleCreatures.delete(oldest.value)
         }
-        idleCreatures.set(color, image)
+        idleCreatures.set(key, image)
     }
-    const side = size * IDLE_SPRITE_SIZE / IDLE_SPRITE_BODY
+    const side = size * IDLE_SPRITE_SIZE / (IDLE_SPRITE_BODY * (species ? .75 : 1))
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(facing)
@@ -51,16 +54,27 @@ function drawIdleCreature(ctx: CanvasRenderingContext2D, x: number, y: number, s
     return true
 }
 
-/** A round creature with eyes toward where it faces, so everyone can see which side is its back */
-export function drawCreature(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number, timestamp = 0, mouth = '', inhaling = false, cheeks = 0, dizzy = false, injury:InjuryVisual|null=null): void {
+/**
+ * A creature with eyes toward where it faces, so everyone can see which side is its back.
+ * With a species it is drawn as that cosmic critter; without one, as the classic round body.
+ */
+export function drawCreature(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number, timestamp = 0, mouth = '', inhaling = false, cheeks = 0, dizzy = false, injury:InjuryVisual|null=null, species: Species | null = null): void {
     if (ANDROID_FIREFOX_RENDERING && size >= 24 && !mouth && !inhaling && !cheeks && !dizzy && !injury
-        && drawIdleCreature(ctx, x, y, size, color, facing)) return
-    drawCreaturePaths(ctx, x, y, size, color, facing, timestamp, mouth, inhaling, cheeks, dizzy, injury)
+        && drawIdleCreature(ctx, x, y, size, color, facing, species)) return
+    drawCreaturePaths(ctx, x, y, size, color, facing, timestamp, mouth, inhaling, cheeks, dizzy, injury, species)
 }
 
-function drawCreaturePaths(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number, timestamp: number, mouth: string, inhaling: boolean, cheeks: number, dizzy: boolean, injury: InjuryVisual | null): void {
-    const r = size / 2
+function drawCreaturePaths(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number, timestamp: number, mouth: string, inhaling: boolean, cheeks: number, dizzy: boolean, injury: InjuryVisual | null, species: Species | null = null): void {
     const fullness = Math.max(0, Math.min(1, cheeks))
+    if (species) drawCritterBody(ctx, x, y, size, color, facing, fullness, species)
+    else drawClassicBody(ctx, x, y, size, color, facing, fullness)
+    if(injury)drawInjury(ctx,x,y,size,color,facing,injury)
+    drawFace(ctx, x, y, size, facing, timestamp, mouth, inhaling, fullness, dizzy, injury)
+}
+
+/** The original round body with a white rim (cheek bulges included). */
+function drawClassicBody(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number, fullness: number): void {
+    const r = size / 2
     ctx.fillStyle = color
     ctx.beginPath()
     if (fullness > 0) {
@@ -83,7 +97,11 @@ function drawCreaturePaths(ctx: CanvasRenderingContext2D, x: number, y: number, 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
     ctx.lineWidth = Math.max(1.5, size * 0.06)
     ctx.stroke()
-    if(injury)drawInjury(ctx,x,y,size,color,facing,injury)
+}
+
+/** Eyes, blush, mouth and held bomb: shared by every body, so every state works on every species. */
+function drawFace(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, facing: number, timestamp: number, mouth: string, inhaling: boolean, fullness: number, dizzy: boolean, injury: InjuryVisual | null): void {
+    const r = size / 2
     const fx = Math.cos(facing)
     const fy = Math.sin(facing)
     if (fullness > 0) {
