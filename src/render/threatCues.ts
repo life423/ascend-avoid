@@ -1,7 +1,7 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { FONT, roundedRect } from './style'
-import { predatorAlpha, threatChip } from './threatRules'
+import { inAirflow, predatorAlpha, threatChip } from './threatRules'
 
 /**
  * Display-only threat readability for the local player. Nothing here changes a rule, a timer or
@@ -27,7 +27,7 @@ export function drawPredatorRings(mode: MultiplayerMode, ctx: CanvasRenderingCon
     const gap = Math.hypot(at.x - mine.x, at.y - mine.y) - radius - myRadius
     const alpha = predatorAlpha(me.width, p.width, gap)
     if (alpha <= .01) return
-    const pulling = p.inhaling && p.latchTarget === localId
+    const pulling = inAirflow(p, me, localId)
     const pulse = pulling && !reducedMotion ? .5 + .5 * Math.sin(timestamp / 90) : 0
     const r = radius + (6 + 3 * pulse) * pixel
     ctx.save()
