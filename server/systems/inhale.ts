@@ -9,7 +9,7 @@ import { GustWaveSchema } from '../schema/GustWaveSchema.js';
 import { bodyMass } from '../game/creatureSize.js';
 
 const { PLAYER_STATE, INHALE, LATCH } = GAME_CONSTANTS;
-import { sprayGems } from "./gems.js";
+import { sprayGems, shakeGemsLoose } from "./gems.js";
 import { inhaleCritters } from "./critters.js";
 import { puffWeaponParts } from "./weapons.js";
 import { stealCapturedPart } from './weaponTheft.js';
@@ -466,7 +466,12 @@ export function exhale(state: GameState, player: PlayerSchema, now: number) : vo
     hits.push({ target: other, falloff: 1 - gap / reach });
   });
   const impulses = puffImpulses(player.width, hits.map(hit => ({ id: hit.target.sessionId, width: hit.target.width, falloff: hit.falloff })));
-  for (const hit of impulses.hits) state.players.get(hit.id)?.pushWithControl(fx, fy, hit.velocity);
+  for (const hit of impulses.hits) {
+    const target = state.players.get(hit.id);
+    if (!target) continue;
+    target.pushWithControl(fx, fy, hit.velocity);
+    if (hit.velocity > 0) shakeGemsLoose(state, target, player.sessionId, now);
+  }
   const recoil = wallPuffRecoil(player, { x: -fx * impulses.recoil, y: -fy * impulses.recoil }, player.steering(), state.worldWidth, state.worldHeight);
   if (impulses.recoil > 0) player.pushWithControl(recoil.x, recoil.y, 1);
   const wave=new GustWaveSchema();

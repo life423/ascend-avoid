@@ -170,8 +170,8 @@ export function drawLaunchPuff(ctx: CanvasRenderingContext2D, x: number, y: numb
     ctx.restore()
 }
 
-/** Gem colors: most are gold, some cyan, blue or pink (all worth the same), for a livelier field */
-const GEM_COLORS = [GOLD, GOLD, GOLD, '#4fe3d9', '#5aa8ff', '#ff7ad9']
+/** Gems are gold star candy: one colour, so food never blends into decoration */
+const GEM_COLORS = [GOLD]
 
 /** A gem's color, fixed by its id so it never changes */
 export function gemColor(id: string): string {
@@ -180,32 +180,38 @@ export function gemColor(id: string): string {
     return GEM_COLORS[Math.abs(hash) % GEM_COLORS.length] ?? GOLD
 }
 
+/** A soft five-point star, point up, reaching `radius` from (x, y) */
 export function traceGemFace(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
-    ctx.moveTo(x, y - radius)
-    ctx.lineTo(x + radius * 0.78, y)
-    ctx.lineTo(x, y + radius)
-    ctx.lineTo(x - radius * 0.78, y)
+    const inner = radius * 0.55
+    for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5
+        const d = i % 2 ? inner : radius
+        if (i === 0) ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+        else ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+    }
     ctx.closePath()
 }
 
 export function drawGem(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string = GOLD): void {
     const alpha = ctx.globalAlpha
-    ctx.globalAlpha = alpha * 0.2
-    ctx.fillStyle = color
+    // A small drop shadow sits it on the floor instead of a glow halo
+    ctx.globalAlpha = alpha * 0.35
+    ctx.fillStyle = '#0c0618'
     ctx.beginPath()
-    ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2)
+    traceGemFace(ctx, x + radius * 0.18, y + radius * 0.26, radius)
     ctx.fill()
     ctx.globalAlpha = alpha
     ctx.beginPath()
     traceGemFace(ctx, x, y, radius)
     ctx.fillStyle = color
     ctx.fill()
+    ctx.strokeStyle = 'rgba(150, 95, 10, 0.9)'
+    ctx.lineWidth = Math.max(0.8, radius * 0.16)
+    ctx.lineJoin = 'round'
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
     ctx.beginPath()
-    ctx.moveTo(x, y - radius)
-    ctx.lineTo(x + radius * 0.78, y)
-    ctx.lineTo(x, y)
-    ctx.closePath()
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
+    ctx.arc(x - radius * 0.22, y - radius * 0.22, radius * 0.2, 0, Math.PI * 2)
     ctx.fill()
 }
 
