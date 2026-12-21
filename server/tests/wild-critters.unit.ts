@@ -89,6 +89,20 @@ for (const bot of [false, true]) {
   for (let i = 0; i < 30; i++) { s.time += 33; updateCritters(s, NOW + i * 33, .033); }
   assert.equal(p.gems, 100); assert.equal(q.gems, 100);
 }
+// A critter touching your front is caught with no aiming (the same contact rule creatures use); one behind you is not.
+for (const [angle, caught] of [[80, true], [170, false]] as const) {
+  const { s } = world();
+  enableCritters(s);
+  const p = s.addPlayer('p', 'P', NOW); p.dropProtection(); p.placeAt(2000, 2000); p.facing = 0;
+  s.critters.forEach((o, i) => { o.place(300 + i * 10, 300); o.turnAt = Infinity; });
+  const c = s.critters[0]; assert(c);
+  const r = p.width / 2 + c.radius + 1, a = angle * Math.PI / 180;
+  c.place(p.x + p.width / 2 + Math.cos(a) * r, p.y + p.height / 2 + Math.sin(a) * r);
+  p.startInhale(NOW);
+  updateInhales(s, NOW + 33, .033);
+  assert.equal(p.mouth === 'critter', caught, `critter touching at ${angle} degrees`);
+}
+
 // The flight step is swept: a fast or late tick that jumps clean over a small creature still hits it.
 assert.equal(sweepAlong(0, 0, 100, 0, 50, 5, 10) < 1, true);
 assert.equal(sweepAlong(0, 0, 100, 0, 50, 30, 10), Infinity);
@@ -107,4 +121,4 @@ assert.equal(sweepAlong(0, 0, 100, 0, 200, 0, 10), Infinity);
   s.time += 100; updateCritters(s, NOW + 100, (q.width + 3 * c.radius + 20) / Math.hypot(c.vx, c.vy));
   assert(q.gems < 100, 'a glancing pass across the circle within one step still hits');
 }
-console.log('Wild critters: swept hits, hit share/floor/ceiling/no knockout, opt-in layout, newborn catch and spit for humans and bots, landing, release, self and protection passed.');
+console.log('Wild critters: front contact catch, swept hits, hit share/floor/ceiling/no knockout, opt-in layout, newborn catch and spit for humans and bots, landing, release, self and protection passed.');
