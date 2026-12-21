@@ -6,7 +6,57 @@ import { GRID, View } from './shared'
 import type { SyncedGameState } from '../types/synced'
 import { traceArena } from './arenaBoundary'
 
-/** The arena floor: a faint grid, and the wall around the world */
+// The floor of a small violet planet, baked once into a repeating tile (world units).
+const TILE = 512
+let planetTile: HTMLCanvasElement | null = null
+const patterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>()
+
+function seeded(seed: number): () => number {
+    let s = seed | 0
+    return () => {
+        s = s + 0x6D2B79F5 | 0
+        let t = Math.imul(s ^ s >>> 15, 1 | s)
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+        return ((t ^ t >>> 14) >>> 0) / 4294967296
+    }
+}
+
+function planetFloor(): HTMLCanvasElement | null {
+    if (planetTile) return planetTile
+    if (typeof document === 'undefined') return null
+    const tile = document.createElement('canvas')
+    tile.width = tile.height = TILE
+    const g = tile.getContext('2d')
+    if (!g) return null
+    const random = seeded(21)
+    g.fillStyle = '#2b2044'
+    g.fillRect(0, 0, TILE, TILE)
+    // Everything is drawn at each wrap offset so the tile repeats without seams.
+    const wrapped = (draw: (dx: number, dy: number) => void) => {
+        for (const dx of [-TILE, 0, TILE]) for (const dy of [-TILE, 0, TILE]) draw(dx, dy)
+    }
+    for (let i = 0; i < 30; i++) {
+        const x = random() * TILE, y = random() * TILE, rx = 14 + random() * 52, ry = 8 + random() * 30, a = random() * 3
+        const color = random() > 0.5 ? 'rgba(66, 50, 98, 0.22)' : 'rgba(30, 22, 50, 0.26)'
+        wrapped((dx, dy) => { g.fillStyle = color; g.beginPath(); g.ellipse(x + dx, y + dy, rx, ry, a, 0, Math.PI * 2); g.fill() })
+    }
+    for (let i = 0; i < 5; i++) {
+        const x = random() * TILE, y = random() * TILE, s = 16 + random() * 30
+        wrapped((dx, dy) => {
+            g.fillStyle = 'rgba(20, 13, 34, 0.32)'; g.beginPath(); g.ellipse(x + dx, y + dy, s, s * 0.7, 0, 0, Math.PI * 2); g.fill()
+            g.strokeStyle = 'rgba(118, 94, 160, 0.22)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x + dx, y + dy, s, s * 0.7, 0, 0.2, 2.9); g.stroke()
+        })
+    }
+    for (let i = 0; i < 60; i++) {
+        const x = random() * TILE, y = random() * TILE, r = 1 + random() * 2.6
+        const color = random() > 0.6 ? 'rgba(146, 118, 186, 0.45)' : 'rgba(18, 11, 30, 0.45)'
+        wrapped((dx, dy) => { g.fillStyle = color; g.beginPath(); g.arc(x + dx, y + dy, r, 0, Math.PI * 2); g.fill() })
+    }
+    planetTile = tile
+    return tile
+}
+
+/** The arena floor: a planet surface, and the wall around the world */
 export function drawFloor(ctx: CanvasRenderingContext2D, state: Pick<SyncedGameState, "worldWidth" | "worldHeight">, view: View) : void {
     const left = Math.max(0, view.x - view.width / 2)
     const right = Math.min(state.worldWidth, view.x + view.width / 2)
@@ -17,18 +67,29 @@ export function drawFloor(ctx: CanvasRenderingContext2D, state: Pick<SyncedGameS
     ctx.beginPath()
     traceArena(ctx, 0, 0, state.worldWidth, state.worldHeight)
     ctx.clip()
-    ctx.strokeStyle = 'rgba(79, 209, 197, 0.09)'
-    ctx.lineWidth = 1 / view.scale
-    ctx.beginPath()
-    for (let x = Math.ceil(left / GRID) * GRID; x <= right; x += GRID) {
-        ctx.moveTo(x, top)
-        ctx.lineTo(x, bottom)
+    let pattern = patterns.get(ctx)
+    if (pattern === undefined) {
+        const tile = planetFloor()
+        pattern = tile ? ctx.createPattern(tile, 'repeat') : null
+        patterns.set(ctx, pattern)
     }
-    for (let y = Math.ceil(top / GRID) * GRID; y <= bottom; y += GRID) {
-        ctx.moveTo(left, y)
-        ctx.lineTo(right, y)
+    if (pattern) {
+        ctx.fillStyle = pattern
+        ctx.fillRect(left, top, right - left, bottom - top)
+    } else {
+        ctx.strokeStyle = 'rgba(79, 209, 197, 0.09)'
+        ctx.lineWidth = 1 / view.scale
+        ctx.beginPath()
+        for (let x = Math.ceil(left / GRID) * GRID; x <= right; x += GRID) {
+            ctx.moveTo(x, top)
+            ctx.lineTo(x, bottom)
+        }
+        for (let y = Math.ceil(top / GRID) * GRID; y <= bottom; y += GRID) {
+            ctx.moveTo(left, y)
+            ctx.lineTo(right, y)
+        }
+        ctx.stroke()
     }
-    ctx.stroke()
     ctx.restore()
     // Outside the physical floor is empty space, not a continuation of the stars.
     const viewLeft = view.x - view.width / 2

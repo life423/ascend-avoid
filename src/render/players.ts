@@ -2,6 +2,7 @@ import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { visibleName } from '../core/NameSafety'
 import { CANNON, GEMS, INHALE, PLAYER_COLORS } from '../../server/constants/gameConstants'
 import { drawBreath, drawCreature, drawDizzy, drawProjectile, mouthOf } from './creatures'
+import { speciesFor } from './species'
 import { FONT, GOLD, drawCrown, roundedRect } from './style'
 import { inView, segmentInView, SMOOTHING, SNAP_DISTANCE } from './shared'
 import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
@@ -179,6 +180,16 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         ctx.arc(left + size / 2, top + size / 2, size / 2 + 4, 0, Math.PI * 2)
         ctx.stroke()
         ctx.restore()
+    } else if (isLocal && !held && !player.flying) {
+        // Which one is you: a gold ring under your critter (the red ring above replaces it when in danger)
+        const u = 1 / Math.max(0.001, Math.abs(ctx.getTransform().a))
+        ctx.save()
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.9)'
+        ctx.lineWidth = 2.5 * u
+        ctx.beginPath()
+        ctx.arc(left + size / 2, top + size / 2, size / 2 + 5 * u, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
     }
     if (player.sliding) {
         // Dust kicked up by a slide or a skid
@@ -222,14 +233,16 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         }
         ctx.translate(-(left + size / 2), -(top + size / 2))
     }
-    const color = isLocal ? '#ffffff' : PLAYER_COLORS[player.playerIndex % PLAYER_COLORS.length]
+    // You keep your own colour and species like everyone else; a gold ring marks which one is you.
+    const color = PLAYER_COLORS[player.playerIndex % PLAYER_COLORS.length]
+    const species = speciesFor(player.playerIndex)
     // Cheeks inflate during the gulp, then stay full until firing or release.
     const heldFor = world && holding ? mode.worldNow(world, timestamp) - (player.gulpEndsAt - holding.captureHoldMs) : 0
     const cheekProgress = holding ? mode.isPractice && world?.practice.phase === 'ready' ? 1 : Math.max(0, Math.min(1, heldFor / SUCK_MS)) : 0
     const cheeks = 1 - Math.pow(1 - cheekProgress, 3)
     if (player.flying) drawProjectile(ctx, centerX, centerY, size, color, heading, standardMissile)
     else drawCreature(ctx, left + size / 2, top + size / 2, size, color, facing, timestamp, player.mouth ?? '', Boolean(player.inhaling), cheeks, Boolean(player.stunned),
-        !held&&injuryRemaining>0?{age:injuryAge,remaining:injuryRemaining,reduced:REDUCED_MOTION.matches,pixelRatio:mode.cssScale}:null)
+        !held&&injuryRemaining>0?{age:injuryAge,remaining:injuryRemaining,reduced:REDUCED_MOTION.matches,pixelRatio:mode.cssScale}:null, species)
     ctx.restore()
     const weaponProtection = world ? Math.max(0, player.weaponSafeUntil - mode.worldNow(world, timestamp)) : 0
     if (!held && !player.flying && weaponProtection > 0) {
@@ -266,7 +279,7 @@ function drawPlayerLabel(ctx: CanvasRenderingContext2D, player: SyncedPlayer, la
     ctx.font = `600 16px ${FONT}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
-    ctx.fillStyle = isLocal ? '#ffffff' : '#cfd8dc'
+    ctx.fillStyle = isLocal ? '#ffe08a' : '#cfd8dc'
     const label = practice && !isLocal ? player.name : visibleName(player.sessionId, String(player.name ?? ''), isLocal)
     ctx.fillText(label, labelX, y - 6)
     if (isLeader) {
@@ -333,7 +346,7 @@ function drawMouthful(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, capt
     ctx.strokeStyle = ready ? GOLD : 'rgba(255,255,255,0.3)'
     ctx.lineWidth = u
     ctx.stroke()
-    drawCreature(ctx, x + 16 * u, y + height / 2 - 2 * u, 16 * u, id === localId ? '#ffffff' : PLAYER_COLORS[captive.playerIndex % PLAYER_COLORS.length], -Math.PI / 2)
+    drawCreature(ctx, x + 16 * u, y + height / 2 - 2 * u, 16 * u, PLAYER_COLORS[captive.playerIndex % PLAYER_COLORS.length], Math.PI / 2, 0, '', false, 0, false, null, speciesFor(captive.playerIndex))
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     ctx.font = '700 ' + 10 * u + 'px ' + FONT

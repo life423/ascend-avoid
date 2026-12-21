@@ -658,3 +658,33 @@ body.online-mode .weapon-place-button { bottom: calc(var(--arena-bottom, 0px) + 
     body.online-mode .hamburger-button:active { background: #215266; }
 }
 body.online-mode .game-canvas:focus-visible { outline: 2px solid #4fd1c5; outline-offset: -2px; }
+
+/* Cosmic critters theme: plum glass and gold, matching the title screen and the in-arena HUD. */
+body.online-mode .app-header { background: #1a1030; border-bottom: 1px solid rgba(255, 209, 102, .22); }
+body.online-mode .bar-button {
+    border: 1px solid rgba(255, 209, 102, .42); border-radius: 12px;
+    background: rgba(43, 26, 74, .72); color: #f3ecff;
+}
+body.online-mode .bar-button:hover { background: rgba(255, 209, 102, .18); }
+body.online-mode .bar-button:focus-visible { outline-color: #ffd166; }
+body.online-mode .bar-name-input { border-color: rgba(255, 209, 102, .35); color: #f3ecff; }
+body.online-mode .bar-name-input:hover { border-color: rgba(255, 209, 102, .6); }
+body.online-mode .bar-name-input:focus, body.online-mode .bar-name-input.saved { border-color: #ffd166; box-shadow: 0 0 0 3px rgba(255, 209, 102, .22); }
+body.online-mode .bar-tab { background: rgba(20, 12, 40, .82); border: 1px solid rgba(255, 209, 102, .22); }
+body.online-mode .game-canvas:focus-visible { outline-color: #ffd166; }
+@media (max-width: 1199px) {
+    body.online-mode .hamburger-button {
+        border: 1.5px solid rgba(255, 209, 102, .6); border-radius: 14px;
+        background: rgba(20, 12, 40, .86); color: #f3ecff;
+    }
+    body.online-mode .hamburger-button:hover { background: #3b1d6e; }
+    body.online-mode .hamburger-button:active { background: #4a2789; }
+}
+body.online-mode .hamburger-line { background: #ffd166; border-radius: 2px; }
+body.online-mode .app-card { border-color: rgba(255, 209, 102, .45); background: rgba(20, 12, 40, .95); color: #f3ecff; }
+body.online-mode .app-card span { color: #c9bde6; }
+body.online-mode .app-card-get { background: #ffd166; color: #2a1446; }
+body.online-mode .app-card-later { border-color: rgba(255, 209, 102, .4); color: #f3ecff; }
+body.online-mode .name-save-button { background: #ffd166; color: #2a1446; }
+body.online-mode .name-save-button:hover { background: #ffe3a3; }
+body.online-mode .app-header .score-value { color: #ffd166; }
