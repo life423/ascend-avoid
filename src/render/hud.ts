@@ -1,3 +1,4 @@
+import { knockoutText, wrapText } from '../ui/knockoutCause'
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { visibleName } from '../core/NameSafety'
 import { describeLife } from '../core/LifeRecord'
@@ -257,24 +258,13 @@ export function drawKnockedOut(mode: MultiplayerMode, ctx: CanvasRenderingContex
     // The credit and the knockout can land a frame or two apart, in either order
     const cause = mode.knockoutCause
     const credited = cause !== null && mode.knockedOutAt !== null && Math.abs(cause.at - mode.knockedOutAt) < 1500
-    const verb =
-        cause?.how === 'turbine' ? 'Fed to a turbine'
-        : cause?.how === 'cannon' ? 'Blasted'
-        : cause?.how === 'pulsar' ? 'Blasted'
-        : cause?.how === 'bomb' ? 'Blown up'
-        : cause?.how === 'edge' ? 'Shoved off'
-        : cause?.how === 'traffic' ? 'Wrecked'
-        : cause?.how === 'drain' ? 'Drained'
-        : 'Knocked out'
-    let title = 'Hit!'
-    if (credited && cause) {
-        title = cause.title ?? `${verb} by ${cause.by}`
-        if (cause.how === 'burnup') title = 'Burned up in flight'
-        if (cause.how === 'blackhole') title = 'Shot into a black hole'
-    }
+    const text = knockoutText(cause, credited)
     const life = mode.lifeRecord.last
     const summary = life ? describeLife(life) : null
-    drawMessage(mode, ctx, canvas, title, seconds > 0 ? `Back in ${seconds}` : 'Finding clear space…', summary ? [summary.line, summary.best] : [], life?.newBest ?? false)
+    const countdown = seconds > 0 ? `Back in ${seconds}` : 'Finding clear space…'
+    // What you hit and one short tip sit between the countdown and the life summary.
+    const lines = [text.detail, text.tip, ...(summary ? [summary.line, summary.best] : [])].filter((line): line is string => !!line)
+    drawMessage(mode, ctx, canvas, text.title, countdown, lines, life?.newBest ?? false)
 }
 
 /** Dim the screen and show a centered title and subtitle */
@@ -332,11 +322,17 @@ export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2
     ctx.fillText(subtitle, canvas.width / 2, canvas.height * 0.55, canvas.width * 0.9)
     // Optional lines under the countdown: how that life went, then the best on this device
     const detailSize = Math.max(13, Math.round(canvas.height * 0.026))
+    // Long lines (a knockout tip on a narrow phone) wrap at word breaks rather than squashing.
+    let row = 0
     details.forEach((line, index) => {
         const last = index === details.length - 1
         ctx.fillStyle = highlightLast && last ? GOLD : 'rgba(255, 255, 255, 0.7)'
         ctx.font = `${highlightLast && last ? 700 : 500} ${detailSize}px ${FONT}`
-        ctx.fillText(line, canvas.width / 2, canvas.height * 0.55 + detailSize * 1.9 * (index + 1), canvas.width * 0.9)
+        const wrapped = wrapText(line, canvas.width * 0.86, text => ctx.measureText(text).width)
+        wrapped.forEach((part, partIndex) => {
+            row += partIndex === 0 ? 1.9 : 1.3
+            ctx.fillText(part, canvas.width / 2, canvas.height * 0.55 + detailSize * row, canvas.width * 0.9)
+        })
     })
     ctx.restore()
 }

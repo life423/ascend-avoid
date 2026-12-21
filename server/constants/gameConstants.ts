@@ -1,9 +1,9 @@
 /** Stable entry point for shared client, simulation and tooling imports. */
 import { WORLD, GEMS, PUSH, TRAFFIC, BALLS, COMETS, SHIFT, TURBINE, SURGE } from './world.js';
-import { FACING, INHALE, BOMBS, LATCH, CANNON } from './combat.js';
+import { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS } from './combat.js';
 
 export { WORLD, GEMS, PUSH, TRAFFIC, BALLS, COMETS, SHIFT, TURBINE, SURGE, BLACK_HOLE } from './world.js';
-export { FACING, INHALE, BOMBS, LATCH, CANNON, PROJECTILE_INJURY, EXHALE } from './combat.js';
+export { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS, PROJECTILE_INJURY, EXHALE } from './combat.js';
 export { PINWHEEL, SHOCKWAVE, WEAPON_RECIPES, WEAPON_FLEET, WEAPON_SHOTS, RELIC, WEAPON_FAIRNESS, WEAPON_INJURY, type WeaponKind } from './weapons.js';
 
 // Canvas defaults - improved aspect ratio
@@ -117,6 +117,15 @@ export const BOTS = {
   CONTENT_LEAD_FACTOR: 2.5, // ...and once it holds this many times the arena's median gems (its appetite alone is not enough)
   CONTENT_RIVAL_RATIO: 0.8, // a satisfied bot only takes on creatures at least this share of its width: it can rob a rival in a theft window, but is not wide enough to catch (and fire) any of them
   CAPTURE_VALUE: 15, // what a catch is worth to a bot (as ammunition), compared with gems it could rob
+  // Liveliness: how bots decide, never a rule
+  STEER_JITTER: 0.08, // a bot heading straight for its goal is off by up to this many radians, like a thumb on a stick
+  GRUDGE_MS: 20000, // a bot that was caught or robbed holds a grudge against whoever did it for this long...
+  GRUDGE_APPEAL: 3, // ...finding them this many times more appealing to hunt...
+  GRUDGE_SHOT: 1500, // ...and much keener to fire at them (compared with cannonTargetAppeal's scores)
+  RICH_PREY_LEAD: 2, // one of the arena's leaders (past the typical creature's gems, fully at this many times them) draws hunters from farther away...
+  RICH_PREY_RANGE: 0.8, // ...up to this much more than the bot's usual hunting range
+  RICH_PREY_GEMS: 600, // a loaded bot values knocking out a creature by its gems (at least KO_FLOOR_GEMS) out of this many
+  KO_FLOOR_GEMS: 40,
 } as const;
 
 /**
@@ -243,6 +252,7 @@ export const GAME_CONSTANTS = {
   LATCH,
   CAMERA,
   CANNON,
+  CRITTERS,
   CANVAS,
   PLAYER,
   OBSTACLE,

@@ -31,7 +31,10 @@ export function cannonTargetAppeal(gems: number, width: number, ammoWidth: numbe
   // A substantial opening against a peer is worth choosing over another tiny easy knockout.
   // Tiny ammunition still seeks vulnerable small targets; this changes decisions, never damage.
   const rivalry = shooterWidth !== undefined && width >= shooterWidth * .85 && width <= shooterWidth * 1.4 && lost >= gems * .06;
-  return (lethal ? 1000 : 0) + (rivalry ? 1200 : 0) + 100 * lost / Math.max(1, gems) + Math.sqrt(lethal ? gems : lost) - distance * .05;
+  // A knockout is worth what it takes off the board: finishing a creature with a few gems (a newborn, person or
+  // bot) is a small prize, so loaded bots spend most shots on creatures with something to lose.
+  const knockout = lethal ? 1000 * Math.min(1, Math.max(gems, BOTS.KO_FLOOR_GEMS) / BOTS.RICH_PREY_GEMS) : 0;
+  return knockout + (rivalry ? 1200 : 0) + 100 * lost / Math.max(1, gems) + Math.sqrt(lethal ? gems : lost) - distance * .05;
 }
 
 export interface BotShotTarget { id: string; angle: number }
