@@ -9,7 +9,8 @@ import { GustWaveSchema } from '../schema/GustWaveSchema.js';
 import { bodyMass } from '../game/creatureSize.js';
 
 const { PLAYER_STATE, INHALE, LATCH } = GAME_CONSTANTS;
-import { sprayGems } from "./gems.js";
+import { sprayGems, shakeGemsLoose } from "./gems.js";
+import { inhaleCritters } from "./critters.js";
 import { puffWeaponParts } from "./weapons.js";
 import { stealCapturedPart } from './weaponTheft.js';
 import { theftWindowAllows } from '../game/injuryTheft.js';
@@ -107,6 +108,7 @@ export function updateInhales(state: GameState, now: number, deltaTime: number) 
         bomb.placeAt(bomb.x + ((mouthX - bomb.x) / d) * step, bomb.y + ((mouthY - bomb.y) / d) * step);
       });
     }
+    inhaleCritters(state, eater, mouthX, mouthY, inCone, deltaTime);
     // Every creature in the cone is pulled bodily toward the mouth, by mass: harder the heavier the
     // inhaler is next to it (a giant drags a newborn; a newborn barely moves a giant), the closer it
     // is and the more squarely in front, but never past what it can get away from. One small enough
@@ -464,7 +466,12 @@ export function exhale(state: GameState, player: PlayerSchema, now: number) : vo
     hits.push({ target: other, falloff: 1 - gap / reach });
   });
   const impulses = puffImpulses(player.width, hits.map(hit => ({ id: hit.target.sessionId, width: hit.target.width, falloff: hit.falloff })));
-  for (const hit of impulses.hits) state.players.get(hit.id)?.pushWithControl(fx, fy, hit.velocity);
+  for (const hit of impulses.hits) {
+    const target = state.players.get(hit.id);
+    if (!target) continue;
+    target.pushWithControl(fx, fy, hit.velocity);
+    if (hit.velocity > 0) shakeGemsLoose(state, target, player.sessionId, now);
+  }
   const recoil = wallPuffRecoil(player, { x: -fx * impulses.recoil, y: -fy * impulses.recoil }, player.steering(), state.worldWidth, state.worldHeight);
   if (impulses.recoil > 0) player.pushWithControl(recoil.x, recoil.y, 1);
   const wave=new GustWaveSchema();

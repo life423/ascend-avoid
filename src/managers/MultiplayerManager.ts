@@ -217,6 +217,7 @@ export class MultiplayerManager {
 
         // Moments worth showing everyone: who shoved whom off the edge, who took the jackpot
         onMessage('combatReward', (data) => this.eventBus.emit('multiplayer:combatReward', data));
+        onMessage('gustGems', (data: { id: string; targetId: string; gems: number }) => this.eventBus.emit('multiplayer:gustGems', data));
         onMessage('credit', (data: { byId?: string; by?: string; targetId: string; target: string; struckId?: string; struckName?: string }) => this.eventBus.emit('multiplayer:credit', {
             ...data, by: display(data.byId, data.by), target: display(data.targetId, data.target),
             struckName: display(data.struckId, data.struckName),
@@ -227,6 +228,7 @@ export class MultiplayerManager {
         onMessage('jackpot', (data: { byId: string; by: string }) => this.eventBus.emit('multiplayer:jackpot', { ...data, by: display(data.byId, data.by) }));
         onMessage('burst', (data) => this.eventBus.emit('multiplayer:burst', data));
         onMessage('impact', (data) => this.eventBus.emit('multiplayer:impact', data));
+        onMessage('critterHit', (data: { id: string; targetId: string; gems: number }) => this.eventBus.emit('multiplayer:critterHit', data));
         onMessage('launch', (data) => this.eventBus.emit('multiplayer:launch', data));
         onMessage('loadedTurnStopped', (data) => this.eventBus.emit('multiplayer:loadedTurnStopped', data));
         onMessage('relicCometResult', (data) => this.eventBus.emit('multiplayer:relicCometResult', data));

@@ -52,7 +52,7 @@ test('tutorials and settings are immediately reachable even after a long activit
   await openMenu(page);
   expect(await dialog.evaluate(e => e.scrollTop)).toBeLessThan(2);
   await tutorial.click();
-  await expect(page.getByRole('button', { name: 'Start full tutorial', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start tutorial', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
