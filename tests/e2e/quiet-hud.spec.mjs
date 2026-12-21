@@ -8,7 +8,7 @@ test('tutorial promotion stays on the join screen and lessons remain available t
   }));
   await page.goto('/');
   const join = page.getByRole('dialog', { name: 'Ascend Avoid', exact: true });
-  await expect(join.getByRole('button', { name: 'Tutorial', exact: true })).toBeVisible();
+  await expect(join.getByRole('button', { name: 'How to play', exact: true })).toBeVisible();
   await join.getByRole('button', { name: 'Play now', exact: true }).click();
   await page.waitForFunction(() => {
     const mode = window.game?.currentGameMode;

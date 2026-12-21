@@ -30,7 +30,7 @@
         "preview:prod": "npm run build && npm run start:prod",
         "start:prod": "cross-env NODE_ENV=production node ./server/dist/index.js",
         "start:prod:safe": "npm run verify:server && npm run start:prod",
-        "verify:server": "node -e \"const fs=require('fs'); if(!fs.existsSync('./server/dist/index.js')) {console.error('\u274c Server not built! Run: npm run build:server'); process.exit(1);} else {console.log('\u2705 Server build verified');}\"",
+        "verify:server": "node -e \"const fs=require('fs'); if(!fs.existsSync('./server/dist/index.js')) {console.error('❌ Server not built! Run: npm run build:server'); process.exit(1);} else {console.log('✅ Server build verified');}\"",
         "docker:build": "docker build -t ascend-avoid .",
         "docker:run": "docker run -p 3000:3000 ascend-avoid",
         "docker:dev": "docker-compose up --build",
@@ -102,6 +102,7 @@
         "not op_mini all"
     ],
     "dependencies": {
+        "@fontsource/fredoka": "^5.3.1",
         "buffer": "^6.0.3",
         "colyseus.js": "^0.15.0",
         "cors": "^2.8.5",
