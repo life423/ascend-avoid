@@ -106,6 +106,8 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     return;
   }
   if (Math.random() > 0.12) return;
+  // A full minnow keeps its mouth shut (it still puffs to defend itself, above)
+  if (brain?.isFullMinnow(bot)) return;
   // A satisfied bot leaves small creatures alone, even ones that wander into its mouth (rivals near its size are still fair game)
   const gorged = brain?.isContent(bot, state) ?? false;
   const reach = INHALE.REACH + bot.width * INHALE.REACH_PER_SIZE;
@@ -194,7 +196,11 @@ function addBot(state: GameState, now: number) : void {
   bot.name = free.length > 0 ? free[Math.floor(Math.random() * free.length)] : `Bot ${state.nextBotId}`;
   bot.isBot = true;
   state.players.set(id, bot);
-  state.brains.set(id, new BotBrain(pickBotSkill(state)));
+  let minnows = 0;
+  state.brains.forEach(brain => { if (brain.minnow) minnows++; });
+  // Keep about BOTS.MINNOW.SHARE of the arena's bots as minnows as bots come and go
+  const minnow = minnows < Math.round(BOTS.MINNOW.SHARE * (state.brains.size + 1));
+  state.brains.set(id, new BotBrain(pickBotSkill(state), Math.random, minnow));
   state.spawn(bot, now);
 }
 

@@ -117,6 +117,10 @@ export const BOTS = {
   CONTENT_LEAD_FACTOR: 2.5, // ...and once it holds this many times the arena's median gems (its appetite alone is not enough)
   CONTENT_RIVAL_RATIO: 0.8, // a satisfied bot only takes on creatures at least this share of its width: it can rob a rival in a theft window, but is not wide enough to catch (and fire) any of them
   CAPTURE_VALUE: 15, // what a catch is worth to a bot (as ammunition), compared with gems it could rob
+  // Minnows: about one bot in four plays small and skittish. Once it holds FULL_GEMS it stops gathering,
+  // hunting and inhaling, and idles in quiet spots, so every arena keeps a few creatures small enough to catch.
+  // Only its choices differ: it moves, grows, flees and is caught under exactly the same rules as everyone.
+  MINNOW: { SHARE: 0.25, FULL_GEMS: 8, DRIFT: 120, DRIFT_MS: [4000, 9000], WARY: 120 },
 } as const;
 
 /**

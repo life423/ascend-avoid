@@ -52,6 +52,11 @@ jobs:
     - name: Isolated multiplayer scenarios
       run: node scripts/multiplayer-smoke.mjs
 
+    - name: New players have someone small enough to catch
+      # Joins a scripted beginner at 0.5, 2.5 and 4 minutes into a round (8 seeds each) and fails if fewer
+      # than 75% of joins see a catchable creature within 60 s. Rounds alone scored 58%; minnow bots 88%.
+      run: npm run check:prey
+
   firefox-desktop:
     # The broader Chromium and WebKit matrix remains deferred.
     name: Firefox desktop smoke

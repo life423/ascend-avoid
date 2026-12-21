@@ -144,10 +144,15 @@ export class BotBrain {
   private aimSince = 0;
   private aimOffset = 0;
   isDisengaging(now: number): boolean { return now < this.disperseUntil; }
+  /** A minnow plays small: see BOTS.MINNOW */
+  readonly minnow: boolean;
+  /** Whether this minnow has grown enough and now just keeps out of the way */
+  isFullMinnow(bot: PlayerSchema): boolean { return this.minnow && bot.gems >= BOTS.MINNOW.FULL_GEMS; }
 
-  constructor(skill: BotSkill = 'average', random: () => number = Math.random) {
+  constructor(skill: BotSkill = 'average', random: () => number = Math.random, minnow = false) {
     const tier = BOTS.SKILLS[skill];
     this.skill = skill;
+    this.minnow = minnow;
     this.thinkMs = between(tier.thinkMs, random);
     this.mistakeChance = BOTS.MISTAKE_CHANCE * (0.5 + random()) * tier.mistakes;
     this.aggression = random() * BOTS.MAX_AGGRESSION;
@@ -289,7 +294,17 @@ export class BotBrain {
       const distance = Math.hypot(mx - cx, my - cy) - bot.width / 2;
       if (distance < TURBINE.DANGER_REACH + 160 && distance < threat.distance) Object.assign(threat, { x: mx, y: my, distance });
     });
-    if (Number.isFinite(threat.distance)) return { x: cx + (cx - threat.x) * 3, y: cy + (cy - threat.y) * 3 };
+    if (Number.isFinite(threat.distance)) {
+      // A full minnow only edges away from a hunter that is close, along whichever route crosses the fewest gems
+      // (it still slips out of any cone actually pulling it, above, like every creature)
+      if (this.isFullMinnow(bot)) {
+        if (threat.distance < BOTS.MINNOW.WARY) return this.quietRoute(bot, world, Math.atan2(cy - threat.y, cx - threat.x), Math.PI / 3, 200, 5);
+        return this.minnowSpot(bot, world, now);
+      }
+      return { x: cx + (cx - threat.x) * 3, y: cy + (cy - threat.y) * 3 };
+    }
+    // A full minnow gathers and hunts nothing: it drifts to a quiet spot nearby and waits there
+    if (this.isFullMinnow(bot)) return this.minnowSpot(bot, world, now);
     // Low on gems (or just reckless): go for the jackpot
     const content = this.isContent(bot, world);
     if (world.jackpotOn && !content && (bot.gems < 20 || this.reckless)) return { x: world.jackpotX, y: world.jackpotY };
@@ -359,6 +374,42 @@ export class BotBrain {
       };
     }
     return this.goal;
+  }
+
+  /** A spot a short drift away with as few gems on the way as can be found, re-picked every few seconds */
+  private minnowSpot(bot: PlayerSchema, world: GameState, now: number): { x: number; y: number } {
+    if (this.goal && !this.goal.gemId && now < this.goal.until) return this.goal;
+    const [lo, hi] = BOTS.MINNOW.DRIFT_MS;
+    const spot = this.quietRoute(bot, world, Math.random() * Math.PI * 2, Math.PI, BOTS.MINNOW.DRIFT, 8, true);
+    this.goal = { ...spot, until: now + lo + Math.random() * (hi - lo) };
+    return this.goal;
+  }
+
+  /**
+   * Of `tries` headings within `spread` either side of `toward`, the end point `distance` away whose
+   * straight path passes the fewest gems (walking over a gem picks it up). With `stay`, standing still counts as one option.
+   */
+  private quietRoute(bot: PlayerSchema, world: GameState, toward: number, spread: number, distance: number, tries: number, stay = false): { x: number; y: number } {
+    const cx = bot.x + bot.width / 2, cy = bot.y + bot.height / 2;
+    const margin = bot.width / 2 + 60, clear = bot.width / 2 + 40;
+    let best = { x: cx, y: cy }, fewest = Infinity;
+    for (let i = 0; i < tries + (stay ? 1 : 0); i++) {
+      const angle = toward + (tries > 1 ? (i / (tries - 1) - 0.5) * 2 * spread : 0);
+      const reach = stay && i === tries ? 0 : distance;
+      const x = Math.max(margin, Math.min(world.worldWidth - margin, cx + Math.cos(angle) * reach));
+      const y = Math.max(margin, Math.min(world.worldHeight - margin, cy + Math.sin(angle) * reach));
+      const length2 = Math.max(1, (x - cx) ** 2 + (y - cy) ** 2);
+      let crowd = 0;
+      world.gems.forEach(gem => {
+        if (Math.abs(gem.x - cx) > distance + clear || Math.abs(gem.y - cy) > distance + clear) return;
+        const along = Math.max(0, Math.min(1, ((gem.x - cx) * (x - cx) + (gem.y - cy) * (y - cy)) / length2));
+        if (Math.hypot(gem.x - (cx + (x - cx) * along), gem.y - (cy + (y - cy) * along)) < clear) crowd++;
+      });
+      // Running from danger, a straighter escape wins ties
+      const score = crowd + (stay ? 0 : Math.abs(angle - toward) * 0.3);
+      if (score < fewest) { fewest = score; best = { x, y }; }
+    }
+    return best;
   }
 
   /** The gem this bot is heading for right now, if any (so other bots can see where the crowd is going) */
