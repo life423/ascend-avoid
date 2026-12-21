@@ -78,7 +78,7 @@ test('manual copy and QR remain available if sharing and clipboard are blocked',
 
 test('a private lesson has no challenge button or invite URL', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
+  await page.getByRole('button', { name: 'How to play', exact: true }).click();
   await page.waitForFunction(() => window.game.currentGameMode.isPractice && window.game.currentGameMode.multiplayerManager?.isConnected());
   await menu(page);
   await expect(page.locator('.invite-section')).toBeHidden();
@@ -91,7 +91,7 @@ test('a friend can take a tutorial first and still join the invited arena', asyn
   const guest = await browser.newPage();
   try {
     await guest.goto(baseURL + '/?room=' + id);
-    await guest.getByRole('button', { name: 'Tutorial', exact: true }).click();
+    await guest.getByRole('button', { name: 'How to play', exact: true }).click();
     const joining = guest.waitForRequest(request => request.url().endsWith('/matchmake/joinById/' + id));
     await guest.getByRole('button', { name: 'Exit tutorial', exact: true }).click();
     await joining;
