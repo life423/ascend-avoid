@@ -6,7 +6,7 @@ import { drawArena } from '../render/arena'
 import { GemRenderer } from '../render/gems'
 import { GemStreak } from '../render/pickupReadability'
 import type { CannonHitEffect } from '../render/cannonHits'
-import { VISIBILITY_CHANGED } from '../core/NameSafety'
+import { VISIBILITY_CHANGED, visibleName } from '../core/NameSafety'
 import type { CombatRewardEvent, CombatRewardEffect } from '../render/combatRewards'
 import type { InputState } from '../types'
 import { EventBus, GameEvents } from '../core/EventBus'
@@ -32,6 +32,8 @@ import { GemHint } from '../render/gemHint'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { clearIncoming, drawIncoming, noteIncomingLaunch } from '../render/incoming'
+import { drawThreatChip } from '../render/threatCues'
+import type { KnockoutCause } from '../ui/knockoutCause'
 import { weaponRecipe } from '../render/weaponStyle'
 import { RelicUnlockCue } from '../render/relicUnlock'
 import { RelicCometAim } from '../ui/RelicCometAim'
@@ -153,7 +155,7 @@ export class MultiplayerMode {
     knockedOutAt: number | null = null
     private readonly appCard = new KnockoutAppCard()
     /** The last time someone got you (and how), for the knocked-out screen: "Blasted by Drew" */
-    knockoutCause: { how: string; by: string; at: number; title?: string } | null = null
+    knockoutCause: KnockoutCause | null = null
     /** How this life went and the device's best size, for the knocked-out screen */
     readonly lifeRecord = new LifeRecord()
     /** Device-only stickers and records (no gameplay effect); fed only by real public arenas. */
@@ -843,6 +845,7 @@ export class MultiplayerMode {
             this.controls?.draw(ctx, timestamp, this.breath)
             ctx.restore()
             drawIncoming(this, ctx, canvas, state, me, timestamp)
+            if (!this.relicCometAim?.isOpen) drawThreatChip(this, ctx, canvas, state, me, localId, (id, p) => visibleName(id, String(p.name ?? ''), false))
             if (!this.isPractice && !this.relicCometAim?.isOpen && !this.relicTutorial?.visible && me?.state === 'alive') {
                 this.relicUnlock.draw(ctx, canvas, this, timestamp)
             }
@@ -959,10 +962,10 @@ export class MultiplayerMode {
             // Spending the ammunition is not another target hit or a second knockout.
             if (!data?.projectileId) {
                 if (targetIsYou && data?.out) {
-                    let title = 'Shattered on impact'
-                    if (data.surface === 'wall') title = 'Crashed into the arena wall'
-                    if (data.surface === 'player' && data.struckName) title = `Crashed into ${data.struckName}`
-                    this.knockoutCause = { how: 'cannonImpact', by: String(data.by ?? 'Someone'), at: performance.now(), title }
+                    // You were the cannonball: the card names the captor who fired you, then what you hit.
+                    this.knockoutCause = { how: 'cannonImpact', by: String(data.by ?? 'Someone'), at: performance.now(),
+                        surface: typeof data.surface === 'string' ? data.surface : undefined,
+                        struck: data.struckName ? String(data.struckName) : undefined }
                 }
                 return
             }
@@ -982,7 +985,7 @@ export class MultiplayerMode {
                 return
             }
             const weapon = weaponRecipe(how).name
-            if (targetIsYou && data?.out) this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now() }
+            if (targetIsYou && data?.out) this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now(), title: `Hit by ${String(data?.by ?? 'Someone')}’s ${weapon}` }
             if (data?.byId === localId) {
                 this.banner = { title: `${weapon} ${data?.out ? 'knockout!' : 'hit!'}`, sub: `+${Number(data?.earned) || 0} GEMS EARNED`, at: performance.now() }
                 this.publishActivity(`${weapon}: +${Number(data?.earned) || 0} gems${data?.out ? ' · knockout' : ''}`)
