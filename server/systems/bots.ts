@@ -1,4 +1,3 @@
-import type { Direction } from "../game/movement.js";
 import { deployWeapon } from "./weapons.js";
 import type { GameState } from "../schema/GameState.js";
 import { PlayerSchema } from "../schema/PlayerSchema.js";
@@ -240,7 +239,8 @@ function botFire(state: GameState, bot: PlayerSchema, cx: number, cy: number, no
     state.players.forEach((other, id) => {
       if (!valid(id)) return;
       const dx = other.x + other.width / 2 - cx, dy = other.y + other.height / 2 - cy, d = Math.hypot(dx, dy);
-      const score = cannonTargetAppeal(other.gems, other.width, CANNON.PAYLOAD_SIZE, cannonImpactSpeed(launchSpeed(bot.width), bot.width), d, bot.width);
+      const score = cannonTargetAppeal(other.gems, other.width, CANNON.PAYLOAD_SIZE, cannonImpactSpeed(launchSpeed(bot.width), bot.width), d, bot.width)
+        + (id === brain.grudgeAgainst(now) ? BOTS.GRUDGE_SHOT : 0);
       if (score > best) { best = score; target = { id, angle: Math.atan2(dy, dx) }; }
     });
     state.blackHoles.forEach((hole, index) => {
@@ -278,24 +278,25 @@ function removeBot(state: GameState) : void {
   state.players.delete(pick.id);
 }
 
-/** Which way each of a bot's decisions steers it */
-const STEER: Record<Direction, { x: number; y: number }> = {
-  up: { x: 0, y: -1 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  right: { x: 1, y: 0 },
-};
+/** Bots remember who just caught or robbed them (anyone, person or bot: the same for all) */
+function noteGrudges(state: GameState, now: number): void {
+  state.players.forEach((player) => {
+    if (player.capturedBy) state.brains.get(player.sessionId)?.noteWronged(player.capturedBy, now);
+    if (!player.robbing) return;
+    for (const victim of player.robbing.split(",")) if (victim) state.brains.get(victim)?.noteWronged(player.sessionId, now);
+  });
+}
 
 /** Produce bot inputs before the shared movement pass. */
 export function updateBots(state: GameState, now: number): void {
+  noteGrudges(state, now);
   state.brains.forEach((brain, id) => {
     const bot = state.players.get(id);
     const deciding = bot ? now >= brain.nextThinkAt : false;
-    const move = bot ? brain.think(bot, state, now) : null;
+    if (bot) brain.think(bot, state, now);
     if (bot && deciding) {
       // Bots steer the way they decided (or stop)
-      const way = move ? STEER[move] : { x: 0, y: 0 };
-      bot.steer(way.x, way.y);
+      bot.steer(brain.steering.x, brain.steering.y);
       // Clear out of a lit bomb's blast
       const escape = bombDanger(state, bot);
       if (escape) {
