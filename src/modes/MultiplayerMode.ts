@@ -714,6 +714,7 @@ export class MultiplayerMode {
         }
         this.arenaPreview = null
         if (!state || !state.worldWidth) {
+            this.game.drawBackground(timestamp)
             this.relicTutorial?.suspend()
             drawMessage(this, ctx, canvas, this.status === 'closed' ? 'Practice paused' : this.status === 'reconnecting' ? 'Reconnecting…' : 'Connecting…', this.isPractice ? 'Your private lesson' : 'Joining the arena')
             return

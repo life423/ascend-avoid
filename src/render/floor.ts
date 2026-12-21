@@ -77,6 +77,9 @@ export function drawFloor(ctx: CanvasRenderingContext2D, state: Pick<SyncedGameS
         ctx.fillStyle = pattern
         ctx.fillRect(left, top, right - left, bottom - top)
     } else {
+        // The pattern can be unavailable if the browser cannot allocate its tile.
+        ctx.fillStyle = '#2b2044'
+        ctx.fillRect(left, top, right - left, bottom - top)
         ctx.strokeStyle = 'rgba(201, 189, 230, 0.09)'
         ctx.lineWidth = 1 / view.scale
         ctx.beginPath()
