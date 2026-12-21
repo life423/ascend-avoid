@@ -1,7 +1,7 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { FONT, roundedRect } from './style'
-import { inAirflow, predatorAlpha, threatChip } from './threatRules'
+import { inAirflow, predatorAlpha, pullerOf, threatChip } from './threatRules'
 
 /**
  * Display-only threat readability for the local player. Nothing here changes a rule, a timer or
@@ -57,7 +57,11 @@ export function drawThreatChip(mode: MultiplayerMode, ctx: CanvasRenderingContex
   const w = ctx.measureText(chip.text).width + 22 * u, h = 26 * u
   const top = Math.max(mode.chromeBottom, mode.hudInsets.top) + 8 * u
   const x = Math.max(mode.hudInsets.left + 8 * u, Math.min(canvas.width - mode.hudInsets.right - 8 * u - w, sx - w / 2))
-  const y = Math.max(top, sy - r - 26 * u - h - 14 * u)
+  // Keep the chip off the creature pulling you: when it's above you, sit below your body instead.
+  const puller = chip.kind === 'pulled' ? pullerOf(state, me, localId) : null
+  const pullerAbove = puller ? mode.centerOf(puller.id, puller.player).y < at.y : false
+  const below = Math.min(canvas.height - mode.hudInsets.bottom - h - 8 * u, sy + r + 14 * u)
+  const y = pullerAbove ? below : Math.max(top, sy - r - 26 * u - h - 14 * u)
   ctx.fillStyle = 'rgba(7, 19, 31, 0.86)'; roundedRect(ctx, x, y, w, h, h / 2); ctx.fill()
   ctx.strokeStyle = DANGER_COLOR; ctx.lineWidth = 2 * u; ctx.stroke()
   ctx.fillStyle = DANGER_COLOR; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
