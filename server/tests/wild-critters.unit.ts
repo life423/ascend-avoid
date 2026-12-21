@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { CRITTERS, GEMS } from '../constants/gameConstants.js';
 import { GameState } from '../schema/GameState.js';
-import { critterHitGems, enableCritters, updateCritters } from '../systems/critters.js';
+import { critterHitGems, enableCritters, sweepAlong, updateCritters } from '../systems/critters.js';
 import { updateInhales } from '../systems/inhale.js';
 
 // Hit size: a share within a floor and ceiling, never below the knockout line, same for everyone.
@@ -89,4 +89,22 @@ for (const bot of [false, true]) {
   for (let i = 0; i < 30; i++) { s.time += 33; updateCritters(s, NOW + i * 33, .033); }
   assert.equal(p.gems, 100); assert.equal(q.gems, 100);
 }
-console.log('Wild critters: hit share/floor/ceiling/no knockout, opt-in layout, newborn catch and spit for humans and bots, landing, release, self and protection passed.');
+// The flight step is swept: a fast or late tick that jumps clean over a small creature still hits it.
+assert.equal(sweepAlong(0, 0, 100, 0, 50, 5, 10) < 1, true);
+assert.equal(sweepAlong(0, 0, 100, 0, 50, 30, 10), Infinity);
+assert.equal(sweepAlong(0, 0, 100, 0, 200, 0, 10), Infinity);
+{
+  const { s } = world();
+  enableCritters(s);
+  const p = s.addPlayer('p', 'P', NOW); p.setGems(100, W, W); p.dropProtection(); p.placeAt(1500, 2000);
+  const q = s.addPlayer('q', 'Q', NOW); q.setGems(100, W, W); q.dropProtection(); q.placeAt(2000, 2000);
+  const c = s.critters[0]; assert(c);
+  s.critters.forEach((o, i) => { if (o !== c) { o.place(300 + i * 10, 300); o.turnAt = Infinity; } });
+  c.hold(p.sessionId); p.mouth = 'critter';
+  s.spit(p, 1, 0, NOW);
+  // Put it just before q on a glancing line, then take one long (delayed) tick that ends past q.
+  c.x = q.x - c.radius - 5; c.y = q.y + q.height / 2 - q.width / 2 + 3;
+  s.time += 100; updateCritters(s, NOW + 100, (q.width + 3 * c.radius + 20) / Math.hypot(c.vx, c.vy));
+  assert(q.gems < 100, 'a glancing pass across the circle within one step still hits');
+}
+console.log('Wild critters: swept hits, hit share/floor/ceiling/no knockout, opt-in layout, newborn catch and spit for humans and bots, landing, release, self and protection passed.');

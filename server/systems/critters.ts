@@ -8,6 +8,20 @@ import { sprayGems } from "./gems.js";
 
 const { CRITTERS, GEMS, PLAYER_STATE } = GAME_CONSTANTS;
 
+/** How far (0..1) along the segment a→b first comes within radius of c, or Infinity if it never does. */
+export function sweepAlong(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, radius: number): number {
+  const dx = bx - ax, dy = by - ay, fx = ax - cx, fy = ay - cy;
+  const c = fx * fx + fy * fy - radius * radius;
+  if (c < 0) return 0;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-9) return Infinity;
+  const b = 2 * (fx * dx + fy * dy);
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return Infinity;
+  const t = (-b - Math.sqrt(disc)) / (2 * a);
+  return t >= 0 && t <= 1 ? t : Infinity;
+}
+
 /** Gems a critter hit knocks loose: a share within a floor and a ceiling, never below the knockout line. */
 export function critterHitGems(targetGems: number): number {
   const spare = Math.floor(targetGems) - GEMS.SURVIVE_AT;
@@ -108,15 +122,17 @@ export function updateCritters(state: GameState, now: number, deltaTime: number)
       continue;
     }
     if (critter.flying) {
+      const fromX = critter.x, fromY = critter.y;
       critter.x += critter.vx * deltaTime;
       critter.y += critter.vy * deltaTime;
       const before = { x: critter.x, y: critter.y };
       constrainArenaPoint(critter, state.worldWidth, state.worldHeight, critter.radius + 2);
-      let target: PlayerSchema | null = null;
+      // Sweep the whole step (a spat critter moves ~30 px a tick), taking the first creature along the path.
+      let target: PlayerSchema | null = null, firstAlong = Infinity;
       for (const player of state.players.values()) {
         if (player.sessionId === critter.thrownBy || player.state !== PLAYER_STATE.ALIVE || player.spawnProtected || player.capturedBy || player.flying) continue;
-        const d = Math.hypot(player.x + player.width / 2 - critter.x, player.y + player.height / 2 - critter.y);
-        if (d < player.width / 2 + critter.radius) { target = player; break; }
+        const along = sweepAlong(fromX, fromY, critter.x, critter.y, player.x + player.width / 2, player.y + player.height / 2, player.width / 2 + critter.radius);
+        if (along < firstAlong) { firstAlong = along; target = player; }
       }
       if (target) hit(state, critter, target, now);
       else if (state.time >= critter.flightEndsAt || before.x !== critter.x || before.y !== critter.y) critter.land(state.time);
