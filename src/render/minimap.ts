@@ -14,7 +14,7 @@ import { RELIC_STYLE, relicCometSeconds } from './relicComet'
 const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 
 function weaponMarker(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, own: boolean, charging = false, unit = 1): void {
-    ctx.save(); ctx.translate(x, y); ctx.scale(unit, unit); ctx.fillStyle = '#0c1725';
+    ctx.save(); ctx.translate(x, y); ctx.scale(unit, unit); ctx.fillStyle = '#1a1030';
     ctx.strokeStyle = kind === 'pulsar' ? '#dfa4ff' : weaponProfile(kind).color; ctx.lineWidth = 1.5;
     if (charging) ctx.setLineDash([2, 2]);
     ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
@@ -175,7 +175,7 @@ export function drawMinimap(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
                 if (own) {
                     ctx.strokeStyle = '#80fff1'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rawX, rawY); ctx.lineTo(px, py); ctx.stroke();
                 }
-                ctx.fillStyle = '#0c1725'; ctx.strokeStyle = own ? '#80fff1' : '#c1cbdc'; ctx.lineWidth = own ? 2 : 1;
+                ctx.fillStyle = '#1a1030'; ctx.strokeStyle = own ? '#80fff1' : '#c1cbdc'; ctx.lineWidth = own ? 2 : 1;
                 ctx.beginPath(); ctx.arc(px, py, own ? 6 : 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
                 if (own && part.carriedBy !== localId) { ctx.fillStyle = '#80fff1'; ctx.fillText(letters[part.kind], px, py); }
             }

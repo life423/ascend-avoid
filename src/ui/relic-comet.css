@@ -7,8 +7,8 @@
     padding: 12px;
     border: 1px solid #a57e43;
     border-radius: 12px;
-    background: #172331;
-    color: #edf4fa;
+    background: #201632;
+    color: #f2edfa;
     font: 500 14px/1.45 system-ui, sans-serif;
     pointer-events: none;
     scroll-padding: 4px;
@@ -21,17 +21,17 @@
 .relic-tutorial button, .relic-tutorial-open {
     min-height: 44px;
     padding: 6px 12px;
-    border: 1px solid #718497;
+    border: 1px solid #7f7098;
     border-radius: 8px;
-    background: #192e40;
-    color: #f2f8fc;
+    background: #271841;
+    color: #f6f2fc;
     font: 650 14px system-ui, sans-serif;
     cursor: pointer;
     touch-action: manipulation;
     pointer-events: auto;
 }
-.relic-tutorial button:hover, .relic-tutorial-open:hover { background: #294359; }
-.relic-tutorial button:active, .relic-tutorial-open:active { background: #0c1c2b; }
+.relic-tutorial button:hover, .relic-tutorial-open:hover { background: #3a285a; }
+.relic-tutorial button:active, .relic-tutorial-open:active { background: #170b2c; }
 .relic-tutorial button:focus-visible, .relic-tutorial-open:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .relic-tutorial-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .relic-tutorial .relic-tutorial-aim { border-color: #fff0c7; background: #ffdb94; color: #201409; }
@@ -79,8 +79,8 @@ body.online-mode.relic-comet-aiming .hamburger-button { display: none; }
     border: 0;
     padding: calc(12px + var(--arena-safe-top, 0px)) calc(12px + var(--arena-safe-right, 0px))
         calc(12px + var(--arena-safe-bottom, 0px)) calc(12px + var(--arena-safe-left, 0px));
-    background: #0a1521;
-    color: #f2f8fc;
+    background: #120922;
+    color: #f6f2fc;
     font: 500 14px system-ui, sans-serif;
     overflow: hidden;
 }
@@ -92,11 +92,11 @@ body.online-mode.relic-comet-aiming .hamburger-button { display: none; }
     gap: 10px;
 }
 
-.relic-comet-aim::backdrop { background: #0a1521; }
+.relic-comet-aim::backdrop { background: #120922; }
 
 .relic-comet-heading { position: relative; z-index: 1; grid-row: 1; text-align: center; }
 .relic-comet-heading h2 { margin: 0 0 4px; font-size: clamp(20px, 4.5vw, 27px); line-height: 1.1; color: #ffdb94; }
-.relic-comet-heading p { margin: 0; font-size: 13px; line-height: 1.35; color: #c2d4e4; }
+.relic-comet-heading p { margin: 0; font-size: 13px; line-height: 1.35; color: #cec1e5; }
 .relic-comet-heading .relic-comet-warning {
     display: flex;
     flex-wrap: wrap;
@@ -121,7 +121,7 @@ body.online-mode.relic-comet-aiming .hamburger-button { display: none; }
     min-width: 0;
     min-height: 0;
     border-radius: 8px;
-    background: #0a1521;
+    background: #120922;
     cursor: crosshair;
     touch-action: none;
 }
@@ -130,7 +130,7 @@ body.online-mode.relic-comet-aiming .hamburger-button { display: none; }
     outline: 2px solid #fff;
     outline-offset: 3px;
 }
-.relic-comet-map:focus-visible { outline: 2px solid #7195a9; outline-offset: -2px; }
+.relic-comet-map:focus-visible { outline: 2px solid #8570aa; outline-offset: -2px; }
 
 .relic-comet-footer { width: min(100%, 540px); text-align: center; }
 .relic-comet-footer p { margin: 0; }
@@ -138,17 +138,17 @@ body.online-mode.relic-comet-aiming .hamburger-button { display: none; }
 .relic-comet-actions button {
     min-height: 44px;
     padding: 6px 16px;
-    border: 1px solid #718497;
+    border: 1px solid #7f7098;
     border-radius: 9px;
-    background: #192e40;
-    color: #f2f8fc;
+    background: #271841;
+    color: #f6f2fc;
     font: 750 14px system-ui, sans-serif;
     cursor: pointer;
     touch-action: manipulation;
 }
 .relic-comet-actions .relic-comet-fire { border-color: #fff0c7; background: #ffdb94; color: #201409; }
 .relic-comet-actions button:disabled { opacity: .55; cursor: default; }
-.relic-comet-status { min-height: 2em; color: #d3e3ee; font-size: 13px; }
+.relic-comet-status { min-height: 2em; color: #ddd2ef; font-size: 13px; }
 
 .relic-comet-touch[open] {
     /* Keep the real joystick in the lower left. The map and actions own their touches. */

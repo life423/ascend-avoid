@@ -5,6 +5,7 @@ import { ArenaCamera } from './ArenaCamera'
 import { drawArena } from '../render/arena'
 import { GemRenderer } from '../render/gems'
 import { GemStreak } from '../render/pickupReadability'
+import { CRITTER_SPOT_RANGE, critterNear } from '../render/critterSpot'
 import type { CannonHitEffect } from '../render/cannonHits'
 import { VISIBILITY_CHANGED, visibleName } from '../core/NameSafety'
 import type { CombatRewardEvent, CombatRewardEffect } from '../render/combatRewards'
@@ -240,6 +241,8 @@ export class MultiplayerMode {
     /** Wild critters: holding one last frame, and whether this visit has explained the spit */
     private wasHoldingCritter = false
     private taughtCritter = false
+    /** Whether this visit has pointed out a nearby wild critter (once, until you catch one) */
+    private spottedCritter = false
     /** First-life hint to chase gems, until you hold a few (see GemHint) */
     private readonly gemHint = new GemHint()
     private hurtFlashUntil = 0
@@ -829,9 +832,15 @@ export class MultiplayerMode {
             if (loaded && !this.wasLoaded) sound.play('ready')
             this.wasLoaded = loaded
             const holdingCritter = me?.mouth === 'critter'
+            const desktop = window.matchMedia('(pointer: fine)').matches
             if (holdingCritter && !this.wasHoldingCritter && !this.taughtCritter && !this.isPractice) {
                 this.taughtCritter = true
-                this.addNotice('Caught a critter! Tap to spit it at a rival and knock gems loose.', true)
+                this.spottedCritter = true
+                this.addNotice(desktop ? 'Caught a critter! Tap Space to spit it at a rival and knock gems loose.' : 'Caught a critter! Tap to spit it at a rival and knock gems loose.', true)
+            }
+            if (!this.spottedCritter && !this.isPractice && me?.state === 'alive' && !me.mouth && state && critterNear(state.critters, me, CRITTER_SPOT_RANGE)) {
+                this.spottedCritter = true
+                this.addNotice(desktop ? 'Wild critter! Walk into it holding Space to catch it.' : 'Wild critter! Walk into it holding INHALE to catch it.', true)
             }
             this.wasHoldingCritter = holdingCritter
             const captured = Boolean(me?.capturedBy || me?.gulping)
