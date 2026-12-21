@@ -16,7 +16,8 @@ export interface LifeSummary { seconds: number; peak: number; best: number; newB
 function loadCount(key: string): number {
     try { return Math.max(0, Math.floor(Number(localStorage.getItem(key)) || 0)) } catch { return 0 }
 }
-const loadBest = (): number => loadCount(KEY)
+/** The most gems this device has ever held in one life. */
+export const loadBest = (): number => loadCount(KEY)
 const loadLives = (): number => loadCount(LIVES_KEY)
 
 export class LifeRecord {

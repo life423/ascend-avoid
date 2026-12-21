@@ -47,7 +47,9 @@ class Sender implements NativeSender {
 }
 function webKeys() {
   const ecdh = createECDH('prime256v1'); ecdh.generateKeys();
-  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: ecdh.getPrivateKey().toString('base64url') };
+  // getPrivateKey drops leading zero bytes (about 1 key in 256), but a VAPID private key is always 32 bytes.
+  const privateKey = Buffer.concat([Buffer.alloc(32), ecdh.getPrivateKey()]).subarray(-32);
+  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: privateKey.toString('base64url') };
 }
 
 async function checkFcm(): Promise<void> {
