@@ -117,6 +117,13 @@ export const BOTS = {
   CONTENT_LEAD_FACTOR: 2.5, // ...and once it holds this many times the arena's median gems (its appetite alone is not enough)
   CONTENT_RIVAL_RATIO: 0.8, // a satisfied bot only takes on creatures at least this share of its width: it can rob a rival in a theft window, but is not wide enough to catch (and fire) any of them
   CAPTURE_VALUE: 15, // what a catch is worth to a bot (as ammunition), compared with gems it could rob
+  // Liveliness: how bots decide, never a rule
+  STEER_JITTER: 0.08, // a bot heading straight for its goal is off by up to this many radians, like a thumb on a stick
+  GRUDGE_MS: 20000, // a bot that was caught or robbed holds a grudge against whoever did it for this long...
+  GRUDGE_APPEAL: 3, // ...finding them this many times more appealing to hunt...
+  GRUDGE_SHOT: 1500, // ...and much keener to fire at them (compared with cannonTargetAppeal's scores)
+  RICH_PREY_GEMS: 250, // a creature holding this many gems or more draws hunters from farther away...
+  RICH_PREY_RANGE: 0.8, // ...up to this much more than the bot's usual hunting range
 } as const;
 
 /**
