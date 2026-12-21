@@ -1,8 +1,7 @@
 import type { Breath } from '../core/OnlineControls'
-import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
 import { drawInjury } from './injury'
 import type { InjuryVisual } from './injury'
-import { drawCritterBody } from './species'
+import { bakeBody, drawContactShadow, drawCritterBody, drawGloss } from './species'
 import type { Species } from './species'
 
 /** A coordinate moved by `distance` between `low` and `high`, bouncing off the ends (how balls move) */
@@ -23,7 +22,7 @@ export function mouthOf(x: number, y: number, size: number, facing: number): { x
 }
 
 // Healthy, idle faces are just rigid rotations of the same art. Reuse the
-// raster on Gecko/Android instead of filling and stroking its paths every frame.
+// raster for small bodies on every browser instead of filling and stroking its paths every frame.
 const idleCreatures = new Map<string, HTMLCanvasElement>()
 const IDLE_SPRITE_CACHE_LIMIT = 32
 const IDLE_SPRITE_SIZE = 256
@@ -37,7 +36,11 @@ function drawIdleCreature(ctx: CanvasRenderingContext2D, x: number, y: number, s
         image.width = image.height = IDLE_SPRITE_SIZE
         const paint = image.getContext('2d')
         if (!paint) return false
-        drawCreaturePaths(paint, IDLE_SPRITE_SIZE / 2, IDLE_SPRITE_SIZE / 2, IDLE_SPRITE_BODY * (species ? .75 : 1), color, 0, 0, '', false, 0, false, null, species)
+        const center = IDLE_SPRITE_SIZE / 2
+        const diameter = IDLE_SPRITE_BODY * (species ? .75 : 1)
+        if (species) bakeBody(paint, center, diameter / 2, species, color)
+        else drawClassicBody(paint, center, center, diameter, color, 0, 0)
+        drawFace(paint, center, center, diameter, 0, 0, '', false, 0, false, null)
         // The arena palette is fixed. Bound memory even if a new color is added elsewhere.
         if (idleCreatures.size >= IDLE_SPRITE_CACHE_LIMIT) {
             const oldest = idleCreatures.keys().next()
@@ -46,11 +49,13 @@ function drawIdleCreature(ctx: CanvasRenderingContext2D, x: number, y: number, s
         idleCreatures.set(key, image)
     }
     const side = size * IDLE_SPRITE_SIZE / (IDLE_SPRITE_BODY * (species ? .75 : 1))
+    if (species) drawContactShadow(ctx, x, y, size / 2)
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(facing)
     ctx.drawImage(image, -side / 2, -side / 2, side, side)
     ctx.restore()
+    if (species) drawGloss(ctx, x, y, size / 2)
     return true
 }
 
@@ -59,7 +64,7 @@ function drawIdleCreature(ctx: CanvasRenderingContext2D, x: number, y: number, s
  * With a species it is drawn as that cosmic critter; without one, as the classic round body.
  */
 export function drawCreature(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, facing: number, timestamp = 0, mouth = '', inhaling = false, cheeks = 0, dizzy = false, injury:InjuryVisual|null=null, species: Species | null = null): void {
-    if (ANDROID_FIREFOX_RENDERING && size >= 24 && !mouth && !inhaling && !cheeks && !dizzy && !injury
+    if (size >= 20 && size <= 176 && typeof document !== 'undefined' && !mouth && !inhaling && !cheeks && !dizzy && !injury
         && drawIdleCreature(ctx, x, y, size, color, facing, species)) return
     drawCreaturePaths(ctx, x, y, size, color, facing, timestamp, mouth, inhaling, cheeks, dizzy, injury, species)
 }

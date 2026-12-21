@@ -1,11 +1,10 @@
-import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
 import { inView } from './shared'
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { ARENA_RULES, INHALE, LATCH } from '../../server/constants/gameConstants'
 import { cleanAir, latchSizeFactor, streamLook } from '../../server/game/airflow'
 import { moveSpeed } from '../../server/game/movement'
 import { Airflow, INHALE_LOOK, onCurve, suctionPower } from './airflow'
-import { gemColor } from './world'
+import { GOLD } from './style'
 import type { SyncedGem, SyncedPlayer } from '../types/synced'
 
 /**
@@ -89,7 +88,7 @@ export function drawAirflow(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     const beamShare = coherent * coherent * (3 - 2 * coherent)
     // ...pinching tighter the longer the hold (as the drain escalates)
     const pinch = 1 - 0.5 * straight
-    if (ANDROID_FIREFOX_RENDERING && !isLocal && !target && !player.robbing
+    if (!isLocal && !target && !player.robbing
         && !inView(mode.renderView, mouthX, mouthY, Math.max(reach, .95 * size) + 4)) return
     ctx.save()
     // The real pull area, only hinted at
@@ -159,14 +158,14 @@ export function drawAirflow(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
         const victim = victimId ? world?.players?.get(victimId) : null
         if (victim) pulled.push({ x: victim.x + victim.width / 2, y: victim.y + victim.height / 2, color: 'rgba(220, 245, 255, 1)' })
     }
-    world?.gems?.forEach((gem: SyncedGem, gemId: string) => {
+    world?.gems?.forEach((gem: SyncedGem) => {
         if (pulled.length >= 8) return
         const dx = gem.x - mouthX
         const dy = gem.y - mouthY
         const d = Math.hypot(dx, dy)
         if (d > reach || d < 1) return
         const off = Math.acos(Math.max(-1, Math.min(1, (dx * Math.cos(facing) + dy * Math.sin(facing)) / d)))
-        if (off <= arc) pulled.push({ x: gem.x, y: gem.y, color: gemColor(gemId) })
+        if (off <= arc) pulled.push({ x: gem.x, y: gem.y, color: GOLD })
     })
     ctx.lineWidth = 1.5
     pulled.forEach((source, j) => {

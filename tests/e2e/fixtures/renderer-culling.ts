@@ -77,13 +77,16 @@ export function renderMovingRival() {
         contactShapes: new Map(), captures: new Map(), emerges: new Map(), gemPops: new Map(), flows: new Map(), puffs: [],
         renderView: { x: 100, y: 90, width: 200, height: 180, scale: 1 },
     };
-    let paths = 0;
+    let drawCalls = 0;
     const beginPath = ctx.beginPath.bind(ctx);
-    ctx.beginPath = () => { paths++; beginPath(); };
+    ctx.beginPath = () => { drawCalls++; beginPath(); };
+    const blit = ctx.drawImage.bind(ctx);
+    ctx.drawImage = (...args: Parameters<typeof blit>) => { drawCalls++; blit(...args); };
     const frame = (timestamp: number) => {
-        paths = 0;
+        drawCalls = 0;
         drawPlayer(mode as never, ctx, player as never, id, false, false, timestamp);
-        return { x: mode.drawnPositions.get(id)?.x, paths };
+        return { x: mode.drawnPositions.get(id)?.x, drawCalls,
+            centerAlpha: ctx.getImageData(80, 90, 50, 20).data.filter((_, i) => i % 4 === 3).some(alpha => alpha > 0) };
     };
 
     const first = frame(1_000);

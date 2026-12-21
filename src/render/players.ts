@@ -5,7 +5,6 @@ import { drawBreath, drawCreature, drawDizzy, drawProjectile, mouthOf } from './
 import { speciesFor } from './species'
 import { FONT, GOLD, drawCrown, roundedRect } from './style'
 import { inView, segmentInView, SMOOTHING, SNAP_DISTANCE } from './shared'
-import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
 import { drawAirflow } from './stream'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { formatGems } from '../utils/score'
@@ -99,7 +98,7 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
     mode.controls?.revealBody(centerX, centerY, size / 2)
     const facing = isLocal ? mode.localFacing : (player.facing ?? -Math.PI / 2)
     const heading = player.flying ? Math.atan2(player.flightVy, player.flightVx) : facing
-    const view = ANDROID_FIREFOX_RENDERING && !isLocal && !held ? mode.renderView : null
+    const view = !isLocal && !held ? mode.renderView : null
     const u = 1 / Math.max(.001, view?.scale ?? 1)
     const bodyRadius = Math.max(.95 * size, .85 * player.width) + 16 * u + 5
     const labelRadius = String(player.name ?? '').length * 20 + 32

@@ -309,9 +309,7 @@ export function drawCritterBody(ctx: CanvasRenderingContext2D, x: number, y: num
     const transform = ctx.getTransform()
     const pixels = size * Math.max(.001, Math.hypot(transform.a, transform.b))
     const sprite = bodySprite(species, color, pixels)
-    // A soft contact shadow, kept in world space so the light never turns with the body.
-    ctx.fillStyle = 'rgba(8, 4, 20, 0.32)'
-    ctx.beginPath(); ctx.ellipse(x + r * .08, y + r * .18, r * 1.02, r * .96, 0, 0, Math.PI * 2); ctx.fill()
+    drawContactShadow(ctx, x, y, r)
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(facing - Math.PI / 2)
@@ -324,7 +322,27 @@ export function drawCritterBody(ctx: CanvasRenderingContext2D, x: number, y: num
         paintBody(ctx, species, color, Math.max(1.5 / r, .075))
     }
     ctx.restore()
+    drawGloss(ctx, x, y, r)
+}
+
+export function drawContactShadow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+    // A soft contact shadow, kept in world space so the light never turns with the body.
+    ctx.fillStyle = 'rgba(8, 4, 20, 0.32)'
+    ctx.beginPath(); ctx.ellipse(x + r * .08, y + r * .18, r * 1.02, r * .96, 0, 0, Math.PI * 2); ctx.fill()
+}
+
+export function drawGloss(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
     // A gloss highlight that stays top-left whichever way the critter turns.
     ctx.fillStyle = 'rgba(255, 255, 255, 0.42)'
     ctx.beginPath(); ctx.ellipse(x - r * .44, y - r * .5, r * .17, r * .09, -.7, 0, Math.PI * 2); ctx.fill()
+}
+
+// Paint directly into the combined body/face sprite. Lighting stays in world space.
+export function bakeBody(ctx: CanvasRenderingContext2D, center: number, radius: number, species: Species, color: string): void {
+    ctx.save()
+    ctx.translate(center, center)
+    ctx.rotate(-Math.PI / 2)
+    ctx.scale(radius, radius)
+    paintBody(ctx, species, color, Math.max(1.5 / radius, .075))
+    ctx.restore()
 }

@@ -2,7 +2,7 @@ import { GEMS, PLAYER_COLORS, WORLD } from '../../server/constants/gameConstants
 import { drawCreature } from '../render/creatures';
 import { speciesFor } from '../render/species';
 import { drawFloor } from '../render/floor';
-import { drawGem, gemColor } from '../render/world';
+import { drawGem } from '../render/world';
 import type { View } from '../render/shared';
 
 type Point = { x: number; y: number };
@@ -29,8 +29,8 @@ function previewAnchor(canvas: ScreenBounds, card?: ScreenBounds): Point {
 /** Local welcome scene. Never run game physics, reserve a seat or stream a match behind the dialog. */
 export class ArenaPreview {
     private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    private readonly gems = Array.from({ length: GEMS.FIELD_COUNT }, (_, i) => ({
-        x: Math.random() * WORLD.WIDTH, y: Math.random() * WORLD.HEIGHT, color: gemColor(String(i)),
+    private readonly gems = Array.from({ length: GEMS.FIELD_COUNT }, () => ({
+        x: Math.random() * WORLD.WIDTH, y: Math.random() * WORLD.HEIGHT,
     }));
     private lastFrame = 0;
     private elapsed = 0;
@@ -55,7 +55,7 @@ export class ArenaPreview {
         drawFloor(ctx, { worldWidth: WORLD.WIDTH, worldHeight: WORLD.HEIGHT }, view);
         for (const gem of this.gems) {
             if (Math.abs(gem.x - view.x) < view.width / 2 + 12 && Math.abs(gem.y - view.y) < view.height / 2 + 12) {
-                drawGem(ctx, gem.x, gem.y, 6, gem.color);
+                drawGem(ctx, gem.x, gem.y, 6);
             }
         }
 
