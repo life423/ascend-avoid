@@ -90,10 +90,10 @@ export function drawShiftChip(mode: MultiplayerMode, ctx: CanvasRenderingContext
     ctx.save()
     ctx.font = `700 ${urgent ? 15 : 13}px ${FONT}`
     const width = ctx.measureText(text).width + 32
-    ctx.fillStyle = urgent ? 'rgba(120, 20, 20, 0.85)' : 'rgba(5, 12, 24, 0.8)'
+    ctx.fillStyle = urgent ? 'rgba(120, 20, 20, 0.85)' : 'rgba(20, 12, 40, 0.82)'
     roundedRect(ctx, (canvas.width - width) / 2, y, width, 30, 15)
     ctx.fill()
-    ctx.strokeStyle = urgent ? 'rgba(255, 130, 130, 0.9)' : 'rgba(79, 209, 197, 0.7)'
+    ctx.strokeStyle = urgent ? 'rgba(255, 130, 130, 0.9)' : 'rgba(255, 209, 102, 0.85)'
     ctx.lineWidth = 1.5
     ctx.stroke()
     ctx.fillStyle = '#ffffff'
