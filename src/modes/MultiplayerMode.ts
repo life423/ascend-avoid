@@ -26,6 +26,7 @@ import { COMPACT, GOLD } from '../render/style'
 import { View } from '../render/shared'
 import { LifeRecord } from '../core/LifeRecord'
 import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
+import { drawRoundClock, drawRoundGo, drawRoundResults, type RoundResultView } from '../render/round'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { clearIncoming, drawIncoming, noteIncomingLaunch } from '../render/incoming'
@@ -180,6 +181,9 @@ export class MultiplayerMode {
     gemBursts: { x: number; y: number; count: number; at: number }[] = []
     impacts: { x: number; y: number; size: number; at: number }[] = []
     banner: { title: string; sub: string; at: number } | null = null
+    /** The last round's result, for the results pause, and the "Go!" when the next round starts */
+    roundResult: RoundResultView | null = null
+    roundGo: { round: number; at: number } | null = null
     private hitShake = { until: 0, strength: 0 }
     private facing = { x: 0, y: -1 }
     /** The steering last sent to the server */
@@ -348,6 +352,16 @@ export class MultiplayerMode {
             this.addNotice(`${this.nameOf(data?.byId, data?.by)} took the jackpot! +${data?.value ?? ''}`, true)
         })
 
+        eventBus.on('multiplayer:roundOver', (data: RoundResultView) => {
+            this.roundResult = data
+            this.banner = null
+            if (!this.showingPreview) sound.play('surge')
+        })
+        eventBus.on('multiplayer:roundStart', (data: { round: number }) => {
+            if (this.showingPreview) return
+            this.roundGo = { round: data.round, at: performance.now() }
+            sound.play('ready')
+        })
         eventBus.on('multiplayer:serverUpdating', () => {
             this.serverUpdating = true
             this.addNotice('The game is updating. Rejoining in a moment…', true)
@@ -512,10 +526,13 @@ export class MultiplayerMode {
             return
         }
         const readingPractice = this.isPractice && ['ready'].includes(state.practice?.phase ?? '')
-        if (readingPractice) {
+        // The round's results pause holds everyone still, like reading a lesson
+        const roundResults = !this.isPractice && state.roundsOn && state.roundPhase === 'results'
+        if (readingPractice || roundResults) {
+            if (roundResults) this.inhaleHeld = false
             this.sendSteer({ x: 0, y: 0 })
             this.predicted = { x: me.x, y: me.y }
-            if (state.practice.lesson === 'asteroid') {
+            if (readingPractice && state.practice.lesson === 'asteroid') {
                 // Pickup/delivery can pause mid-turn; show the authoritative frozen pose while reading.
                 this.localFacing = me.facing
                 this.localSpin = 0
@@ -759,6 +776,7 @@ export class MultiplayerMode {
                 drawNotices(this, ctx, canvas)
                 drawShiftChip(this, ctx, canvas, state, timestamp)
                 drawTrafficChip(this, ctx, canvas, state, timestamp)
+                drawRoundClock(this, ctx, canvas, state, timestamp)
                 drawBanner(this, ctx, canvas)
                 drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
             }
@@ -782,7 +800,10 @@ export class MultiplayerMode {
             if (!this.isPractice && !this.relicCometAim?.isOpen && !this.relicTutorial?.visible && me?.state === 'alive') {
                 this.relicUnlock.draw(ctx, canvas, this, timestamp)
             }
-            if (me && me.state !== 'alive') drawKnockedOut(this, ctx, canvas)
+            const roundResults = !this.isPractice && state.roundsOn && state.roundPhase === 'results'
+            if (roundResults) drawRoundResults(this, ctx, canvas, state, timestamp, localId)
+            else if (me && me.state !== 'alive') drawKnockedOut(this, ctx, canvas)
+            if (!this.isPractice && !roundResults) drawRoundGo(this, ctx, canvas)
             ctx.globalAlpha = 1
         }
         ctx.restore()
