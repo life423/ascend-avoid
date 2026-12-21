@@ -144,6 +144,8 @@ export class MultiplayerMode {
     knockoutCause: { how: string; by: string; at: number; title?: string } | null = null
     /** How this life went and the device's best size, for the knocked-out screen */
     readonly lifeRecord = new LifeRecord()
+    /** First arena lives on this device get a quieter screen. Lessons always show everything they teach. */
+    get newcomer(): boolean { return !this.isPractice && this.lifeRecord.newcomer }
     /** Messages at the top right: who joined, who shoved whom off the edge, who took the jackpot */
     notices: { text: string; at: number; strong: boolean; category?: 'weapon' }[] = []
     /** Whether everyone is protected right now (a shift's grace period) */
@@ -307,7 +309,8 @@ export class MultiplayerMode {
         eventBus.on('multiplayer:combatReward', (data: CombatRewardEvent) => this.noteCombatReward(data))
         eventBus.on('multiplayer:credit', (data: CreditEvent) => this.noteCredit(data))
         eventBus.on('multiplayer:weaponTheft', (data: { by: string; byId: string; from: string; fromId: string; kind: string }) => {
-            this.addNotice(`${this.nameOf(data.byId, data.by)} stole a ${weaponRecipe(data.kind).name} part from ${this.nameOf(data.fromId, data.from)}!`)
+            const localId = this.multiplayerManager?.localSessionId
+            this.feedNotice(`${this.nameOf(data.byId, data.by)} stole a ${weaponRecipe(data.kind).name} part from ${this.nameOf(data.fromId, data.from)}!`, false, data.byId === localId || data.fromId === localId)
             if (data.byId === this.multiplayerManager?.localSessionId) sound.play('gem')
         })
         eventBus.on('multiplayer:burst', (data: BurstEvent) => this.noteBurst(data))
@@ -345,7 +348,7 @@ export class MultiplayerMode {
             this.puffs.push({ by: data.id, x: 0, y: 0, facing: 0, reach: 0, recoil: 0, slideX: data.wallSlideX, slideY: data.wallSlideY, at: performance.now(), slideOnly: true })
         })
         eventBus.on('multiplayer:jackpot', (data: { byId: string; by: string; value: number }) => {
-            this.addNotice(`${this.nameOf(data?.byId, data?.by)} took the jackpot! +${data?.value ?? ''}`, true)
+            this.feedNotice(`${this.nameOf(data?.byId, data?.by)} took the jackpot! +${data?.value ?? ''}`, true, data?.byId === this.multiplayerManager?.localSessionId)
         })
 
         eventBus.on('multiplayer:serverUpdating', () => {
@@ -772,6 +775,7 @@ export class MultiplayerMode {
                 this.controls.action = me?.capturedBy ? 'CAPTURED' : me?.gulping ? 'FIRE' : me?.breathingBlocked ? 'INJURED' : me?.mouth ? 'SPIT' : 'INHALE'
                 this.controls.puffCooldown = Math.max(0, ((me?.puffReadyAt ?? 0) - this.worldNow(state, timestamp)) / 1000)
                 this.controls.puffNeedsBreath = this.stamina < EXHALE.BREATH_COST
+                this.controls.simpleLabels = this.newcomer
                 this.controls.observeInhale(!!me?.inhaling, !!me && me.state === 'alive' && !me.stunned && !me.flying && !me.capturedBy && !me.breathingBlocked && !this.introPlaying && !(this.isPractice && ['ready'].includes(state.practice?.phase ?? '')))
             }
             ctx.save()
@@ -804,6 +808,15 @@ export class MultiplayerMode {
     /** Our best guess at the world's clock right now */
     worldNow(state: SyncedGameState, timestamp: number): number {
         return Number.isFinite(this.clockGap) ? timestamp - this.clockGap : state.time
+    }
+
+    /**
+     * News about other players. A newcomer's screen keeps only what involves them; the text still goes
+     * to the activity log, so nothing is hidden from anyone who looks for it.
+     */
+    private feedNotice(text: string, strong: boolean, involvesYou: boolean): void {
+        if (this.newcomer && !involvesYou) { this.publishActivity(text); return }
+        this.addNotice(text, strong)
     }
 
     private addNotice(text: string, strong = false, category?: 'weapon'): void {
@@ -852,11 +865,12 @@ export class MultiplayerMode {
     private noteCredit(data: CreditEvent): void {
         const localId = this.multiplayerManager?.localSessionId
         const targetIsYou = data?.targetId === localId
+        const involvesYou = targetIsYou || data?.byId === localId
         const target = targetIsYou ? 'you' : String(data?.target ?? 'someone')
         const how = String(data?.how ?? '')
         if (how === 'relicComet') {
             const source = data?.byId === localId ? 'Your comet' : `${this.nameOf(data?.byId, data?.by)}’s comet`
-            this.addNotice(`${source} hit ${target} · ${Number(data?.gems) || 0} gems spilled`, true)
+            this.feedNotice(`${source} hit ${target} · ${Number(data?.gems) || 0} gems spilled`, true, involvesYou)
             return
         }
         if (how === 'mouth') {
@@ -866,21 +880,21 @@ export class MultiplayerMode {
         }
         if (how === 'drain') {
             if (targetIsYou) this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now() }
-            this.addNotice(`${this.nameOf(data?.byId, data?.by)} drained ${target} dry!`, true)
+            this.feedNotice(`${this.nameOf(data?.byId, data?.by)} drained ${target} dry!`, true, involvesYou)
             return
         }
         if (how === 'blackhole') {
             if (targetIsYou) this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now() }
             const x = Number(data?.x), y = Number(data?.y)
             if (Number.isFinite(x) && Number.isFinite(y) && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.bursts.push({ x, y, size: 100, color: '#d6a0ff', at: performance.now() })
-            this.addNotice(`${this.nameOf(data?.byId, data?.by)} fired ${target} into a black hole!`, true)
+            this.feedNotice(`${this.nameOf(data?.byId, data?.by)} fired ${target} into a black hole!`, true, involvesYou)
             return
         }
         if (how === 'burnup') {
             const x = Number(data?.x), y = Number(data?.y)
             if (Number.isFinite(x) && Number.isFinite(y) && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.bursts.push({ x, y, size: Number(data?.size) || 20, color: GOLD, at: performance.now() })
             if (targetIsYou) this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now() }
-            else this.addNotice(`${target} burned up in flight!`, true)
+            else this.feedNotice(`${target} burned up in flight!`, true, involvesYou)
             return
         }
         if (how === 'cannon') {
@@ -900,7 +914,7 @@ export class MultiplayerMode {
             // The celebration belongs to the shooter. The creature that was fired is the victim, not the winner.
             if (shotByYou) this.banner = { title: data?.out ? 'Cannonball knockout!' : 'Cannonball hit!', sub: data?.out ? `+${Number(data?.earned) || 0} GEMS EARNED` : `${Number(data?.gems) || 0} GEMS SPILLED`, at: performance.now() }
             else if (flownByYou) this.addNotice(`${String(data?.by ?? 'Someone')} fired you into ${target}`)
-            else this.addNotice(`${String(data?.by ?? 'Someone')} landed a cannonball hit on ${target}!`)
+            else this.feedNotice(`${String(data?.by ?? 'Someone')} landed a cannonball hit on ${target}!`, false, involvesYou)
             return
         }
         if (how in WEAPON_RECIPES) {
@@ -915,7 +929,7 @@ export class MultiplayerMode {
                 this.banner = { title: `${weapon} ${data?.out ? 'knockout!' : 'hit!'}`, sub: `+${Number(data?.earned) || 0} GEMS EARNED`, at: performance.now() }
                 this.publishActivity(`${weapon}: +${Number(data?.earned) || 0} gems${data?.out ? ' · knockout' : ''}`)
             }
-            else this.addNotice(`${this.nameOf(data?.byId, data?.by)} blasted ${target} with ${weapon}!`, data?.out === true)
+            else this.feedNotice(`${this.nameOf(data?.byId, data?.by)} blasted ${target} with ${weapon}!`, data?.out === true, involvesYou)
             return
         }
         if (targetIsYou && how !== 'stole') {
@@ -934,7 +948,7 @@ export class MultiplayerMode {
             return
         }
         const out = how !== 'turbine' && data?.out ? (targetIsYou ? ' and knocked you out' : ' and knocked them out') : ''
-        this.addNotice(`${this.nameOf(data?.byId, data?.by)} ${verb} ${target}${where ? ' ' + where : ''}${out}!`, data?.out === true)
+        this.feedNotice(`${this.nameOf(data?.byId, data?.by)} ${verb} ${target}${where ? ' ' + where : ''}${out}!`, data?.out === true, involvesYou)
     }
 
     /** A pile of gems burst out somewhere: draw it, and shake the screen if it was big and close */

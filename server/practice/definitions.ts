@@ -9,6 +9,15 @@ export const PRACTICE_STAGES: Record<PracticeLesson, readonly string[]> = {
   defense: ['rear-cover', 'injured-escape'],
   asteroid: ['hook', 'tow', 'strike'],
 };
+/**
+ * The guided tutorial covers only the core loop: grow and capture, aim and hit, escape. The other
+ * lessons stay one tap away in the lesson list for when a player meets those systems in the arena.
+ */
+export const CORE_LESSONS: readonly PracticeLesson[] = ['basics', 'combat', 'defense'];
+export function nextCoreLesson(lesson: string): PracticeLesson | undefined {
+  const index = CORE_LESSONS.findIndex(id => id === lesson);
+  return index < 0 ? undefined : CORE_LESSONS[index + 1];
+}
 export function isPracticeLesson(value: unknown): value is PracticeLesson {
   return typeof value === 'string' && PRACTICE_LESSONS.some(id => id === value);
 }
