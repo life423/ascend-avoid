@@ -91,6 +91,29 @@ export const BOMBS = {
 } as const;
 
 /**
+ * Wild critters: small harmless creatures that wander the public arena. Any creature can inhale one
+ * into its mouth and spit it at a rival, which knocks some gems loose but never knocks anyone out.
+ * They give every creature something to catch and shoot from its first second, under one rule.
+ */
+export const CRITTERS = {
+  COUNT: 16,
+  RADIUS: 10,
+  WANDER_SPEED: 55, // drifting about...
+  FLEE_SPEED: 120, // ...scurrying away from a creature this close (plus its radius), so catching one is a little chase
+  FLEE_RANGE: 150,
+  TURN_MS_MIN: 1400,
+  TURN_MS_MAX: 3200,
+  PULL: 420, // pulled toward an inhaling mouth like a bomb
+  SPIT_SPEED: 950,
+  FLIGHT_MS: 900, // a spat critter flies this long, then lands dazed and wanders off again
+  SPIT_COOLDOWN_MS: 400,
+  HIT_SHARE: 0.1, // a hit knocks this share of the target's gems loose...
+  HIT_MIN: 3, // ...at least this many...
+  HIT_MAX: 40, // ...at most this many, and never below the knockout line
+  RESPAWN_MS: 4000, // after a hit the critter scampers off and a fresh one turns up elsewhere this much later
+} as const;
+
+/**
  * Player airflow connections (see game/airflow): one airflow quality (0-1) from shared geometry
  * drives the soft latch, its gentle aim assist, the cone focusing into a stream, drain, the drain
  * drain ramp and breath. Deep body overlap smothers the air: worse, not better.

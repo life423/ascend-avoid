@@ -10,6 +10,7 @@ import { bodyMass } from '../game/creatureSize.js';
 
 const { PLAYER_STATE, INHALE, LATCH } = GAME_CONSTANTS;
 import { sprayGems } from "./gems.js";
+import { inhaleCritters } from "./critters.js";
 import { puffWeaponParts } from "./weapons.js";
 import { stealCapturedPart } from './weaponTheft.js';
 import { theftWindowAllows } from '../game/injuryTheft.js';
@@ -107,6 +108,7 @@ export function updateInhales(state: GameState, now: number, deltaTime: number) 
         bomb.placeAt(bomb.x + ((mouthX - bomb.x) / d) * step, bomb.y + ((mouthY - bomb.y) / d) * step);
       });
     }
+    inhaleCritters(state, eater, mouthX, mouthY, inCone, deltaTime);
     // Every creature in the cone is pulled bodily toward the mouth, by mass: harder the heavier the
     // inhaler is next to it (a giant drags a newborn; a newborn barely moves a giant), the closer it
     // is and the more squarely in front, but never past what it can get away from. One small enough

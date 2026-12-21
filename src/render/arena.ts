@@ -7,6 +7,7 @@ import { drawSurge } from './surge'
 import { traceArena } from './arenaBoundary'
 import { bounce } from './creatures'
 import { drawBall, drawBomb, drawComet } from './world'
+import { drawCritter } from './critters'
 import type { View } from './shared'
 import { drawGemBursts, drawBlasts, drawBursts, drawTheft } from './effects'
 import { drawPuffs } from './gust'
@@ -99,6 +100,14 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         if (x + reach < left || x - reach > right || y + reach < top || y - reach > bottom) return
         const fuseLeft = bomb.explodesAt > 0 ? bomb.explodesAt - mode.worldNow(state, timestamp) : null
         drawBomb(ctx, x, y, bomb.radius, fuseLeft, timestamp)
+    })
+    state.critters?.forEach((critter) => {
+        if (critter.x < -100) return // in someone's mouth, or about to turn up again
+        const x = critter.x + (critter.vx ?? 0) * lead
+        const y = critter.y + (critter.vy ?? 0) * lead
+        const reach = critter.radius * 4
+        if (x + reach < left || x - reach > right || y + reach < top || y - reach > bottom) return
+        drawCritter(ctx, x, y, critter.radius, critter.kind, critter.facing, critter.flying, timestamp)
     })
     state.comets?.forEach((comet) => {
         const x = comet.x + (comet.vx ?? 0) * lead

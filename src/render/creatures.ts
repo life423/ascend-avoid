@@ -120,6 +120,23 @@ function drawCreaturePaths(ctx: CanvasRenderingContext2D, x: number, y: number, 
         ctx.quadraticCurveTo(r * 0.17, 0, r * 0.04, r * 0.12 * pulse)
         ctx.stroke()
         ctx.restore()
+    } else if (mouth === 'critter') {
+        // A wild critter peeking out of the mouth, ready to spit
+        const bx = x + fx * r * 0.8
+        const by = y + fy * r * 0.8
+        ctx.fillStyle = '#ffd27a'
+        ctx.beginPath()
+        ctx.arc(bx, by, r * 0.3, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(10, 14, 26, 0.55)'
+        ctx.lineWidth = Math.max(1, size * 0.025)
+        ctx.stroke()
+        ctx.fillStyle = '#151a2b'
+        for (const side of [-1, 1]) {
+            ctx.beginPath()
+            ctx.arc(bx + fx * r * 0.08 - fy * r * 0.1 * side, by + fy * r * 0.08 + fx * r * 0.1 * side, Math.max(1, r * 0.05), 0, Math.PI * 2)
+            ctx.fill()
+        }
     } else if (mouth) {
         // A bomb held in the mouth (sparking if its fuse is running)
         const bx = x + fx * r * 0.82
