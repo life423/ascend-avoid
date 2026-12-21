@@ -37,8 +37,10 @@ for (const bot of [false, true]) {
   for (const t of targets.slice(0, 2)) t.startInhale(NOW);
   exhale(s, p, NOW); const wave = s.gustWaves.get(p.sessionId); assert(wave);
   const budget = wave.remainingImpulse;
+  // Mass as the gust met them: a shove now also knocks gems loose, which shrinks the body afterwards.
+  const metWidth = new Map(targets.map(t => [t, t.width]));
   s.time = EXHALE.WAVE_WRAP_MS; s.now = NOW + s.time; updateGustWaves(s, s.now);
-  const spent = targets.reduce((sum, t) => sum + Math.abs(t.gustVx) * bodyMass(t.width), 0);
+  const spent = targets.reduce((sum, t) => sum + Math.abs(t.gustVx) * bodyMass(metWidth.get(t) ?? t.width), 0);
   assert(spent <= budget + 1e-6 && Math.abs(budget - wave.remainingImpulse - spent) < 1e-6);
   for (const t of targets.slice(0, 2)) {
     assert(t.gustVx < 0 && t.puffVx === 0 && !t.stunned && !t.sliding);
@@ -59,9 +61,9 @@ for (const bot of [false, true]) {
     t.land(); t.pushByGust(-1, 0, 200); t.knockOut(s.now); assert.equal(t.gustVx, 0);
   }
   targets[2].spawnProtected = false; targets[2].startInhale(s.now);
-  const left = wave.remainingImpulse; updateGustWaves(s, s.now);
+  const left = wave.remainingImpulse, lateWidth = targets[2].width; updateGustWaves(s, s.now);
   assert(wave.remainingImpulse >= 0 && wave.remainingImpulse <= left);
-  assert(Math.abs(targets[2].gustVx) * bodyMass(targets[2].width) <= left + 1e-6, 'later arrivals cannot reuse the spent budget');
+  assert(Math.abs(targets[2].gustVx) * bodyMass(lateWidth) <= left + 1e-6, 'later arrivals cannot reuse the spent budget');
   const count = s.gustWaves.size, breath = p.stamina;
   exhale(s, p, NOW + 100); assert.equal(s.gustWaves.size, count);
   assert(p.stamina >= breath && p.stamina < EXHALE.BREATH_COST, 'rejected attempts preserve normal refill without spending breath');

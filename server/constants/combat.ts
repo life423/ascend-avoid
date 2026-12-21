@@ -227,4 +227,7 @@ export const EXHALE = {
   PARRY_MS: 350, // minimum restart lock on a broken inhale
   DRAG: 12, // short steerable air impulse, separate from control-locking impact skids
   BREATH_COST: 0.75, // provisional: 75 percentage points of the full meter, not of remaining breath
+  GEM_LOOSE_SHARE: 0.04, // a puff or gust that shoves a creature knocks this share of its gems loose...
+  GEM_LOOSE_MIN: 2, // ...at least this many...
+  GEM_LOOSE_MAX: 25, // ...at most this many per shove, and never below the knockout line
 } as const;
