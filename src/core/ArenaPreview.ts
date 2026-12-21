@@ -1,5 +1,6 @@
 import { GEMS, PLAYER_COLORS, WORLD } from '../../server/constants/gameConstants';
 import { drawCreature } from '../render/creatures';
+import { speciesFor } from '../render/critters';
 import { drawFloor } from '../render/floor';
 import { drawGem, gemColor } from '../render/world';
 import type { View } from '../render/shared';
@@ -70,8 +71,8 @@ export class ArenaPreview {
         const tx = cx + (horizontal ? along * Math.sin(lead) : across * Math.cos(lead));
         const ty = cy + (horizontal ? across * Math.cos(lead) : along * Math.sin(lead));
         const heading = Math.atan2(-across * Math.sin(lead), along * Math.cos(lead));
-        drawCreature(ctx, x, y, 134, PLAYER_COLORS[4], Math.atan2(ty - y, tx - x));
-        drawCreature(ctx, tx, ty, 57, PLAYER_COLORS[1], horizontal ? heading : Math.PI / 2 - heading);
+        drawCreature(ctx, x, y, 134, PLAYER_COLORS[4], Math.atan2(ty - y, tx - x), 0, '', false, 0, false, null, speciesFor(4));
+        drawCreature(ctx, tx, ty, 57, PLAYER_COLORS[1], horizontal ? heading : Math.PI / 2 - heading, 0, '', false, 0, false, null, speciesFor(1));
         const opacity = ctx.globalAlpha;
         for (let i = 0; i < 5; i++) {
             const angle = i * Math.PI * .4 + t * .18;
@@ -81,7 +82,7 @@ export class ArenaPreview {
             if (clearance < 130) continue;
             ctx.globalAlpha = opacity * Math.min(1, (clearance - 130) / 140);
             const facing = Math.atan2(Math.cos(angle) * view.height, -Math.sin(angle) * view.width);
-            drawCreature(ctx, px, py, 46 + 12 * i, PLAYER_COLORS[i + 5], facing);
+            drawCreature(ctx, px, py, 46 + 12 * i, PLAYER_COLORS[i + 5], facing, 0, '', false, 0, false, null, speciesFor(i + 5));
         }
         ctx.restore();
         return view;
