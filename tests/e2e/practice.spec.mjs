@@ -19,7 +19,7 @@ async function start(page, lesson, sequence = false) {
   await page.evaluate(() => window.drawerUI.open());
   await page.getByRole('button', { name: 'Practice / Tutorials', exact: true }).click();
   const names = { basics: 'Move, grow & capture', combat: 'Aim, hit & finish', defense: 'Escape & recover', blackhole: 'Black-hole shot', weapon: 'Build a weapon' };
-  if (sequence) await page.getByRole('button', { name: 'Start full tutorial', exact: true }).click();
+  if (sequence) await page.getByRole('button', { name: 'Start tutorial', exact: true }).click();
   else await page.locator(`[data-lesson="${lesson}"]`).click();
   await page.waitForFunction(id => window.game?.currentGameMode?.multiplayerManager?.getState()?.practice?.lesson === id, lesson);
   await expect(page.locator('.practice-heading')).toContainText(names[lesson]);
@@ -184,7 +184,7 @@ test('first visit can play immediately and the tutorial stays reachable from the
   await join.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForFunction(() => !!window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer());
   await page.evaluate(() => window.drawerUI.open()); await page.getByRole('button', { name: 'Practice / Tutorials', exact: true }).click();
-  await page.getByRole('button', { name: 'Start full tutorial', exact: true }).click();
+  await page.getByRole('button', { name: 'Start tutorial', exact: true }).click();
   await page.waitForFunction(() => window.game.currentGameMode.multiplayerManager?.getState()?.practice?.sequence === true);
 });
 

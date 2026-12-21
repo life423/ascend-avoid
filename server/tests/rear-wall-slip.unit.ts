@@ -52,10 +52,12 @@ for (const bot of [false, true]) for (const count of [1, 2, 10]) for (const fron
   assert.equal(events.filter(e => e.type === 'wallSlip').length, 0, 'no speculative rear movement on casting');
   s.time = EXHALE.WAVE_WRAP_MS; s.now = NOW + s.time;
   const before = { x: p.puffVx, y: p.puffVy };
+  // Widths as the gust met them: a shove now also knocks gems loose, which shrinks the body afterwards.
+  const metWidth = new Map(hunters.map(h => [h.sessionId, h.width]));
   updateGustWaves(s, s.now);
   const rear = Math.hypot(p.puffVx - before.x, p.puffVy - before.y);
   assert(rear > 0 && frontRecoil + rear <= EXHALE.IMPULSE_RECOIL_CAP + 1e-7, 'front and all rear hits share the original caster budget');
-  const raw = rearGustImpulses(wave.width, hunters.map(h => ({ id: h.sessionId, width: h.width, falloff: .7 })));
+  const raw = rearGustImpulses(wave.width, hunters.map(h => ({ id: h.sessionId, width: metWidth.get(h.sessionId) ?? h.width, falloff: .7 })));
   const scale = Math.min(1, budget / raw.reduce((sum, h) => sum + h.impulse, 0));
   hunters.forEach((h, i) => {
     assert(Math.abs(h.gustVy + raw[i].velocity * scale) < 1e-7, 'recipient shove remains exactly unchanged');

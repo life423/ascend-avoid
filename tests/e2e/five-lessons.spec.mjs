@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { LESSONS, openLesson, readPractice, practiceInput, playPractice } from './helpers/practice.mjs';
+import { LESSONS, CORE_LESSONS, openLesson, readPractice, practiceInput, playPractice } from './helpers/practice.mjs';
 
 test.skip(!process.env.PRACTICE_E2E, 'explicit local production tutorial checks');
 const errors = new WeakMap();
@@ -38,16 +38,16 @@ for (const lesson of LESSONS) {
   });
 }
 
-test('the full tutorial advances through all six lessons and preserves the captured opponent',async({page,browserName,hasTouch})=>{
+test('the tutorial advances through the three core lessons and preserves the captured opponent',async({page,browserName,hasTouch})=>{
   test.setTimeout(190000);await openLesson(page,'basics',true);
   const input=await practiceInput(page,browserName,hasTouch),order=[];let captive='';
   try{
-    const result=await playPractice(page,input,{maxMs:175000,until:v=>v.lesson==='asteroid'&&v.phase==='complete',onStage:async v=>{
+    const result=await playPractice(page,input,{maxMs:175000,until:v=>v.lesson==='defense'&&v.phase==='complete',onStage:async v=>{
       if(order.at(-1)!==v.lesson)order.push(v.lesson);
       if(!captive&&v.lesson==='combat'&&v.stage==='aim')captive=v.me.gulping;
     }});
-    expect(order).toEqual(LESSONS);expect(result.completed.split(',')).toEqual(LESSONS);expect(captive).toMatch(/^practice-basics-ammo-/);
-    await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('ascend.practice.v2')).status)).toBe('completed');
+    expect(order).toEqual(CORE_LESSONS);expect(result.completed.split(',')).toEqual(CORE_LESSONS);expect(captive).toMatch(/^practice-basics-ammo-/);
+    await expect.poll(()=>page.evaluate(ids=>ids.every(id=>JSON.parse(localStorage.getItem('ascend.practice.v2')).lessons[id]==='completed'),CORE_LESSONS)).toBe(true);
     await page.screenshot({path:test.info().outputPath('five-lessons-completed.png'),scale:'css'});
     await page.getByRole('button',{name:'Play now',exact:true}).click();
     await page.waitForFunction(()=>window.game.currentGameMode.multiplayerManager?.getState()?.practice?.enabled===false);
@@ -60,11 +60,11 @@ test('a 320px phone completes the full sequence with reduced motion and reachabl
   await page.setViewportSize({width:320,height:812});await page.emulateMedia({reducedMotion:'reduce'});
   await openLesson(page,'basics',true);const input=await practiceInput(page,browserName,hasTouch),seen=new Set();
   try{
-    const result=await playPractice(page,input,{maxMs:175000,until:v=>v.lesson==='asteroid'&&v.phase==='complete',onStage:async v=>{
+    const result=await playPractice(page,input,{maxMs:175000,until:v=>v.lesson==='defense'&&v.phase==='complete',onStage:async v=>{
       const bounds=await page.locator('.practice-panel').boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(321);expect(bounds.y+bounds.height).toBeLessThan(642);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(2);
       if(!seen.has(v.lesson)){seen.add(v.lesson);await page.screenshot({path:test.info().outputPath(`320-${v.lesson}.png`),scale:'css'});}
     }});
-    expect(result.completed.split(',')).toEqual(LESSONS);expect([...seen]).toEqual(LESSONS);
+    expect(result.completed.split(',')).toEqual(CORE_LESSONS);expect([...seen]).toEqual(CORE_LESSONS);
   }finally{await input.close();}
 });
