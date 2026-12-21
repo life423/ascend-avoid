@@ -7,6 +7,7 @@ import { drawSurge } from './surge'
 import { traceArena } from './arenaBoundary'
 import { bounce } from './creatures'
 import { drawBall, drawBomb, drawComet } from './world'
+import { drawCritter } from './critters'
 import type { View } from './shared'
 import { drawGemBursts, drawBlasts, drawBursts, drawTheft } from './effects'
 import { drawPuffs } from './gust'
@@ -20,6 +21,9 @@ import type { SyncedGameState, SyncedObstacle, SyncedPlayer } from '../types/syn
 import { drawCannon } from './cannon'
 import { drawWeapons } from './weapons'
 import { drawRelicComet } from './relicComet'
+import { drawPredatorRings } from './threatCues'
+
+const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Paint world layers under the camera transform, leaving the HUD in screen space. */
 export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
@@ -100,6 +104,14 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         const fuseLeft = bomb.explodesAt > 0 ? bomb.explodesAt - mode.worldNow(state, timestamp) : null
         drawBomb(ctx, x, y, bomb.radius, fuseLeft, timestamp)
     })
+    state.critters?.forEach((critter) => {
+        if (critter.x < -100) return // in someone's mouth, or about to turn up again
+        const x = critter.x + (critter.vx ?? 0) * lead
+        const y = critter.y + (critter.vy ?? 0) * lead
+        const reach = critter.radius * 4
+        if (x + reach < left || x - reach > right || y + reach < top || y - reach > bottom) return
+        drawCritter(ctx, x, y, critter.radius, critter.kind, critter.facing, critter.flying, timestamp)
+    })
     state.comets?.forEach((comet) => {
         const x = comet.x + (comet.vx ?? 0) * lead
         const y = comet.y + (comet.vy ?? 0) * lead
@@ -118,6 +130,8 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         if (captorOf(state, player, sessionId)) return // held in a mouth: its captor draws it there (see drawPlayer)
         drawPlayer(mode, ctx, player, sessionId, sessionId === localId, sessionId === leaderId, timestamp)
     })
+    // Display only: mark creatures wide enough to catch you (the server's own canCatch rule).
+    drawPredatorRings(mode, ctx, state, me, localId, view.scale, timestamp, REDUCED_MOTION.matches)
     if (!mode.isPractice || state.practice?.lesson === 'asteroid') drawRelicComet(mode, ctx, state, timestamp)
     for (const id of mode.drawnPositions.keys()) {
         if (!present.has(id)) mode.drawnPositions.delete(id)

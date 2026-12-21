@@ -1,9 +1,9 @@
 /** Stable entry point for shared client, simulation and tooling imports. */
 import { WORLD, GEMS, PUSH, TRAFFIC, BALLS, COMETS, SHIFT, TURBINE, SURGE } from './world.js';
-import { FACING, INHALE, BOMBS, LATCH, CANNON } from './combat.js';
+import { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS } from './combat.js';
 
 export { WORLD, GEMS, PUSH, TRAFFIC, BALLS, COMETS, SHIFT, TURBINE, SURGE, BLACK_HOLE } from './world.js';
-export { FACING, INHALE, BOMBS, LATCH, CANNON, PROJECTILE_INJURY, EXHALE } from './combat.js';
+export { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS, PROJECTILE_INJURY, EXHALE } from './combat.js';
 export { PINWHEEL, SHOCKWAVE, WEAPON_RECIPES, WEAPON_FLEET, WEAPON_SHOTS, RELIC, WEAPON_FAIRNESS, WEAPON_INJURY, type WeaponKind } from './weapons.js';
 
 // Canvas defaults - improved aspect ratio
@@ -252,6 +252,7 @@ export const GAME_CONSTANTS = {
   LATCH,
   CAMERA,
   CANNON,
+  CRITTERS,
   CANVAS,
   PLAYER,
   OBSTACLE,
