@@ -267,7 +267,7 @@ body:has(.join-dialog[open]) .hamburger-button {
 
 /* Safety, rules and privacy stay on the first screen */
 .join-terms { text-align: center; color: var(--join-muted); font-size: 12px; }
-.join-links { display: flex; justify-content: center; gap: 22px; }
+.join-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; }
 .join-links > *, .join-terms button {
     display: inline-flex; align-items: center; min-height: 40px; padding: 0 2px;
     background: none; border: none; font: inherit; font-size: 13px; font-weight: 700;

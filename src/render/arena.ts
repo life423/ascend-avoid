@@ -53,7 +53,7 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         const x = target ? target.x + target.width / 2 : objective.objectiveX
         const y = target ? target.y + target.height / 2 : objective.objectiveY
         const radius = target ? target.width / 2 + 14 : objective.objectiveKind === 'hole' ? 80 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 14 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 14 : 24
-        ctx.save(); ctx.strokeStyle = objective.lesson === 'defense' ? '#ff9b88' : '#c0fff0'; ctx.lineWidth = 2 / view.scale
+        ctx.save(); ctx.strokeStyle = objective.lesson === 'defense' ? '#ff9b88' : '#ffe3a3'; ctx.lineWidth = 2 / view.scale
         ctx.setLineDash([8 / view.scale, 5 / view.scale]); ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke(); ctx.restore()
         if (objective.stage === 'lead' && objective.failures && objective.phase === 'waiting' && me?.gulping && target) {
             // Only coach the middle of a pass. At a turn the old direction would mislead.

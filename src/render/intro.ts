@@ -86,7 +86,7 @@ export function drawIntro(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEleme
     const gap = size * 0.35 * (1 - 0.35 * ease(clamp(t / 900)))
     const total = widths.reduce((sum, width) => sum + width, 0) + gap * (word.length - 1)
     let left = cx - total / 2
-    ctx.shadowColor = 'rgba(79, 209, 197, 0.9)'
+    ctx.shadowColor = 'rgba(255, 209, 102, 0.9)'
     ctx.shadowBlur = 18 + 22 * suck
     word.split('').forEach((letter, i) => {
         const width = widths[i] ?? 0
@@ -100,7 +100,7 @@ export function drawIntro(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEleme
         ctx.rotate((i - 2.5) * 0.3 * inward)
         const scale = (0.85 + 0.15 * appear) * (1 - 0.92 * inward)
         ctx.scale(scale, scale)
-        ctx.fillStyle = '#eaffff'
+        ctx.fillStyle = '#fff6e0'
         ctx.fillText(letter, 0, 0)
         ctx.restore()
     })
@@ -112,8 +112,8 @@ export function drawIntro(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEleme
         const r = (4 + 10 * gather) * (1 - pop) * 5
         const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, r))
         glow.addColorStop(0, `rgba(255, 255, 255, ${0.95 * (1 - pop)})`)
-        glow.addColorStop(0.3, `rgba(160, 240, 255, ${0.6 * (1 - pop)})`)
-        glow.addColorStop(1, 'rgba(79, 209, 197, 0)')
+        glow.addColorStop(0.3, `rgba(255, 227, 163, ${0.6 * (1 - pop)})`)
+        glow.addColorStop(1, 'rgba(255, 209, 102, 0)')
         ctx.fillStyle = glow
         ctx.beginPath()
         ctx.arc(cx, cy, Math.max(1, r), 0, Math.PI * 2)

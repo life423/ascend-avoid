@@ -483,7 +483,7 @@ export default class Game {
             this.background.update(timestamp)
         } catch (error) {
             console.error('Error updating background:', error)
-            this.ctx.fillStyle = '#0a192f'
+            this.ctx.fillStyle = '#180b2e'
             this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
         }
 

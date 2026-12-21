@@ -1,35 +1,35 @@
 .safety-dialog button {
     min-height: 44px;
-    color: #eef6ff;
-    background: #132d41;
-    border: 1px solid #487184;
+    color: #f5f1fc;
+    background: #241242;
+    border: 1px solid #5e4686;
     padding: 8px 12px;
     border-radius: 9px;
     cursor: pointer;
     font: 650 14px/1.35 system-ui, sans-serif;
 }
 .safety-dialog {
-    --safety-accent: #94eee0;
-    --safety-muted: #b6cadc;
+    --safety-accent: #ffd166;
+    --safety-muted: #c4b5dd;
     margin: auto;
     width: 27rem;
     max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
     max-height: calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    border: 1px solid #456079;
+    border: 1px solid #58447a;
     border-radius: 16px;
     padding: 0;
     overflow: auto;
     overscroll-behavior: contain;
     touch-action: pan-y;
-    color: #f2f7fc;
-    background: #0b1929;
+    color: #f6f2fc;
+    background: #160a2a;
     font: 500 15px/1.45 system-ui, sans-serif;
     text-align: left;
     overflow-wrap: anywhere;
     scroll-padding-top: 76px;
 }
-.safety-dialog::backdrop { background: rgb(2 8 16 / 82%); }
+.safety-dialog::backdrop { background: rgb(8 3 15 / 82%); }
 .safety-dialog header, .safety-dialog h3, .safety-row {
     display: flex;
     align-items: center;
@@ -39,15 +39,15 @@
 .safety-dialog header {
     position: sticky;
     top: 0;
-    background: #0b1929;
+    background: #160a2a;
     padding: 12px 16px;
-    border-bottom: 1px solid #294454;
+    border-bottom: 1px solid #382855;
 }
 .safety-dialog h2 { font-size: 20px; line-height: 1.2; outline: none; }
 .safety-dialog h3 { font-size: 16px; }
 .safety-dialog h3 span { font-size: 14px; color: var(--safety-accent); }
 .safety-dialog .safety-primary, .safety-dialog header button {
-    color: #08262a;
+    color: #2a1446;
     background: var(--safety-accent);
     border-color: transparent;
 }
@@ -55,20 +55,20 @@
 .safety-dialog button:active { box-shadow: inset 0 0 0 100px #0002; }
 .safety-dialog button:disabled { opacity: .6; }
 .safety-dialog :is(button, input):focus-visible {
-    outline: 2px solid var(--safety-accent, #94eee0);
+    outline: 2px solid var(--safety-accent, #ffd166);
     outline-offset: 2px;
 }
 .safety-body { padding: 16px; }
 .safety-body p, .safety-row small { color: var(--safety-muted); }
 .safety-body [role=status]:not(:empty) { margin-bottom: 16px; color: #ffdb9b; }
 .safety-view, .safety-view section, .safety-view form { display: grid; gap: 12px; }
-.safety-view section { padding-bottom: 16px; border-bottom: 1px solid #294454; }
+.safety-view section { padding-bottom: 16px; border-bottom: 1px solid #382855; }
 .safety-view input {
     width: 100%; font-size: 16px; min-height: 44px; margin-top: 4px;
-    padding: 8px 12px; border-radius: 8px; border: 1px solid #527489;
-    background: #11263a; color: inherit; letter-spacing: .25em;
+    padding: 8px 12px; border-radius: 8px; border: 1px solid #66518a;
+    background: #20103b; color: inherit; letter-spacing: .25em;
 }
-.safety-row { flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #294454; }
+.safety-row { flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #382855; }
 .safety-row strong { flex: 1 1 104px; min-width: 0; }
 .safety-row small { display: block; font-weight: 500; }
 @media (max-height: 340px) { .safety-dialog header { position: static; } }
