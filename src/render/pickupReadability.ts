@@ -52,7 +52,18 @@ export function livePickups(events: PickupEvent[], now: number, duration: number
         const last = lastBySign.get(Math.sign(event.amount)) ?? -Infinity
         return now - last < duration
     })
-    return kept.length > cap ? kept.slice(kept.length - cap) : kept
+    if (kept.length <= cap) return kept
+    // Over the cap: fold the oldest events into the oldest one kept of the same sign, so a long
+    // streak's total stays exact (only its pop timing for those old gems is lost, and they're long past)
+    const dropped = kept.slice(0, kept.length - cap), rest = kept.slice(kept.length - cap).map(event => ({ ...event }))
+    for (const sign of [1, -1]) {
+        const amount = dropped.reduce((sum, event) => Math.sign(event.amount) === sign ? sum + event.amount : sum, 0)
+        if (amount === 0) continue
+        const oldest = rest.find(event => Math.sign(event.amount) === sign)
+        if (oldest) oldest.amount += amount
+        else rest.unshift({ amount, at: Math.max(...dropped.filter(event => Math.sign(event.amount) === sign).map(event => event.at)) })
+    }
+    return rest
 }
 
 /** Streak sizes that earn a little extra flourish (a chime and a ring) */

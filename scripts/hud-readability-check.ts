@@ -52,6 +52,10 @@ assert.equal(pickupLabels([{ amount: 1, at: 1000 }], 1000, 800, 1, false, true)[
 assert.equal(livePickups(run, 2950, 800).length, 30, 'events stay while their streak is on screen');
 assert.equal(livePickups(run, 4000, 800).length, 0, 'and are dropped once it has faded');
 assert.equal(livePickups([{ amount: 1, at: 5000 }], 4000, 800).length, 1, 'staggered future events are kept until they land');
+// A streak longer than the history cap still counts every gem
+let long = [{ amount: 50, at: 0 }];
+for (let i = 1; i <= 300; i++) { long.push({ amount: 1, at: i * 100 }); long = livePickups(long, i * 100, 800); }
+assert.equal(pickupLabels(long, 30000, 800, 1, false, false)[0].amount, 350, 'compacting history keeps the streak total exact');
 const streak = new GemStreak();
 assert.equal(streak.add(4, 0), null); assert.equal(streak.add(5, 300), null); assert.equal(streak.add(1, 500), 10, 'crossing 10 in one streak earns the chime');
 assert.equal(streak.add(1, 600), null, 'once per milestone');
