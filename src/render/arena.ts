@@ -145,6 +145,7 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
     drawPuffs(mode, ctx, timestamp)
     drawCannonHits(mode, ctx, state, timestamp)
     drawBursts(mode, ctx, timestamp)
+    mode.gems.drawSparkles(mode, ctx, state, timestamp)
     drawPickups(mode, ctx, me, timestamp, localId === leaderId)
     // Return gems and shatter fragments stay visible above bodies and other world effects.
     drawCombatRewards(mode, ctx, state, timestamp)
