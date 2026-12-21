@@ -1,5 +1,6 @@
-import { BOTS, INHALE, PLAYER_STATE, TURBINE } from "../constants/gameConstants.js";
+import { ARENA_RULES, BOTS, INHALE, PLAYER_STATE, TURBINE } from "../constants/gameConstants.js";
 import { hop, moveSpeed } from "./movement.js";
+import { constrainArena } from './arenaBoundary.js';
 import { BotCannonAim, botShotView, botShotVisible } from './botAim.js';
 import { BotGustDefense } from './botDefense.js';
 import { BotWeaponPlan } from './botWeapons.js';
@@ -21,6 +22,13 @@ interface Goal {
 }
 
 const MOVES: (Direction | null)[] = [null, "up", "down", "left", "right"];
+/** Which way each compass hop pushes the stick */
+const STEER: Record<Direction, { x: number; y: number }> = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
 
 export type BotSkill = keyof typeof BOTS.SKILLS;
 
@@ -143,7 +151,29 @@ export class BotBrain {
   private aimKey = '';
   private aimSince = 0;
   private aimOffset = 0;
+  /** Who last caught or robbed this bot, and until when it holds that against them */
+  private grudge: { id: string; until: number } | null = null;
+  /**
+   * Which way the bot pushes its stick, length 0 or 1. think() picks the best compass hop as before; when
+   * it is gathering, wandering or getting away and the straight line to its goal scores as well (no traffic,
+   * crowd or edge in the way), the bot steers along that line instead, like a thumb on a stick.
+   */
+  steering: { x: number; y: number } = { x: 0, y: 0 };
+  /** Set by decide() when the bot steers straight along its goal line rather than by its compass hop */
+  private steeredStraight = false;
   isDisengaging(now: number): boolean { return now < this.disperseUntil; }
+
+  /** Remember who caught or robbed this bot: for a while it would rather hunt them, and fire at them, than anyone else */
+  noteWronged(id: string, now: number): void {
+    if (this.grudge?.id === id && this.grudge.until - now > BOTS.GRUDGE_MS - 1000) return;
+    this.grudge = { id, until: now + BOTS.GRUDGE_MS };
+    this.shunned.delete(id);
+  }
+
+  /** Who this bot holds a grudge against right now, if anyone */
+  grudgeAgainst(now: number): string | null {
+    return this.grudge && now < this.grudge.until ? this.grudge.id : null;
+  }
 
   constructor(skill: BotSkill = 'average', random: () => number = Math.random) {
     const tier = BOTS.SKILLS[skill];
@@ -201,6 +231,13 @@ export class BotBrain {
     this.projectileDodge.observeAim(bot, world, now);
     if (now < this.nextThinkAt) return null;
     this.nextThinkAt = now + this.thinkMs * (0.8 + Math.random() * 0.4);
+    this.steeredStraight = false;
+    const move = this.decide(bot, world, now);
+    if (!this.steeredStraight) this.steering = move ? { ...STEER[move] } : { x: 0, y: 0 };
+    return move;
+  }
+
+  private decide(bot: PlayerSchema, world: GameState, now: number): Direction | null {
     if (bot.state !== PLAYER_STATE.ALIVE) return null;
     if (bot.sliding || bot.recovering) {
       if (bot.breathingBlocked) this.weaponPlan.goal(world, bot, now);
@@ -225,9 +262,7 @@ export class BotBrain {
     const here = distanceFrom(bot);
     let best: Direction | null = null;
     let bestScore = -Infinity;
-    for (const move of MOVES) {
-      const box = { x: bot.x, y: bot.y, width: bot.width, height: bot.height };
-      if (move) hop(box, move, world.worldWidth, world.worldHeight);
+    const scoreBox = (box: Box): number => {
       const impact = bot.isSafe() ? Infinity : timeToImpact(box, world);
       // Staying clear of traffic comes first (the later a hit would come, the better); then
       // getting closer to the goal
@@ -242,9 +277,29 @@ export class BotBrain {
         // Standing right at the edge invites a shove over it
         else if (!world.isFloorAt(x + 35, y) || !world.isFloorAt(x - 35, y) || !world.isFloorAt(x, y + 35) || !world.isFloorAt(x, y - 35)) score -= 40;
       }
+      return score;
+    };
+    for (const move of MOVES) {
+      const box = { x: bot.x, y: bot.y, width: bot.width, height: bot.height };
+      if (move) hop(box, move, world.worldWidth, world.worldHeight);
+      const score = scoreBox(box);
       if (score > bestScore) {
         bestScore = score;
         best = move;
+      }
+    }
+    // The straight line to the goal, if it is at least as good as the best compass hop (people steer at an angle).
+    // Not while chasing someone: a straight-line chase made bots far better hunters than people at the same
+    // speed (beginner knockouts went from 0.46 to 1.22 per 4 min in scripts/beginner-first-session.cjs)
+    if (best && here > 1 && !this.victim) {
+      const cx = bot.x + bot.width / 2, cy = bot.y + bot.height / 2;
+      const toward = Math.atan2(target.y - cy, target.x - cx) + (Math.random() * 2 - 1) * BOTS.STEER_JITTER;
+      const length = Math.min(here, Math.max(ARENA_RULES.HOP, bot.width + ARENA_RULES.HOP_BEYOND_SIZE));
+      const box = { x: bot.x + Math.cos(toward) * length, y: bot.y + Math.sin(toward) * length, width: bot.width, height: bot.height };
+      constrainArena(box, world.worldWidth, world.worldHeight);
+      if (scoreBox(box) >= bestScore - 5) {
+        this.steering = { x: Math.cos(toward), y: Math.sin(toward) };
+        this.steeredStraight = true;
       }
     }
     return best;
@@ -378,6 +433,8 @@ export class BotBrain {
     const cy = bot.y + bot.height / 2;
     const leader = world.leader();
     const range = BOTS.HUNT_RANGE * (0.6 + this.aggression) * BOTS.SKILLS[this.skill].hunt;
+    const grudge = this.grudgeAgainst(now);
+    const typical = typicalGems(world);
     if (this.hunt && now - this.hunt.since > BOTS.HUNT_GIVE_UP_MS) {
       this.shunned.set(this.hunt.id, now + BOTS.SHUN_MS);
       this.hunt = null;
@@ -391,7 +448,10 @@ export class BotBrain {
       if (rivalsOnly && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) return;
       if ((this.shunned.get(other.sessionId) ?? 0) > now) return;
       const distance = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy) - other.width / 2;
-      if (distance > range) return;
+      // One of the arena's leaders (or one it holds a grudge against) is worth a longer trip: the extra reach
+      // starts above the typical creature's gems and is full at RICH_PREY_LEAD times them
+      const worth = other.sessionId === grudge ? 1 : Math.max(0, Math.min(1, (other.gems - typical) / Math.max(1, typical * (BOTS.RICH_PREY_LEAD - 1))));
+      if (distance > range * (1 + BOTS.RICH_PREY_RANGE * worth)) return;
       // A new chance has to stay in view for a moment before the bot reacts to it
       inView.add(other.sessionId);
       // (A bot's first look takes in whatever is already there; only later arrivals need noticing)
@@ -419,6 +479,7 @@ export class BotBrain {
       const quicker = moveSpeed(other.width) > moveSpeed(bot.width);
       const feasible = quicker ? reach / (reach + Math.max(0, distance - reach)) : 1;
       const appeal = (gain * (busy ? 1.5 : 1) * feasible * (other === leader && this.aggression > 0.15 ? 1.2 : 1) * (0.8 + 0.4 * this.liking(other)))
+        * (other.sessionId === grudge ? BOTS.GRUDGE_APPEAL : 1)
         / ((distance + 100) * (1 + BOTS.PURSUIT_PENALTY * pursuers) * (1 + BOTS.RECENT_CATCH_PENALTY * recentCatches));
       if (appeal > bestAppeal) {
         bestAppeal = appeal;
