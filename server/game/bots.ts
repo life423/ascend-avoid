@@ -155,8 +155,8 @@ export class BotBrain {
   private grudge: { id: string; until: number } | null = null;
   /**
    * Which way the bot pushes its stick, length 0 or 1. think() picks the best compass hop as before; when
-   * the straight line to its goal scores as well (no traffic, crowd or edge in the way), the bot steers
-   * along that line instead, so it moves like a thumb on a stick, not in right angles.
+   * it is gathering, wandering or getting away and the straight line to its goal scores as well (no traffic,
+   * crowd or edge in the way), the bot steers along that line instead, like a thumb on a stick.
    */
   steering: { x: number; y: number } = { x: 0, y: 0 };
   /** Set by decide() when the bot steers straight along its goal line rather than by its compass hop */
@@ -288,8 +288,10 @@ export class BotBrain {
         best = move;
       }
     }
-    // The straight line to the goal, if it is at least as good as the best compass hop (people steer at an angle)
-    if (best && here > 1) {
+    // The straight line to the goal, if it is at least as good as the best compass hop (people steer at an angle).
+    // Not while chasing someone: a straight-line chase made bots far better hunters than people at the same
+    // speed (beginner knockouts went from 0.46 to 1.22 per 4 min in scripts/beginner-first-session.cjs)
+    if (best && here > 1 && !this.victim) {
       const cx = bot.x + bot.width / 2, cy = bot.y + bot.height / 2;
       const toward = Math.atan2(target.y - cy, target.x - cx) + (Math.random() * 2 - 1) * BOTS.STEER_JITTER;
       const length = Math.min(here, Math.max(ARENA_RULES.HOP, bot.width + ARENA_RULES.HOP_BEYOND_SIZE));
@@ -432,6 +434,7 @@ export class BotBrain {
     const leader = world.leader();
     const range = BOTS.HUNT_RANGE * (0.6 + this.aggression) * BOTS.SKILLS[this.skill].hunt;
     const grudge = this.grudgeAgainst(now);
+    const typical = typicalGems(world);
     if (this.hunt && now - this.hunt.since > BOTS.HUNT_GIVE_UP_MS) {
       this.shunned.set(this.hunt.id, now + BOTS.SHUN_MS);
       this.hunt = null;
@@ -445,8 +448,9 @@ export class BotBrain {
       if (rivalsOnly && other.width < bot.width * BOTS.CONTENT_RIVAL_RATIO) return;
       if ((this.shunned.get(other.sessionId) ?? 0) > now) return;
       const distance = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy) - other.width / 2;
-      // A rich creature (or one it holds a grudge against) is worth a longer trip
-      const worth = other.sessionId === grudge ? 1 : Math.min(1, other.gems / BOTS.RICH_PREY_GEMS);
+      // One of the arena's leaders (or one it holds a grudge against) is worth a longer trip: the extra reach
+      // starts above the typical creature's gems and is full at RICH_PREY_LEAD times them
+      const worth = other.sessionId === grudge ? 1 : Math.max(0, Math.min(1, (other.gems - typical) / Math.max(1, typical * (BOTS.RICH_PREY_LEAD - 1))));
       if (distance > range * (1 + BOTS.RICH_PREY_RANGE * worth)) return;
       // A new chance has to stay in view for a moment before the bot reacts to it
       inView.add(other.sessionId);

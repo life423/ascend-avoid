@@ -65,6 +65,14 @@ function huntingArena() {
   else assert(Math.abs(Math.hypot(brain.steering.x, brain.steering.y) - 1) < 1e-9);
 }
 
+// A chase still goes by compass hops: a straight-line chase out-hunts people at the same speed.
+{
+  const { s, hunter, near, brain } = huntingArena();
+  near.placeAt(hunter.x + hunter.width + 200, hunter.y + hunter.width + 200);
+  withRandom(.5, () => brain.think(hunter, s, NOW));
+  if (brain.victim) assert(brain.steering.x === 0 || brain.steering.y === 0, 'chasing steers along one axis at a time');
+}
+
 // Grudges: whoever caught or robbed a bot becomes the one it most wants to hunt, for a while.
 {
   const { s, hunter, near, far, brain } = huntingArena();
