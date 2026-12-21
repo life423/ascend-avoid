@@ -124,6 +124,7 @@ export const BOTS = {
   GRUDGE_SHOT: 1500, // ...and much keener to fire at them (compared with cannonTargetAppeal's scores)
   RICH_PREY_GEMS: 250, // a creature holding this many gems or more draws hunters from farther away...
   RICH_PREY_RANGE: 0.8, // ...up to this much more than the bot's usual hunting range
+  KO_FLOOR_GEMS: 40, // a loaded bot values knocking out a creature by its gems (at least this many) out of RICH_PREY_GEMS
 } as const;
 
 /**
