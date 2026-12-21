@@ -56,10 +56,10 @@ export function drawMinimap(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     ctx.save()
     // One arena-shaped surface; a second panel frame makes the small map feel boxed in.
     ctx.lineWidth = 1.25 * u
-    ctx.strokeStyle = 'rgba(79, 209, 197, 0.45)'
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)'
     ctx.beginPath()
     traceArena(ctx, x, y, width, height, arenaCornerRadius(state.worldWidth, state.worldHeight) * scale)
-    ctx.fillStyle = '#07121e'
+    ctx.fillStyle = 'rgba(28, 18, 50, 0.9)'
     ctx.fill()
     ctx.stroke()
     // The camera can reach the wall; keep its viewport outline inside the rounded map.
