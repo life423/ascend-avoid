@@ -104,4 +104,30 @@ for (const minnow of [true, false]) {
   assert.equal(new BotBrain('average').minnow, false, 'bots are ordinary unless made minnows');
 }
 
+// Players arriving remove bots, but the minnow share holds: the poorest bots are often minnows.
+{
+  const s = new GameState(0);
+  s.botFill = BOTS.FILL_TO;
+  s.addPlayer('person', 'Person', NOW);
+  balanceBots(s, NOW);
+  s.brains.forEach((brain, id) => s.players.get(id)?.setGems(brain.minnow ? BOTS.MINNOW.FULL_GEMS : 40, s.worldWidth, s.worldHeight));
+  for (let i = 0; i < 6; i++) s.addPlayer(`arrival${i}`, `Arrival ${i}`, NOW);
+  let minnows = 0;
+  s.brains.forEach(brain => { if (brain.minnow) minnows++; });
+  assert(s.brains.size < BOTS.FILL_TO - 1, 'arrivals replaced some bots');
+  assert(Math.abs(minnows - Math.round(BOTS.MINNOW.SHARE * s.brains.size)) <= 1, `minnows keep their share (${minnows} of ${s.brains.size})`);
+}
+
+// A minnow that fills up mid-inhale lets go.
+{
+  const s = quietArena();
+  const fish = withRandom(.5, () => s.addPlayer('fish', 'Fish', NOW));
+  fish.placeAt(2000, 2000); fish.dropProtection();
+  s.brains.set(fish.sessionId, withRandom(.5, () => new BotBrain('average', Math.random, true)));
+  fish.startInhale(NOW, INHALE.MAX_MS);
+  fish.setGems(BOTS.MINNOW.FULL_GEMS, s.worldWidth, s.worldHeight);
+  withRandom(.5, () => botMouth(s, fish, NOW + 50));
+  assert.equal(fish.inhaling, false, 'a newly full minnow stops inhaling');
+}
+
 console.log('minnow bots: ok');

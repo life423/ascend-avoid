@@ -32,7 +32,8 @@ function one(seed, offsetMin) {
   // A protected spectator parked in a corner keeps the arena populated, as a live room is
   const host = s.addPlayer('host', 'Host', clock);
   host.protectFor(1e15, clock);
-  const park = () => host.placeAt(20, 20);
+  // (a round reset respawns it with ordinary protection, so its protection is renewed every tick)
+  const park = () => { host.placeAt(20, 20); host.protectFor(1e15, clock); };
   park();
   // Play through the first (partial) round, then join `offsetMin` into the next full one
   const offset = offsetMin * 60_000;
