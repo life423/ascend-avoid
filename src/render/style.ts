@@ -21,12 +21,26 @@ export function wedge(ctx: CanvasRenderingContext2D, x: number, y: number, reach
 /** Phones and tablets (the header is hidden there online, and the HUD takes its place) */
 export const COMPACT = window.matchMedia('(max-width: 1199px)')
 
-/** A HUD pill or card: dark glass with a teal rim */
+/** Rounder lettering for HUD names and numbers (Fredoka when the page has it loaded) */
+export const HUD_FONT = 'Fredoka, Nunito, Montserrat, system-ui, sans-serif'
+
+/** Cosmic critters HUD palette, shared with the title screen */
+export const HUD = {
+    glass: 'rgba(20, 12, 40, 0.82)',
+    rim: 'rgba(255, 209, 102, 0.5)',
+    text: '#f3ecff',
+    muted: '#c9bde6',
+    you: '#ffe3a3',
+    youRow: 'rgba(255, 209, 102, 0.16)',
+    outline: '#140a26',
+}
+
+/** A HUD pill or card: plum glass with a gold rim */
 export function hudPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-    ctx.fillStyle = 'rgba(6, 16, 30, 0.8)'
+    ctx.fillStyle = HUD.glass
     roundedRect(ctx, x, y, w, h, r)
     ctx.fill()
-    ctx.strokeStyle = 'rgba(79, 209, 197, 0.55)'
+    ctx.strokeStyle = HUD.rim
     ctx.lineWidth = 1.5
     ctx.stroke()
 }
