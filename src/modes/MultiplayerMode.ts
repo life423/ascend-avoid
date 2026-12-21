@@ -45,6 +45,13 @@ const FINE_AIM_INTERVAL_MS = 100
 const AIM_SCALE = 32767
 /** How long the screen shakes when you're hit */
 const SHAKE_MS = 300
+/** Zoom punch: a share of the view per point of burst shake strength, for hits on you, and the cap */
+const ZOOM_KICK_PER_SHAKE = 0.004
+const ZOOM_KICK_HURT = 0.04
+const ZOOM_KICK_MAX = 0.045
+/** Red edge glow after you're hit */
+const HURT_FLASH_MS = 380
+const HURT_FLASH_ALPHA = 0.42
 /** Traffic is drawn at most this far ahead (seconds), in case updates stall */
 const MAX_TRAFFIC_LEAD = 0.4
 type BurstEvent = { x: number; y: number; count: number }
@@ -222,6 +229,7 @@ export class MultiplayerMode {
     theftParticles: { from: string; to: string; at: number; angle: number; flight: number; power: number }[] = []
     pickups: { amount: number; at: number }[] = []
     private shakeUntil = 0
+    private hurtFlashUntil = 0
     /** Gems shown in the header (as Score), and the most you've held this visit (as High Score) */
     private shownGems = -1
     private bestGems = 0
@@ -342,6 +350,12 @@ export class MultiplayerMode {
             this.localSpin = 0
             this.facing = { x: Math.cos(data.facing), y: Math.sin(data.facing) }
         })
+        eventBus.on('multiplayer:gustGems', (data: { id?: string; targetId?: string; gems?: number }) => {
+            const localId = this.multiplayerManager?.localSessionId, gems = Math.max(0, Math.round(Number(data?.gems) || 0))
+            if (!localId || !gems || this.showingPreview) return
+            if (data.id === localId) { sound.play('parry'); this.addNotice(`Knocked ${gems} gems loose! Grab them!`) }
+            else if (data.targetId === localId) this.addNotice(`A gust knocked ${gems} of your gems loose!`)
+        })
         eventBus.on('multiplayer:parry', (data: { id?: string }) => {
             if (data?.id === this.multiplayerManager?.localSessionId) { sound.play('parry'); this.addNotice('Suction broken! Move clear.') }
         })
@@ -351,6 +365,7 @@ export class MultiplayerMode {
         })
         eventBus.on('multiplayer:blast', (data: { x: number; y: number; radius?: number }) => this.blasts.push({ x: Number(data?.x) || 0, y: Number(data?.y) || 0, radius: Number(data?.radius) || BOMBS.BLAST_RADIUS, at: performance.now() }))
         eventBus.on('multiplayer:exhale', (data: { id?: string; x?: number; y?: number; facing?: number; reach?: number; recoil?: number; breathLeft?: number; wallSlideX?: number; wallSlideY?: number }) => {
+            if (data.id === this.multiplayerManager?.localSessionId) sound.play('gust')
             this.puffs.push({ by: String(data.id ?? ''), x: Number(data.x) || 0, y: Number(data.y) || 0, facing: Number(data.facing) || 0, reach: Number(data.reach) || 200, recoil: Number(data.recoil) || 0, slideX: Number(data.wallSlideX) || 0, slideY: Number(data.wallSlideY) || 0, at: performance.now() })
             if (data.id === this.multiplayerManager?.localSessionId && typeof data.breathLeft === 'number') {
                 this.stamina = Math.max(0, Math.min(1, data.breathLeft))
@@ -701,6 +716,10 @@ export class MultiplayerMode {
         }
         const jolt = this.extraShake()
         if (!CAMERA.LOCKED) { view.x += jolt.x; view.y += jolt.y }
+        // The locked camera keeps you exactly centred, so hits land as a brief zoom punch about the
+        // view's centre instead of a sideways shake: the same world point stays under your creature.
+        const kick = CAMERA.LOCKED ? this.zoomKick(timestamp) : 0
+        if (kick > 0) view = { ...view, scale: view.scale * (1 + kick), width: view.width / (1 + kick), height: view.height / (1 + kick) }
         if (!CAMERA.LOCKED) view = constrainArenaView(view, state.worldWidth, state.worldHeight,
             me?.state === 'alive' ? { x: (this.predicted ?? me).x + me.width / 2, y: (this.predicted ?? me).y + me.height / 2, width: me.width } : undefined)
         if (haulingPractice && me) {
@@ -726,6 +745,7 @@ export class MultiplayerMode {
 
         // Screen-space overlays: hidden while the opening plays, then fading in
         ctx.setTransform(1, 0, 0, 1, 0, 0)
+        this.drawHurtFlash(ctx, canvas, timestamp)
         const chrome = document.querySelector<HTMLElement>(document.body.classList.contains('bar-hidden') ? '.bar-tab' : '.app-header')?.getBoundingClientRect()
         this.chromeBottom = chrome && chrome.width > 0 ? Math.max(this.hudInsets.top, (chrome.bottom - canvasBox.top) * this.cssScale) : this.hudInsets.top
         this.chromeLeft = chrome && chrome.width > 0 ? (chrome.left - canvasBox.left) * this.cssScale : canvas.width
@@ -1005,6 +1025,33 @@ export class MultiplayerMode {
         this.hitShake = { until: now + 280, strength: Math.max(strength, current) }
     }
 
+    /**
+     * Zoom punch for the locked camera (a share of the view, 0 when idle). Hits on you punch harder
+     * than bursts nearby; it rises at once and eases out, so it reads as impact, not as camera drift.
+     */
+    zoomKick(timestamp: number): number {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
+        const now = performance.now()
+        const burst = this.hitShake.until > now ? this.hitShake.strength * ZOOM_KICK_PER_SHAKE * ((this.hitShake.until - now) / 280) ** 2 : 0
+        const hurt = this.shakeUntil > timestamp ? ZOOM_KICK_HURT * ((this.shakeUntil - timestamp) / SHAKE_MS) ** 2 : 0
+        return Math.min(ZOOM_KICK_MAX, Math.max(burst, hurt))
+    }
+
+    /** A red edge glow for a moment after you're hit, so you know it was you even in a busy fight. */
+    private drawHurtFlash(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, timestamp: number): void {
+        const left = this.hurtFlashUntil - timestamp
+        if (left <= 0 || this.isPractice) return
+        const alpha = HURT_FLASH_ALPHA * (left / HURT_FLASH_MS)
+        const w = canvas.width, h = canvas.height
+        const glow = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .32, w / 2, h / 2, Math.hypot(w, h) / 2)
+        glow.addColorStop(0, 'rgba(255, 70, 90, 0)')
+        glow.addColorStop(1, `rgba(255, 70, 90, ${alpha.toFixed(3)})`)
+        ctx.save()
+        ctx.fillStyle = glow
+        ctx.fillRect(0, 0, w, h)
+        ctx.restore()
+    }
+
     /** This frame's extra screen shake from bursts and hits */
     private extraShake(): { x: number; y: number } {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return { x: 0, y: 0 }
@@ -1047,7 +1094,11 @@ export class MultiplayerMode {
                     // Gold when gems burst out, red when it knocked them out
                     const color = alive ? GOLD : '#ff6b6b'
                     this.bursts.push({ x: before.cx, y: before.cy, size: player.width, color, at: timestamp })
-                    if (id === localId) this.shakeUntil = timestamp + SHAKE_MS
+                    if (id === localId) {
+                        this.shakeUntil = timestamp + SHAKE_MS
+                        this.hurtFlashUntil = timestamp + HURT_FLASH_MS
+                        sound.play(alive ? 'hurt' : 'knockout')
+                    }
                 } else if (id === localId && player.gems > before.gems) {
                     sound.play('gem')
                     // Stealing: a "+1" for each gem coming in (head-on, whoever is winning the exchange); otherwise what you grabbed

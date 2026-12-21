@@ -3,7 +3,10 @@ import { visibleName } from '../core/NameSafety'
 import { describeLife } from '../core/LifeRecord'
 import { stickerLine } from '../core/StickerBook'
 import { WORLD } from '../../server/constants/gameConstants'
-import { COMPACT, FONT, GOLD, drawCrown, hudPanel, roundedRect } from './style'
+import { COMPACT, FONT, GOLD, HUD, HUD_FONT, drawCrown, hudPanel, roundedRect } from './style'
+import { drawCreature } from './creatures'
+import { speciesFor } from './species'
+import { PLAYER_COLORS } from '../../server/constants/gameConstants'
 import { JOIN_NOTICE_MS } from './shared'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { formatGems } from '../utils/score'
@@ -26,9 +29,9 @@ function readablePanel(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, can
     ctx.restore()
 }
 
-/** Navy outlines keep the retained information legible even over a white creature. */
+/** Dark outlines keep the retained information legible even over a bright creature. */
 function readableText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, pixel: number): void {
-    ctx.save(); ctx.strokeStyle = '#07121e'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.5 * pixel
+    ctx.save(); ctx.strokeStyle = HUD.outline; ctx.lineJoin = 'round'; ctx.lineWidth = 2.5 * pixel
     ctx.strokeText(text, x, y); ctx.fillText(text, x, y); ctx.restore()
 }
 
@@ -140,21 +143,21 @@ export function drawLeaderboard(mode: MultiplayerMode, ctx: CanvasRenderingConte
     // Sizes in screen points on phones, so it lines up with everything else there
     const u = compact ? mode.cssScale : 1
     const x = mode.hudInsets.left + (compact ? 10 : 12) * u
-    const width = (compact ? 132 : 190) * u
+    const width = (compact ? 136 : 212) * u
     const y = compact ? mode.hudInsets.top + 52 * u : Math.max(mode.hudInsets.top + 12, mode.chromeLeft < x + width + 12 ? mode.chromeBottom + 12 : 0)
-    const rowHeight = (compact ? 21 : 24) * u
+    const rowHeight = (compact ? 21 : 26) * u
     const gapForYou = apart ? 7 * u : 0
     const rowsHeight = rows.length * rowHeight + 10 * u + gapForYou
     ctx.save()
-    readablePanel(mode, ctx, _canvas, localId ? state.players.get(localId) : undefined, 'leaderboard', { x, y, width, height: rowsHeight }, 10 * u)
-    ctx.font = `600 ${(compact ? 11.5 : 13) * u}px ${FONT}`
+    readablePanel(mode, ctx, _canvas, localId ? state.players.get(localId) : undefined, 'leaderboard', { x, y, width, height: rowsHeight }, 14 * u)
+    ctx.font = `600 ${(compact ? 12 : 14.5) * u}px ${HUD_FONT}`
     ctx.textBaseline = 'middle'
     let rowY = y + 5 * u + rowHeight / 2
     rows.forEach((row, index) => {
         const isLocal = row.id === localId
         if (apart && index === rows.length - 1) {
             // You, further down: set apart by a line
-            ctx.strokeStyle = 'rgba(79, 209, 197, 0.35)'
+            ctx.strokeStyle = 'rgba(255, 209, 102, 0.3)'
             ctx.lineWidth = 1
             ctx.beginPath()
             ctx.moveTo(x + 8 * u, rowY - rowHeight / 2 + 3 * u)
@@ -162,15 +165,21 @@ export function drawLeaderboard(mode: MultiplayerMode, ctx: CanvasRenderingConte
             ctx.stroke()
             rowY += gapForYou
         }
+        if (isLocal) {
+            // Your row: a soft gold band
+            ctx.fillStyle = HUD.youRow
+            roundedRect(ctx, x + 4 * u, rowY - rowHeight / 2 + 1 * u, width - 8 * u, rowHeight - 2 * u, (rowHeight - 2 * u) / 2)
+            ctx.fill()
+        }
         if (row.id === leaderId) {
             drawCrown(ctx, x + 14 * u, rowY + 4 * u, 12 * u)
         } else {
-            ctx.fillStyle = 'rgba(207, 216, 220, 0.7)'
+            ctx.fillStyle = HUD.muted
             ctx.textAlign = 'center'
             readableText(ctx, String(row.rank), x + 14 * u, rowY, u)
         }
         const nameX = x + 27 * u
-        ctx.fillStyle = isLocal ? '#4fd1c5' : 'rgba(225, 235, 240, 0.92)'
+        ctx.fillStyle = isLocal ? HUD.you : HUD.text
         ctx.textAlign = 'left'
         const score = formatGems(row.gems)
         const scoreWidth = Math.max(25 * u, ctx.measureText(score).width)
@@ -181,7 +190,7 @@ export function drawLeaderboard(mode: MultiplayerMode, ctx: CanvasRenderingConte
             name += '…'
         }
         readableText(ctx, name, nameX, rowY, u)
-        ctx.fillStyle = isLocal ? '#4fd1c5' : GOLD
+        ctx.fillStyle = isLocal ? HUD.you : GOLD
         ctx.textAlign = 'right'
         readableText(ctx, score, x + width - 9 * u, rowY, u)
         rowY += rowHeight
@@ -205,11 +214,11 @@ export function drawTopBar(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
     const pillWidth = 132 * u
     const pillX = mode.hudInsets.left + 10 * u
     readablePanel(mode, ctx, canvas, me, 'score', { x: pillX, y: top, width: pillWidth, height: pillHeight }, pillHeight / 2)
-    ctx.font = `600 ${12.5 * u}px ${FONT}`
-    ctx.fillStyle = '#e8f4f8'
+    ctx.font = `600 ${12.5 * u}px ${HUD_FONT}`
+    ctx.fillStyle = HUD.text
     readableText(ctx, label, pillX + 14 * u, top + pillHeight / 2, u)
-    ctx.font = `800 ${18 * u}px ${FONT}`
-    ctx.fillStyle = '#4fd1c5'
+    ctx.font = `700 ${19 * u}px ${HUD_FONT}`
+    ctx.fillStyle = GOLD
     ctx.textAlign = 'right'
     readableText(ctx, value, pillX + pillWidth - 14 * u, top + pillHeight / 2 + 1 * u, u)
     ctx.restore()
@@ -280,22 +289,54 @@ export function drawKnockedOut(mode: MultiplayerMode, ctx: CanvasRenderingContex
 export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, title: string, subtitle: string, details: string[] = [], highlight: ReadonlySet<number> | boolean = false) : void {
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.fillStyle = 'rgba(5, 12, 24, 0.55)'
+    // A plum dim and a glass card, with your own critter (dazed after a knockout) above the title
+    const me = _mode.multiplayerManager?.getLocalPlayer()
+    ctx.fillStyle = 'rgba(14, 8, 30, 0.62)'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#4fd1c5'
     // Shrink a long title (like one with a long player name) to fit, rather than squashing it
     let titleSize = Math.round(Math.min(canvas.height * 0.09, canvas.width * 0.1))
-    ctx.font = `700 ${titleSize}px ${FONT}`
-    const titleWidth = ctx.measureText(title).width
-    if (titleWidth > canvas.width * 0.9) {
-        titleSize = Math.floor((titleSize * canvas.width * 0.9) / titleWidth)
-        ctx.font = `700 ${titleSize}px ${FONT}`
+    ctx.font = `700 ${titleSize}px ${HUD_FONT}`
+    let titleWidth = ctx.measureText(title).width
+    if (titleWidth > canvas.width * 0.86) {
+        titleSize = Math.floor((titleSize * canvas.width * 0.86) / titleWidth)
+        ctx.font = `700 ${titleSize}px ${HUD_FONT}`
+        titleWidth = ctx.measureText(title).width
     }
-    ctx.fillText(title, canvas.width / 2, canvas.height * 0.45, canvas.width * 0.9)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
-    ctx.font = `500 ${Math.max(13, Math.round(canvas.height * 0.03))}px ${FONT}`
+    const lineSize = Math.max(13, Math.round(canvas.height * 0.026))
+    const subtitleSize = Math.max(13, Math.round(canvas.height * 0.03))
+    ctx.font = `500 ${lineSize}px ${FONT}`
+    let lineRows = 0
+    for (const line of details) lineRows += ctx.measureText(line).width > canvas.width * 0.86 ? 3.2 : 1.9
+    const critter = me ? Math.round(Math.min(titleSize * 1.6, canvas.height * 0.11)) : 0
+    const titleY = canvas.height * 0.45
+    const cardTop = titleY - titleSize * 0.8 - (critter ? critter * 1.2 : 0) - lineSize
+    const cardBottom = canvas.height * 0.55 + lineSize * (lineRows + 1.5)
+    const cardWidth = Math.min(canvas.width * 0.94, Math.max(titleWidth + titleSize * 1.4, canvas.height * 0.6))
+    ctx.fillStyle = HUD.glass
+    roundedRect(ctx, (canvas.width - cardWidth) / 2, cardTop, cardWidth, cardBottom - cardTop, Math.min(32, titleSize * 0.5))
+    ctx.fill()
+    ctx.strokeStyle = HUD.rim
+    ctx.lineWidth = Math.max(1.5, canvas.height * 0.003)
+    ctx.stroke()
+    if (me && critter) {
+        drawCreature(ctx, canvas.width / 2, cardTop + lineSize * 0.6 + critter * 0.6, critter, PLAYER_COLORS[me.playerIndex % PLAYER_COLORS.length],
+            Math.PI / 2, performance.now(), '', false, 0, me.state !== 'alive', null, speciesFor(me.playerIndex))
+    }
+    ctx.font = `700 ${titleSize}px ${HUD_FONT}`
+    ctx.fillStyle = GOLD
+    ctx.fillText(title, canvas.width / 2, titleY, canvas.width * 0.9)
+    // The countdown sits in a gold pill
+    ctx.font = `700 ${subtitleSize}px ${HUD_FONT}`
+    const pillWidth = ctx.measureText(subtitle).width + subtitleSize * 1.6, pillHeight = subtitleSize * 1.75
+    ctx.fillStyle = 'rgba(255, 209, 102, 0.16)'
+    roundedRect(ctx, (canvas.width - pillWidth) / 2, canvas.height * 0.55 - pillHeight / 2, pillWidth, pillHeight, pillHeight / 2)
+    ctx.fill()
+    ctx.strokeStyle = HUD.rim
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    ctx.fillStyle = HUD.text
     ctx.fillText(subtitle, canvas.width / 2, canvas.height * 0.55, canvas.width * 0.9)
     // Optional lines under the countdown: how that life went, then the best on this device
     const detailSize = Math.max(13, Math.round(canvas.height * 0.026))
