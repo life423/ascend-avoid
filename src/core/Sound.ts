@@ -1,13 +1,13 @@
 import { music } from './Music';
 import { GAME_AUDIO_AVAILABLE } from './AudioPolicy';
 
-type Cue = 'gem' | 'capture' | 'ready' | 'launch' | 'impact' | 'cannon' | 'shatter' | 'parry' | 'surge' | 'hurt' | 'knockout' | 'gust';
+type Cue = 'gem' | 'capture' | 'ready' | 'launch' | 'impact' | 'cannon' | 'shatter' | 'parry' | 'surge' | 'hurt' | 'knockout' | 'gust' | 'streak';
 export const SOUND_EVENT = 'ascend:sound';
 const NOTES: Record<Cue, [number, number, number]> = {
     gem: [720, 1050, 0.07], capture: [180, 390, 0.18], ready: [600, 1000, 0.16],
     cannon: [110, 38, .22], shatter: [135, 32, .28],
     launch: [700, 90, 0.22], impact: [150, 45, 0.2], parry: [350, 850, 0.12], surge: [440, 880, 0.25],
-    hurt: [420, 160, 0.2], knockout: [520, 70, 0.55], gust: [900, 300, 0.24],
+    hurt: [420, 160, 0.2], knockout: [520, 70, 0.55], gust: [900, 300, 0.24], streak: [1320, 1760, 0.16],
 };
 /** Cue loudness. Kept well under clipping when several overlap; the old flat 0.035 was hard to hear on phones. */
 const VOLUME: Partial<Record<Cue, number>> = { gem: .07, hurt: .1, knockout: .11, launch: .09, capture: .09, ready: .08 };
@@ -82,6 +82,7 @@ class Sound {
         this.last.set(cue, now);
         if (cue === 'cannon' || cue === 'shatter') { this.cannonContact(ctx, cue === 'shatter'); return; }
         if (cue === 'gust') { this.whoosh(ctx); return; }
+        if (cue === 'streak') { this.chime(ctx, now); return; }
         const length = NOTES[cue][2];
         let [from, to] = NOTES[cue];
         if (cue === 'gem') {
@@ -110,6 +111,13 @@ class Sound {
         oscillator.onended = () => { oscillator.disconnect(); volume.disconnect(); };
         oscillator.start(at);
         oscillator.stop(at + length);
+    }
+    /** A bright three-note sparkle for a long pickup streak (sits above the gem scale). */
+    private chime(ctx: AudioContext, now: number): void {
+        [1047, 1319, 1568].forEach((frequency, i) => {
+            this.tone(ctx, 'sine', frequency, frequency * 1.01, .14, .06, now + i * .055);
+            this.tone(ctx, 'triangle', frequency * 2, frequency * 2, .09, .015, now + i * .055);
+        });
     }
     /** A short filtered-noise sweep for your own gust. */
     private whoosh(ctx: AudioContext): void {
