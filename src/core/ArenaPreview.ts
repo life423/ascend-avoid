@@ -1,6 +1,6 @@
 import { GEMS, PLAYER_COLORS, WORLD } from '../../server/constants/gameConstants';
 import { drawCreature } from '../render/creatures';
-import { speciesFor } from '../render/critters';
+import { speciesFor } from '../render/species';
 import { drawFloor } from '../render/floor';
 import { drawGem, gemColor } from '../render/world';
 import type { View } from '../render/shared';

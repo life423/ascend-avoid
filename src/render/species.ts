@@ -1,5 +1,5 @@
 /**
- * Cosmic critters: each player colour belongs to a species with its own silhouette.
+ * Player species (cosmic critters): each player colour belongs to a species with its own silhouette.
  *
  * The art is cosmetic only. Collisions, inhaling and growth still use the one circle the
  * server knows about, so every body is drawn to fill that circle, and ears, fins and tails

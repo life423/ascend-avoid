@@ -2,8 +2,8 @@ import type { Breath } from '../core/OnlineControls'
 import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
 import { drawInjury } from './injury'
 import type { InjuryVisual } from './injury'
-import { drawCritterBody } from './critters'
-import type { Species } from './critters'
+import { drawCritterBody } from './species'
+import type { Species } from './species'
 
 /** A coordinate moved by `distance` between `low` and `high`, bouncing off the ends (how balls move) */
 export function bounce(position: number, distance: number, low: number, high: number): number {
