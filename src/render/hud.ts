@@ -299,9 +299,17 @@ export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2
     }
     const lineSize = Math.max(13, Math.round(canvas.height * 0.026))
     const subtitleSize = Math.max(13, Math.round(canvas.height * 0.03))
-    ctx.font = `500 ${lineSize}px ${FONT}`
+    // Long lines (a knockout tip on a narrow phone) wrap at word breaks rather than squashing.
+    // Wrap before sizing the card, so it holds however many rows they take.
     let lineRows = 0
-    for (const line of details) lineRows += ctx.measureText(line).width > canvas.width * 0.86 ? 3.2 : 1.9
+    const lines = details.map((line, index) => {
+        const gold = typeof highlight === 'boolean' ? highlight && index === details.length - 1 : highlight.has(index)
+        const font = `${gold ? 700 : 500} ${lineSize}px ${FONT}`
+        ctx.font = font
+        const parts = wrapText(line, canvas.width * 0.86, text => ctx.measureText(text).width)
+        lineRows += 1.9 + 1.3 * (parts.length - 1)
+        return { parts, gold, font }
+    })
     const critter = me ? Math.round(Math.min(titleSize * 1.6, canvas.height * 0.11)) : 0
     const titleY = canvas.height * 0.45
     const cardTop = titleY - titleSize * 0.8 - (critter ? critter * 1.2 : 0) - lineSize
@@ -332,19 +340,15 @@ export function drawMessage(_mode: MultiplayerMode, ctx: CanvasRenderingContext2
     ctx.fillStyle = HUD.text
     ctx.fillText(subtitle, canvas.width / 2, canvas.height * 0.55, canvas.width * 0.9)
     // Optional lines under the countdown: how that life went, then the best on this device
-    const detailSize = Math.max(13, Math.round(canvas.height * 0.026))
-    // Long lines (a knockout tip on a narrow phone) wrap at word breaks rather than squashing.
     let row = 0
-    details.forEach((line, index) => {
-        const gold = typeof highlight === 'boolean' ? highlight && index === details.length - 1 : highlight.has(index)
+    for (const { parts, gold, font } of lines) {
         ctx.fillStyle = gold ? GOLD : 'rgba(255, 255, 255, 0.7)'
-        ctx.font = `${gold ? 700 : 500} ${detailSize}px ${FONT}`
-        const wrapped = wrapText(line, canvas.width * 0.86, text => ctx.measureText(text).width)
-        wrapped.forEach((part, partIndex) => {
+        ctx.font = font
+        parts.forEach((part, partIndex) => {
             row += partIndex === 0 ? 1.9 : 1.3
-            ctx.fillText(part, canvas.width / 2, canvas.height * 0.55 + detailSize * row, canvas.width * 0.9)
+            ctx.fillText(part, canvas.width / 2, canvas.height * 0.55 + lineSize * row, canvas.width * 0.9)
         })
-    })
+    }
     ctx.restore()
 }
 
