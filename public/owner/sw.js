@@ -13,7 +13,7 @@ self.addEventListener('push', event => {
   const body = test ? 'Owner alerts are working on this device.' : `${name} joined the public arena.${count ? ` ${count} ${count === 1 ? 'player is' : 'players are'} online.` : ''} Tap to join them.`;
   event.waitUntil(self.registration.showNotification(test ? 'Ascend Avoid test alert' : 'A player joined Ascend Avoid', {
     body,
-    icon: '/icons/app-192.png?v=v12',
+    icon: '/icons/app-192.png?v=v13',
     badge: '/favicon-48x48.png',
     tag: test ? 'ascend-owner-test' : 'ascend-owner-' + (roomId || 'arena'),
     renotify: true,
