@@ -1,44 +1,62 @@
 package io.drewclark.ascendavoid;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
-public class LauncherActivity extends Activity {
-    private WebView game;
-    private AlertDialog connectionError;
+/** Fullscreen, navigation and connection recovery shared by all Android targets. */
+public abstract class GameActivity extends Activity {
+    protected WebView game;
+    private View connectionScreen;
+    private boolean pageFailed;
     private OnBackInvokedCallback historyBack;
-    private OwnerAlertBridge ownerAlerts;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         game = new WebView(this);
-        game.setBackgroundColor(Color.rgb(0, 27, 52));
+        game.setBackgroundColor(getColor(R.color.arena_background));
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setUseWideViewPort(true);
-        ownerAlerts = new OwnerAlertBridge(this, game);
         game.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                pageFailed = false;
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                // A failed load can also commit Chromium's own error page.
+                if (connectionScreen == null || pageFailed || !isGameUrl(Uri.parse(url))) return;
+                game.setVisibility(View.VISIBLE);
+                ((ViewGroup) connectionScreen.getParent()).removeView(connectionScreen);
+                connectionScreen = null;
+                game.requestFocus();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -60,44 +78,49 @@ public class LauncherActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (!request.isForMainFrame() || isFinishing() || connectionError != null) return;
-                connectionError = new AlertDialog.Builder(LauncherActivity.this)
-                        .setMessage(R.string.connection_error)
-                        .setPositiveButton(R.string.retry, (dialog, which) -> view.reload())
-                        .setNegativeButton(android.R.string.cancel, (dialog, which) -> finish())
-                        .setCancelable(false).create();
-                connectionError.setOnDismissListener(dialog -> connectionError = null);
-                connectionError.show();
+                if (request.isForMainFrame()) showConnectionError();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 500) showConnectionError();
             }
         });
         setContentView(game);
         enterImmersiveMode();
-        // Only an already enrolled owner refreshes identity. Ordinary launches
-        // proceed immediately without SDK initialization or owner API requests.
-        OwnerAlertEngine.refreshSession(this, () -> {
-            if (isFinishing() || isDestroyed()) return;
-            if (state == null || game.restoreState(state) == null) {
-                Uri url = getIntent().getData();
-                game.loadUrl(isGameUrl(url) ? url.toString() : getString(R.string.launchUrl));
-            }
+        startGame(state);
+    }
+
+    protected void startGame(Bundle state) {
+        if (state == null || game.restoreState(state) == null) {
+            Uri url = getIntent().getData();
+            game.loadUrl(isGameUrl(url) ? url.toString() : getString(R.string.launchUrl));
+        }
+    }
+
+    private void showConnectionError() {
+        if (isFinishing() || isDestroyed()) return;
+        pageFailed = true;
+        // Hide the failed document from touch, accessibility and display until a new page commits.
+        game.setVisibility(View.INVISIBLE);
+        if (connectionScreen == null) {
+            ViewGroup content = findViewById(android.R.id.content);
+            connectionScreen = getLayoutInflater().inflate(R.layout.connection_screen, content, false);
+            content.addView(connectionScreen);
+        }
+        Button retry = connectionScreen.findViewById(R.id.connection_retry);
+        TextView hint = connectionScreen.findViewById(R.id.connection_hint);
+        if (!retry.isEnabled()) hint.setText(R.string.connection_retry_failed);
+        retry.setText(R.string.retry);
+        retry.setEnabled(true);
+        retry.setOnClickListener(button -> {
+            retry.setEnabled(false);
+            retry.setText(R.string.connection_pending);
+            game.reload();
         });
     }
 
-    @Override protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        Uri url = intent.getData();
-        if (isGameUrl(url)) OwnerAlertEngine.refreshSession(this, () -> {
-            if (!isFinishing() && !isDestroyed()) game.loadUrl(url.toString());
-        });
-    }
-
-    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (ownerAlerts != null) ownerAlerts.permissionResult(requestCode, grantResults);
-    }
-
-    private boolean isGameUrl(Uri uri) {
+    protected final boolean isGameUrl(Uri uri) {
         if (uri == null || !"https".equals(uri.getScheme())) return false;
         String origin = "https://" + uri.getEncodedAuthority();
         if (origin.equals("https://" + getString(R.string.hostName))) return true;
@@ -158,22 +181,21 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         game.onResume();
-        OwnerAlertEngine.refreshSession(this, () -> {});
     }
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        game.saveState(state);
+        // Never restore a cached browser error document after process recreation.
+        if (connectionScreen == null) game.saveState(state);
     }
 
     @Override
     protected void onDestroy() {
-        if (connectionError != null) connectionError.dismiss();
         if (Build.VERSION.SDK_INT >= 33 && historyBack != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(historyBack);
         }
-        ((android.view.ViewGroup) game.getParent()).removeView(game);
+        ((ViewGroup) game.getParent()).removeView(game);
         game.destroy();
         super.onDestroy();
     }

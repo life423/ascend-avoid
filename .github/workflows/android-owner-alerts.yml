@@ -1,9 +1,10 @@
-name: Android owner alerts
+name: Android releases
 
 on:
   pull_request:
     paths:
       - 'android/**'
+      - 'scripts/android-*.ps1'
       - '.github/workflows/android-owner-alerts.yml'
   workflow_dispatch:
 
@@ -20,11 +21,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [production, test]
+        target: [production, test, owner]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check the release command defaults and artifact directories
+        if: matrix.target == 'production'
+        shell: pwsh
+        run: |
+          . ./scripts/android-target.ps1
+          $player = Get-AndroidTarget
+          $owner = Get-AndroidTarget owner
+          $test = Get-AndroidTarget test
+          if (!$player.buildBundle -or $owner.buildBundle -or !$test.buildBundle) { throw 'Incorrect bundle targets' }
+          if ($player.packageId -ne $owner.packageId -or $test.packageId -eq $player.packageId) { throw 'Incorrect package IDs' }
+          if ($player.artifactName -ne 'Ascend-Avoid-Player') { throw 'The public player must be the default' }
+          $folders = @($player, $owner, $test) | Select-Object -ExpandProperty artifactRoot -Unique
+          if ($folders.Count -ne 3) { throw 'Each build needs an isolated output folder' }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,16 +63,46 @@ jobs:
           sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.1.0'
       - name: Build, lint, and test without release credentials
         working-directory: android
-        run: bash gradlew --no-daemon --max-workers=2 -PascendTarget=${{ matrix.target }} :app:assembleRelease :app:bundleRelease :app:lintRelease :app:testReleaseUnitTest :app:assembleDebugAndroidTest
-      - name: Verify merged manifest keeps messaging opt-in
+        run: |
+          tasks=(:app:assembleRelease :app:lintRelease)
+          if [[ "${{ matrix.target }}" == owner ]]; then
+            tasks+=(:app:testReleaseUnitTest :app:assembleDebugAndroidTest)
+          else
+            tasks+=(:app:bundleRelease)
+          fi
+          # Exercise the default target for the public player.
+          if [[ "${{ matrix.target }}" != production ]]; then
+            tasks+=("-PascendTarget=${{ matrix.target }}")
+          fi
+          bash gradlew --no-daemon --max-workers=2 "${tasks[@]}"
+      - name: Verify package, version and owner isolation in the merged manifest
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           python3 - <<'PY'
+          import json, os
           from pathlib import Path
           import xml.etree.ElementTree as ET
-          files = list(Path('android/app/build/intermediates/merged_manifests').glob('release/**/AndroidManifest.xml'))
+          target = os.environ['TARGET']
+          config = json.loads(Path('android/targets.json').read_text())['production' if target == 'owner' else target]
+          build = Path('android/app/build') / target
+          files = list((build / 'intermediates/merged_manifests').glob('release/**/AndroidManifest.xml'))
           assert len(files) == 1, 'Expected one merged release manifest'
-          app = ET.parse(files[0]).getroot().find('application')
+          manifest = ET.parse(files[0]).getroot()
+          app = manifest.find('application')
           ns = '{http://schemas.android.com/apk/res/android}'
+          assert manifest.get('package') == config['packageId']
+          assert manifest.get(ns+'versionCode') == str(config['versionCode'])
+          assert manifest.get(ns+'versionName') == config['versionName']
+          if target != 'owner':
+              permissions = [p.get(ns+'name') for p in manifest if p.tag.startswith('uses-permission')]
+              assert permissions == ['android.permission.INTERNET'], permissions
+              xml = files[0].read_text()
+              assert all(s not in xml for s in ('firebase', 'OwnerAlert', 'OwnerTokenRefresh'))
+              assert (build / 'outputs/bundle/release/app-release.aab').is_file()
+              print('Player-only release checks passed')
+              raise SystemExit(0)
+          assert app.get(ns+'name') == 'io.drewclark.ascendavoid.OwnerAlertApplication'
           assert not any(p.get(ns+'name') == 'com.google.firebase.provider.FirebaseInitProvider' for p in app.findall('provider')), 'Firebase must not initialize ordinary installs'
           metadata = {m.get(ns+'name'): m.get(ns+'value') for m in app.findall('meta-data')}
           for flag in ('firebase_messaging_auto_init_enabled', 'firebase_analytics_collection_enabled', 'firebase_data_collection_default_enabled'):
@@ -67,8 +111,8 @@ jobs:
           assert len(service) == 1 and service[0].get(ns+'exported') == 'false', 'Owner receiver must remain private'
           print('Merged manifest privacy guards passed')
           PY
-      - name: Install production runtime emulator
-        if: matrix.target == 'production'
+      - name: Install owner runtime emulator
+        if: matrix.target == 'owner'
         run: |
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
@@ -88,7 +132,7 @@ jobs:
           test -s "$avd_root/ascend-owner-guards.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx 'ascend-owner-guards'
       - name: Run fresh-install privacy and WebView bridge guards
-        if: matrix.target == 'production'
+        if: matrix.target == 'owner'
         working-directory: android
         run: |
           logs="$RUNNER_TEMP/android-owner-runtime"
@@ -111,9 +155,9 @@ jobs:
           # The emulator is newly created and has no owner credentials or FCM
           # enrollment. Tests use real WebView navigation and a status request;
           # no Firebase token, owner state or notification delivery is simulated.
-          bash gradlew --no-daemon --max-workers=2 -PascendTarget=production :app:connectedDebugAndroidTest
+          bash gradlew --no-daemon --max-workers=2 -PascendTarget=owner :app:connectedDebugAndroidTest
       - name: Require both runtime guards to execute successfully
-        if: matrix.target == 'production'
+        if: matrix.target == 'owner'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -123,7 +167,7 @@ jobs:
               'actualOwnerPageBridgeReportsSafeStateAndGamePageCannotInvokeIt',
           }
           found = set()
-          reports = list(Path('android/app/build/outputs/androidTest-results/connected').rglob('TEST*.xml'))
+          reports = list(Path('android/app/build/owner/outputs/androidTest-results/connected').rglob('TEST*.xml'))
           assert reports, 'Connected Android test reports are missing'
           for report in reports:
               for case in ET.parse(report).getroot().iter('testcase'):
@@ -140,11 +184,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-owner-checks-${{ matrix.target }}
+          name: android-checks-${{ matrix.target }}
           path: |
-            android/app/build/reports/lint-results-release.html
-            android/app/build/reports/tests/
-            android/app/build/reports/androidTests/
-            android/app/build/outputs/androidTest-results/
+            android/app/build/${{ matrix.target }}/reports/lint-results-release.html
+            android/app/build/${{ matrix.target }}/reports/tests/
+            android/app/build/${{ matrix.target }}/reports/androidTests/
+            android/app/build/${{ matrix.target }}/outputs/androidTest-results/
             ${{ runner.temp }}/android-owner-runtime/
           retention-days: 7

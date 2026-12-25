@@ -7,10 +7,10 @@
       "https://ascend.drewclark.io",
       "https://www.ascendavoid.com"
     ],
-    "versionCode": 4,
-    "versionName": "1.0.3",
-    "artifactName": "Ascend-Avoid",
-    "artifactFolder": "",
+    "versionCode": 5,
+    "versionName": "1.0.4",
+    "artifactName": "Ascend-Avoid-Player",
+    "artifactFolder": "player",
     "assetlinksFile": "assetlinks.json"
   },
   "test": {
