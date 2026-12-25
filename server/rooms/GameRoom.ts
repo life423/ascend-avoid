@@ -10,6 +10,7 @@ import { spawnWeapon, deployWeapon, initializeWeaponSets } from "../systems/weap
 import { allWeapons, weaponKinds } from '../game/weaponKit';
 import { checkNickname } from '../game/nickname';
 import { enableRelic, fireRelicComet, placeRelicForTest } from '../systems/relic.js';
+import { enableRounds } from '../systems/rounds.js';
 import type { IncomingMessage } from 'node:http';
 import { isOwnerRequest } from '../owner/auth';
 import { playerMonitor, ownerMonitorStore, type PlayerMonitor } from '../owner/monitor';
@@ -172,6 +173,10 @@ export class GameRoom extends Room<GameState> {
         if (player) this.state.hitPlayer(player);
       });
       this.onMessage("test:clearHoles", () => this.state.blackHoles.clear());
+      this.onMessage("test:endRound", (_client, data: { inMs?: unknown }) => {
+        // Brings the buzzer forward; the round still ends through the normal tick
+        if (this.state.roundsOn) this.state.roundEndsAt = this.state.time + Math.max(0, Number(data?.inMs) || 0);
+      });
       this.onMessage("test:cycleHole", (_client, data: { slot?: number }) => {
         const hole = this.state.blackHoles[Number(data?.slot) || 0];
         if (!hole || hole.phase !== 'active') return;
@@ -331,8 +336,8 @@ export class GameRoom extends Room<GameState> {
   }
 
   protected get testHooksEnabled(): boolean { return true; }
-  /** Private lessons can wait for reading; normal rooms always accept gameplay input. */
-  protected get gameplayReady(): boolean { return true; }
+  /** Private lessons can wait for reading; the arena takes no gameplay input during a round's results pause. */
+  protected get gameplayReady(): boolean { return !(this.state.roundsOn && this.state.roundPhase === 'results'); }
   protected get presenceMode(): SessionMode { return 'arena'; }
   protected get presenceMonitor(): PlayerMonitor { return playerMonitor; }
   protected async configureArena(options: Record<string, unknown>): Promise<void> {
@@ -363,6 +368,8 @@ export class GameRoom extends Room<GameState> {
       this.state.setTurbines(options.testTurbines === true ? "auto" : options.testTurbines === "manual" ? "manual" : "off");
     }
     if (!testRoom || options.testRelic === true) enableRelic(this.state);
+    // Rounds on the clock in every public arena; a test world asks for them (testRounds: true)
+    if (!testRoom || options.testRounds === true) enableRounds(this.state);
   }
   protected stepArena(deltaMs: number): void { this.state.update(deltaMs / 1000); }
   protected observeEvent(_type: string, _data: Record<string, unknown>): void {}

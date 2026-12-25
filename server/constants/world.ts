@@ -239,3 +239,18 @@ export const BLACK_HOLE = {
   // Upper holes leave a full-width route above them for the larger trial giant.
   POSITIONS: [[0.25, 0.40], [0.75, 0.40], [0.50, 0.74]],
 } as const;
+
+/**
+ * Rounds: the public arena plays short rounds that end on the clock (every LENGTH_MS of wall-clock
+ * time, so 2:00, 2:05, 2:10...). Whoever holds the most gems when time runs out wins. Then everyone,
+ * bots and people alike, starts over from zero gems in a fresh field after a short results pause.
+ */
+export const ROUND = {
+  LENGTH_MS: 5 * 60_000,
+  /** A room that opens with less than this left of the current slot plays to the following one instead */
+  MIN_FIRST_MS: 90_000,
+  /** The podium pause: nobody moves or can be hurt, and the next round's clock is already running */
+  RESULTS_MS: 7_000,
+  /** How many finishers the results screen names */
+  PODIUM: 3,
+} as const;
