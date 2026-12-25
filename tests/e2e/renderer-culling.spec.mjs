@@ -37,8 +37,9 @@ test('an offscreen rival keeps interpolating before drawing again', async ({ pag
 
     expect(first.x).toBeCloseTo(expectedFirst);
     expect(second.x).toBeCloseTo(expectedSecond);
-    expect(first.paths).toBe(0);
-    expect(second.paths).toBe(0);
+    expect(first.drawCalls).toBe(0);
+    expect(second.drawCalls).toBe(0);
     expect(visible.x).toBeCloseTo(expectedVisible);
-    expect(visible.paths).toBeGreaterThan(0);
+    expect(visible.drawCalls).toBeGreaterThan(0);
+    expect(visible.centerAlpha).toBe(true);
 });

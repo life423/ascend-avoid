@@ -479,6 +479,13 @@ export default class Game {
      * @param timestamp - Current animation timestamp
      */
     render(timestamp: number): void {
+        // Online play paints the opaque planet across the viewport. The solo
+        // mode and connection screens still need the animated star field.
+        if (!(this.currentGameMode instanceof MultiplayerMode)) this.drawBackground(timestamp)
+        this.currentGameMode?.render(timestamp)
+    }
+
+    drawBackground(timestamp: number): void {
         try {
             this.background.update(timestamp)
         } catch (error) {
@@ -487,7 +494,6 @@ export default class Game {
             this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
         }
 
-        this.currentGameMode?.render(timestamp)
     }
 
     resetGame(): void {

@@ -8,7 +8,6 @@ import { drawPulsarArray, pulsarPartIcon } from './shockwave';
 
 import { allWeapons, weaponProfile, orbitalPosition, ionFiring } from '../../server/game/weaponKit';
 import { inView, segmentInView } from './shared';
-import { ANDROID_FIREFOX_RENDERING } from './browserRendering';
 import { pulsarRadius } from '../../server/game/pulsar';
 import { drawWeaponBolts } from './weaponShots';
 import { ownsWeapon, ownershipReveal, drawOwnership, ownershipStroke, WEAPON_OWNERSHIP } from './weaponOwnership';
@@ -92,7 +91,7 @@ function drawWeapon(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, state:
     if (w.phase === 'waiting') return;
     const localId = mode.multiplayerManager?.localSessionId;
     const own = ownsWeapon(w, localId), locked = Boolean(w.owner && !own);
-    const view = ANDROID_FIREFOX_RENDERING ? mode.renderView : null;
+    const view = mode.renderView;
     if (w.phase === 'parts') {
         // Claim links fan out toward the locked siblings as soon as a first piece is collected.
         const claimAge = now - w.claimedAt;

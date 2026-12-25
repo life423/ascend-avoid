@@ -2,6 +2,28 @@ import { test, expect } from '@playwright/test';
 import { enterGame } from './helpers/enter-game.mjs';
 import { writeFile } from 'node:fs/promises';
 
+test('an opaque arena does not redraw the hidden star field', async ({ page }) => {
+  await enterGame(page);
+  await page.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer());
+  const result = await page.evaluate(async () => {
+    const game = window.game;
+    const background = game.background.update;
+    const render = game.currentGameMode.render;
+    let stars = 0, frames = 0;
+    game.background.update = function (t) { stars++; background.call(this, t); };
+    game.currentGameMode.render = function (t) { frames++; render.call(this, t); };
+    try {
+      for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+      return { stars, frames };
+    } finally {
+      game.background.update = background;
+      game.currentGameMode.render = render;
+    }
+  });
+  expect(result.frames).toBeGreaterThan(0);
+  expect(result.stars).toBe(0);
+});
+
 test('animated starfield has bounded drawing work without per-frame blur or cache allocation', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ascend.guideSeen', 'true'));
   await enterGame(page);

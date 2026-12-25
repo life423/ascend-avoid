@@ -170,17 +170,12 @@ export function drawLaunchPuff(ctx: CanvasRenderingContext2D, x: number, y: numb
     ctx.restore()
 }
 
-/** Gems are gold star candy: one colour, so food never blends into decoration */
-const GEM_COLORS = [GOLD]
+// The ordinary star is identical across pickups. Bake its shadow, edge and glint
+// together so drawing a field costs one blit per star. Special colours stay vector.
+let goldStar: HTMLCanvasElement | undefined
+const STAR_RADIUS = 24
+const STAR_SIDE = 64
 
-/** A gem's color, fixed by its id so it never changes */
-export function gemColor(id: string): string {
-    let hash = 0
-    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0
-    return GEM_COLORS[Math.abs(hash) % GEM_COLORS.length] ?? GOLD
-}
-
-/** A soft five-point star, point up, reaching `radius` from (x, y) */
 export function traceGemFace(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
     const inner = radius * 0.55
     for (let i = 0; i < 10; i++) {
@@ -193,6 +188,26 @@ export function traceGemFace(ctx: CanvasRenderingContext2D, x: number, y: number
 }
 
 export function drawGem(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string = GOLD): void {
+    if (color === GOLD && radius >= 5 && radius <= STAR_RADIUS && typeof document !== 'undefined') {
+        if (!goldStar) {
+            const sprite = document.createElement('canvas')
+            sprite.width = sprite.height = STAR_SIDE
+            const paint = sprite.getContext('2d')
+            if (paint) {
+                paintGem(paint, STAR_SIDE / 2, STAR_SIDE / 2, STAR_RADIUS, GOLD)
+                goldStar = sprite
+            }
+        }
+        if (goldStar) {
+            const side = radius * STAR_SIDE / STAR_RADIUS
+            ctx.drawImage(goldStar, x - side / 2, y - side / 2, side, side)
+            return
+        }
+    }
+    paintGem(ctx, x, y, radius, color)
+}
+
+function paintGem(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string): void {
     const alpha = ctx.globalAlpha
     // A small drop shadow sits it on the floor instead of a glow halo
     ctx.globalAlpha = alpha * 0.35

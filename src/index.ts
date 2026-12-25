@@ -36,10 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 })
 
-/** Keep the arena fixed while preserving scrolling in the menu and tutorial dialogs. */
+/** Keep the arena fixed without blocking scrolling inside open dialogs. */
 function initializeTouchScrollGuard(): void {
     document.addEventListener('touchmove', event => {
-        if ((event.target as HTMLElement | null)?.closest('.drawer, .practice-ui, .join-dialog, .safety-dialog')) return
-        event.preventDefault()
+        if (event.target instanceof Element && event.target.closest('.drawer, .practice-ui, dialog[open]')) return
+        if (event.cancelable) event.preventDefault()
     }, { passive: false })
 }

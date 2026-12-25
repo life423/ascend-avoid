@@ -1,8 +1,9 @@
+import { GOLD } from './style'
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { GEMS, SHIFT } from '../../server/constants/gameConstants'
 import { launchDuration, launchPosition } from '../../server/game/turbine'
 import { ANDROID_FIREFOX_RENDERING } from './browserRendering'
-import { drawGem, drawLaunchPuff, gemColor, traceGemFace } from './world'
+import { drawGem, drawLaunchPuff, traceGemFace } from './world'
 import { SMOOTHING, SNAP_DISTANCE } from './shared'
 import type { SyncedGameState, SyncedGem, SyncedPlayer } from '../types/synced'
 import { collectorOf, drawMilestone, drawSparkle, MILESTONE_MS, MASS_VANISH, MAX_SLURPS, MAX_SPARKLES, pushCapped, slurpPose, SPARKLE_MS, type Body, type GemSlurp, type GemSparkle } from './gemCollect'
@@ -37,14 +38,12 @@ export class GemRenderer {
         bottom: number,
         timestamp: number
     ): void {
-        const present = new Set<string>()
         const localId = mode.multiplayerManager?.localSessionId
         const clock = mode.worldNow(state, timestamp)
         const gemsByColor = ANDROID_FIREFOX_RENDERING
             ? new Map<string, { x: number; y: number; radius: number }[]>()
             : null
         state.gems?.forEach((gem: SyncedGem, id: string) => {
-            present.add(id)
             let drawn = this.drawnGems.get(id)
             const flying = gem.launchAt > 0 ? clock - gem.launchAt : -1
             if (flying >= 0 && flying < launchDuration(gem.launchSpeed) * 1000) {
@@ -81,19 +80,26 @@ export class GemRenderer {
                 ctx.beginPath()
                 ctx.ellipse(drawn.x, drawn.y + radius * 0.6, radius * (0.4 + 0.8 * fall), radius * (0.2 + 0.35 * fall), 0, 0, Math.PI * 2)
                 ctx.fill()
-                drawGem(ctx, drawn.x, drawn.y - (1 - fall) * 90, radius, gemColor(id))
+                drawGem(ctx, drawn.x, drawn.y - (1 - fall) * 90, radius, GOLD)
                 return
             }
             this.fallingSince.delete(id)
             if (gem.locked && gem.owner === localId) {
                 // Your own spilled gem: faded until you can grab it back
                 ctx.globalAlpha = 0.35
-                drawGem(ctx, drawn.x, drawn.y, radius, gemColor(id))
+                drawGem(ctx, drawn.x, drawn.y, radius, GOLD)
                 ctx.globalAlpha = 1
                 return
             }
-            const color = gemColor(id)
-            if (!gem.expiring) this.lastLook.set(id, { x: drawn.x, y: drawn.y, radius, color })
+            const color = GOLD
+            if (!gem.expiring) {
+                const look = this.lastLook.get(id)
+                if (look) {
+                    look.x = drawn.x
+                    look.y = drawn.y
+                    look.radius = radius
+                } else this.lastLook.set(id, { x: drawn.x, y: drawn.y, radius, color })
+            }
             if (gemsByColor) {
                 let gems = gemsByColor.get(color)
                 if (!gems) {
@@ -117,20 +123,20 @@ export class GemRenderer {
             ctx.restore()
         }
         for (const id of this.drawnGems.keys()) {
-            if (!present.has(id)) {
+            if (!state.gems?.has(id)) {
                 this.drawnGems.delete(id)
                 this.fallingSince.delete(id)
             }
         }
-        this.startSlurps(mode, state, present, timestamp)
+        this.startSlurps(mode, state, timestamp)
         this.drawSlurps(mode, ctx, state, timestamp)
     }
 
     /** Gems that were on screen last frame and are gone now went into someone: animate that */
-    private startSlurps(mode: MultiplayerMode, state: SyncedGameState, present: Set<string>, timestamp: number): void {
+    private startSlurps(mode: MultiplayerMode, state: SyncedGameState, timestamp: number): void {
         const gone: { x: number; y: number; radius: number; color: string }[] = []
         for (const [id, look] of this.lastLook) {
-            if (present.has(id)) continue
+            if (state.gems?.has(id)) continue
             this.lastLook.delete(id)
             gone.push(look)
         }
