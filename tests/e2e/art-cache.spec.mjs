@@ -6,6 +6,7 @@ const bundle = buildSync({
     contents: `
       export { drawCreature } from './src/render/creatures';
       export { drawGem } from './src/render/world';
+      export { drawFloor } from './src/render/floor';
       export { SPECIES } from './src/render/species';
     `,
     resolveDir: process.cwd(),
@@ -47,4 +48,42 @@ test('idle species and stars reuse art without freezing cheek, inhale or giant p
   expect(result.sources).toBe(result.expected);
   expect(result.idle).toBe(2 * result.expected);
   expect(result.reusedIdlePose).toBe(false);
+});
+
+test('the ready-sized planet floor matches the resampled one without seams', async ({ page }) => {
+  await page.addScriptTag({ content: bundle });
+  const results = await page.evaluate(() => [0.37, 0.8, 1.23, 2.6].map((scale) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 900;
+    canvas.height = 700;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const world = { worldWidth: 6000, worldHeight: 6000 };
+    const view = { x: 2801.3, y: 2650.7, width: 900 / scale, height: 700 / scale, scale };
+    let blits = 0;
+    const blit = ctx.drawImage.bind(ctx);
+    ctx.drawImage = (...args) => { blits++; blit(...args); };
+    const frame = () => {
+      blits = 0;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#f0f'; // a gap between tiles would show through
+      ctx.fillRect(0, 0, 900, 700);
+      ctx.setTransform(scale, 0, 0, scale, 450 - view.x * scale, 350 - view.y * scale);
+      window.art.drawFloor(ctx, world, view);
+      return { blits, pixels: ctx.getImageData(0, 0, 900, 700).data };
+    };
+    const zooming = frame(); // a new size is painted from the pattern
+    const settled = frame();
+    let total = 0, gaps = 0;
+    for (let i = 0; i < settled.pixels.length; i += 4) {
+      total += Math.abs(settled.pixels[i] - zooming.pixels[i]);
+      if (settled.pixels[i] > 200 && settled.pixels[i + 1] < 40) gaps++;
+    }
+    return { zooming: zooming.blits, settled: settled.blits, gaps, average: total / (900 * 700) };
+  }));
+  for (const result of results) {
+    expect(result.zooming).toBe(0);
+    expect(result.settled).toBeGreaterThan(0);
+    expect(result.gaps).toBe(0);
+    expect(result.average).toBeLessThan(2);
+  }
 });
