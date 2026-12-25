@@ -8,12 +8,12 @@
   "scope": "/",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#001b34",
+  "background_color": "#140c28",
   "theme_color": "#140c28",
   "categories": ["games", "entertainment"],
   "icons": [
-    { "src": "/icons/app-192.png?v=v12", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/app-512.png?v=v12", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/app-192.png?v=v13", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/app-512.png?v=v13", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png?v=v13", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

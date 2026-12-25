@@ -122,7 +122,7 @@ The [Android build guide](../android/README.md) lists the separate player, owner
 
 ### Artwork
 
-Run `npm run icons:sync` to copy the [web artwork](../branding/web/ascend-avoid-favicon-pack/) to [public](../public/) and regenerate maskable icons from the favicon SVG. [Android launcher artwork](../android/branding/) is separate. The README uses captioned gameplay captured in private browser matches with touch controls.
+Run `npm run icons:sync` to redraw the web, Android and Google Play icons from the vector art in [the icon script](../scripts/android-icons.mjs). Editable SVGs are in [branding/icons](../branding/icons/). The README uses captioned gameplay captured in private browser matches with touch controls.
 
 ### Project history
 
