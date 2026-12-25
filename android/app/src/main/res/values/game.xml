@@ -1,5 +1,5 @@
 <resources>
-    <color name="arena_background">#071524</color>
+    <color name="arena_background">#140C28</color>
     <style name="BaseGameTheme" parent="android:style/Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/arena_background</item>
     </style>

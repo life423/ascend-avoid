@@ -3,7 +3,7 @@
 The Android app hosts the live arena in an edge-to-edge Android WebView. Its
 activity owns fullscreen from launch. The game, including the title screen and
 tutorials, still loads from the configured HTTPS origin and requires a connection.
-Player 1.0.4 (code 5) opens ascendavoid.com. The separate Test package
+Player 1.0.5 (code 6) opens ascendavoid.com. The separate Test package
 1.0.1 (code 2) opens staging. Both use the native retry screen and contain
 no owner messaging code.
 

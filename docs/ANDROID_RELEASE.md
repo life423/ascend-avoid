@@ -1,5 +1,15 @@
 # Android build and release
 
+## Android player 1.0.5 · code 6
+
+Adds the new launcher icon (Bloop with a star gem, plus a themed icon for
+Android 13 and up) and a violet launch background that matches the game. The
+offline screen shows the new critter too. Everything else is the 1.0.4 player
+app: INTERNET is still the only permission.
+
+Play Console on December 25 listed codes 1, 2, 3 and 5. Code 5 (1.0.4) is the
+live production release. Code 4 was never uploaded to Play.
+
 ## Android player 1.0.4 · code 5
 
 On December 15 the player bundle entered Google Play review for the US and
