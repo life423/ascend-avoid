@@ -135,7 +135,7 @@ The existing Play package ID must be preserved. Future updates must increment
 the production `versionCode` in `android/targets.json` above the codes already
 used in Console.
 
-November 1 selected artwork is now **V12**: supplied native adaptive foregrounds
+November 1 selected artwork was **V12**: supplied native adaptive foregrounds
 and backgrounds, regular/round entry points, and legacy density exports for both
 apps. All 28 original files per bundle are saved unchanged under
 `android/branding/ascend-android-main-v12/` and `ascend-android-test-v12/`, including
@@ -149,9 +149,13 @@ were installed and launched on the Pixel over Wi-Fi with installed hashes matchi
 the verified artifacts. Proof is in each local artifact folder (`verification.json`,
 `icon-verification.json`, `device-installation.json`). Supplied mask previews were
 inspected; actual V12 launcher/theme review remains. No hosted publication was made.
-Web favicon, Apple bookmark, and standard PWA icons use the supplied web pack in
-`branding/web/ascend-avoid-favicon-pack/`.
-`npm run icons:sync` synchronizes the supplied web favicon pack and standard PWA icons; it regenerates the existing maskable-specific image separately. Native launcher artwork is unaffected.
+
+December 25 artwork replaces V12 with **V13**: Bloop, the cyan critter, and a star gem,
+matching the in-game critter art. `npm run icons:sync` draws every icon from the vector
+art in `scripts/android-icons.mjs`: web favicons, Apple and PWA icons, launcher icons for
+both apps (legacy, round, adaptive and a themed single-colour layer) and the Google Play
+icon at `android/store_icon.png`. Editable SVGs are in `branding/icons/`. The V10 and V12
+bundles and `branding/web/ascend-avoid-favicon-pack/` remain as archives only.
 The repository's web manifest adds install metadata without a service worker or
 new game caching behavior.
 
