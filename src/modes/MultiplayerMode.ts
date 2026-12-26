@@ -352,6 +352,7 @@ export class MultiplayerMode {
             if (!this.isPractice && !this.showingPreview && state.relic?.phase !== 'disabled') {
                 this.relicUnlock.update(me, performance.now())
             }
+            if (!me || me.state !== 'alive' || me.gulping || me.capturedBy || me.flying || me.stunned) this.preyHint.noteAction(performance.now())
             if (me?.gulping && !this.wasGulping) {
                 if (this.countsForStickers) this.stickers.noteGulp()
                 if (!this.isPractice && !this.showingPreview) {
@@ -391,6 +392,7 @@ export class MultiplayerMode {
             if (data?.id && data.id === this.multiplayerManager?.localSessionId) this.critterHint.finish()
             const localId = this.multiplayerManager?.localSessionId, gems = Math.max(0, Math.round(Number(data?.gems) || 0)), loose = gems + Math.max(0, Math.round(Number(data?.bonus) || 0))
             if (!localId || this.showingPreview) return
+            if (data.id === localId || data.targetId === localId) this.preyHint.noteAction(performance.now())
             if (data.id === localId) this.banner = { title: 'Critter hit!', sub: loose ? `${loose} ${loose === 1 ? 'GEM' : 'GEMS'} TO GRAB` : 'NO GEMS DROPPED', at: performance.now(), onPhones: true, high: true }
             else if (data.targetId === localId && gems) this.addNotice(`A critter knocked ${gems} of your gems loose!`)
         })
@@ -891,7 +893,7 @@ export class MultiplayerMode {
                 if (me && !this.banner?.onPhones && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && me.launchSafeUntil <= this.worldNow(state, timestamp) && !this.game.joinUI?.isOpen)
                 {
                     const at = this.predicted ?? me, obstacles = this.phoneObstacles(canvas)
-                    const critter = me.breathingBlocked ? null : this.preyHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, !!this.controls?.touchDevice) ?? this.critterHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, Math.max(view.width, view.height) / 2, !!this.controls?.touchDevice)
+                    const critter = me.breathingBlocked ? null : this.preyHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, !!this.controls?.touchDevice, timestamp) ?? this.critterHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, Math.max(view.width, view.height) / 2, !!this.controls?.touchDevice)
                     if (critter) drawHint(ctx, canvas, view, me, at, critter.target, critter.text, this.cssScale, timestamp, 1, obstacles)
                     else if (this.gemHint.active) this.gemHint.draw(ctx, canvas, view, state, me, at, this.cssScale, timestamp, 1, obstacles)
                 }

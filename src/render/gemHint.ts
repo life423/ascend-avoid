@@ -114,14 +114,19 @@ export class CritterHint {
 const PREY_KEY = 'ascend.preyHint.v1'
 /** How far from your edge someone you could swallow is worth pointing at */
 const PREY_SIGHT = 450
+/** After a quiet spell it looks this far instead */
+const PREY_QUIET_SIGHT = 750
 
 /**
  * Once you've outgrown somebody nearby, say so: point at the nearest creature you're wide enough to
- * swallow. It retires for good on this device after your first few catches. Display only, and the same canCatch rule as the server's.
+ * swallow. After your first few catches on this device it only speaks up when nothing has happened to you for a while,
+ * and then looks further. Display only, and the same canCatch rule as the server's.
  */
 export class PreyHint {
     static readonly CATCHES = 3
+    static readonly QUIET_MS = 8000
     private caught = 0
+    private lastAction = 0
 
     constructor(storage: Pick<Storage, 'getItem'> | null = safeStorage()) {
         try { this.caught = Number(storage?.getItem(PREY_KEY)) || 0 } catch { /* optional storage */ }
@@ -133,9 +138,13 @@ export class PreyHint {
         try { storage?.setItem(PREY_KEY, String(this.caught)) } catch { /* optional storage */ }
     }
 
-    pick(state: Pick<SyncedGameState, 'players'>, me: SyncedPlayer, cx: number, cy: number, touch: boolean): { text: string; target: { x: number; y: number } } | null {
-        if (this.caught >= PreyHint.CATCHES || me.mouth) return null
-        let found: { text: string; target: { x: number; y: number } } | null = null, nearest = PREY_SIGHT + me.width / 2
+    /** Something happened to you: a hit, a catch, a knockout */
+    noteAction(now: number): void { this.lastAction = now }
+
+    pick(state: Pick<SyncedGameState, 'players'>, me: SyncedPlayer, cx: number, cy: number, touch: boolean, now: number): { text: string; target: { x: number; y: number } } | null {
+        const quiet = now - this.lastAction > PreyHint.QUIET_MS
+        if (me.mouth || this.caught >= PreyHint.CATCHES && !quiet) return null
+        let found: { text: string; target: { x: number; y: number } } | null = null, nearest = (quiet ? PREY_QUIET_SIGHT : PREY_SIGHT) + me.width / 2
         state.players.forEach(other => {
             if (other === me || other.state !== 'alive' || other.capturedBy || other.flying || other.spawnProtected || !canCatch(me.width, other.width)) return
             const x = other.x + other.width / 2, y = other.y + other.height / 2, d = Math.hypot(x - cx, y - cy)
