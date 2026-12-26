@@ -333,6 +333,9 @@ class PlayerSchema extends Schema {
   }
 
   /** Protection ends the moment you shove someone */
+  /** When spawn protection runs out (ms, server clock) */
+  get protectionEndsAt(): number { return this.protectedUntil; }
+
   dropProtection(): void {
     if (this.spawnProtected) this.spawnProtected = false;
   }

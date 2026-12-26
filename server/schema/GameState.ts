@@ -41,6 +41,7 @@ import { allWeapons } from '../game/weaponKit.js';
 import { arenaClearance, constrainArenaPoint } from '../game/arenaBoundary.js';
 import { dropRelic, relicReservesHazard, updateRelic } from '../systems/relic.js';
 import { preservesGiantRoutes } from '../game/giantRoutes.js';
+import { holdForResults, updateRounds } from '../systems/rounds.js';
 
 const { WORLD, GEMS, PLAYER_STATE, PUSH, BOTS, SHIFT, TRAFFIC, BALLS, COMETS, BOMBS, CRITTERS, TURBINE, SURGE } = GAME_CONSTANTS;
 // The established-room boundary used in the newcomer pacing playtest.
@@ -49,8 +50,9 @@ const ESTABLISHED_ARENA_MS = 5 * 60_000;
  * The online world: one big open arena that never stops. Players drop in the moment they join,
  * grab gems, shove each other and dodge traffic crossing the map in every direction. A hit
  * sprays out half your gems; with none left you're knocked out, back two seconds later somewhere
- * safe and protected for a moment. There are no rounds, nobody waits, and
- * bots fill in when it's quiet.
+ * safe and protected for a moment. Nobody waits to join, and bots fill in when it's quiet.
+ * The public arena plays short rounds on the clock (see systems/rounds): the most gems at the
+ * buzzer wins, then everyone starts over together.
  */
 class GameState extends Schema {
   gustWaves = new MapSchema<GustWaveSchema>();
@@ -104,6 +106,14 @@ class GameState extends Schema {
   relic = new RelicSchema();
   relicComet = new RelicCometSchema();
   weaponsOn: boolean = PINWHEEL.ENABLED;
+  /** Rounds (see systems/rounds): whether this world plays them, which one, and "playing" or "results" */
+  roundsOn = false;
+  roundNumber = 0;
+  roundPhase = 'playing';
+  /** World time (ms) when this round ends, or, during results, when the next one's play begins */
+  roundEndsAt = 0;
+  /** Server-only: during results, when the round after the pause ends */
+  nextRoundEndsAt = 0;
   /** Shared release clock for new/replacement component sets; never an actor-specific cooldown. */
   nextWeaponPartsAt = 0;
 
@@ -252,6 +262,8 @@ class GameState extends Schema {
     if (this.practice.enabled && this.practice.lesson === 'asteroid' && this.practice.phase === 'ready') return;
     if (this.cores.length) this.cores.clear();
     this.players.forEach((player) => player.markTick());
+    updateRounds(this, now);
+    const holding = holdForResults(this, now);
     updateShift(this, deltaTime, now);
     updateBlackHoles(this);
     updateSurges(this, deltaTime, now);
@@ -274,7 +286,8 @@ class GameState extends Schema {
 
     syncInjuryState(this);
 
-    updateBots(this, now);
+    // Bots wait out the results pause exactly as people do
+    if (!holding) updateBots(this, now);
 
     // Rim locations and the floor are fixed for the whole movement pass.
     const rims = this.blackHoles.filter(h => this.isFloorAt(h.x, h.y));
@@ -285,6 +298,8 @@ class GameState extends Schema {
         if (now >= player.respawnAt && now >= (this.spawnRetries.get(player.sessionId) ?? 0)) this.spawn(player, now);
         return;
       }
+      // The results pause: every creature stands still where the new round placed it, collecting nothing
+      if (holding) return;
       const fromX = player.x;
       const fromY = player.y;
       player.updateMovement(this.worldWidth, this.worldHeight, now, deltaTime);
@@ -660,6 +675,8 @@ class GameState extends Schema {
     this.spawnWaitSince.delete(player.sessionId);
     this.openingSpawns.delete(player.sessionId);
     player.spawnAt(spot.x, spot.y, now);
+    // Anyone placed during the results pause (a new round, a late spawn or a new arrival) stays protected until play resumes
+    if (this.roundsOn && this.roundPhase === 'results') player.protectFor(Math.max(0, this.roundEndsAt - this.time) + WORLD.SPAWN_PROTECTION_MS, now);
     return true;
   }
 
@@ -703,5 +720,9 @@ type(PracticeSchema)(GameState.prototype, "practice");
 type({ map: GustWaveSchema })(GameState.prototype, "gustWaves");
 type(RelicSchema)(GameState.prototype, "relic");
 type(RelicCometSchema)(GameState.prototype, "relicComet");
+type("boolean")(GameState.prototype, "roundsOn");
+type("number")(GameState.prototype, "roundNumber");
+type("string")(GameState.prototype, "roundPhase");
+type("number")(GameState.prototype, "roundEndsAt");
 
 export { GameState };

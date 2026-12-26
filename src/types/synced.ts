@@ -113,6 +113,10 @@ export interface SyncedGameState {
     gustWaves: SyncedMap<SyncedGustWave>
     relic: SyncedRelic
     relicComet: SyncedRelicComet
+    roundsOn: boolean
+    roundNumber: number
+    roundPhase: string
+    roundEndsAt: number
 }
 
 /** GemSchema, as synced to the browser */

@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { clockText, ordinal, resultLines } from '../src/ui/roundText';
+
+assert.equal(clockText(245_000), '4:05');
+assert.equal(clockText(9_200), '0:10', 'whole seconds round up, so 0:00 shows only at the buzzer');
+assert.equal(clockText(-50), '0:00');
+assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal),
+  ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st', '111th']);
+
+const standings = [
+  { id: 'a', name: 'Nova', gems: 1234 },
+  { id: 'b', name: 'Pip', gems: 400 },
+  { id: 'c', name: 'Zed', gems: 0 },
+  { id: 'me', name: 'Andy', gems: 0 },
+];
+{
+  const lines = resultLines({ round: 3, nextAt: 1, standings }, 'me');
+  assert.equal(lines.heading, 'Round 3 over');
+  assert.equal(lines.winner, 'Nova wins!');
+  assert.match(lines.winnerGems, /gems$/);
+  assert.equal(lines.places.length, 1, 'nobody with zero gems is put on the podium');
+  assert.equal(lines.places[0].place, '2nd');
+  assert.equal(lines.you, 'You finished 4th of 4 with 0 gems');
+}
+{
+  const lines = resultLines({ round: 3, nextAt: 1, standings }, 'a');
+  assert.equal(lines.winner, 'You win!');
+  assert.equal(lines.you, '', 'the winner needs no extra line');
+}
+assert.equal(resultLines({ round: 3, nextAt: 1, standings }, 'b').places[0].name, 'You');
+assert.equal(resultLines({ round: 2, nextAt: 1, standings: [{ id: 'x', name: 'X', gems: 0 }] }, 'x').winner, 'No winner this time');
+assert.equal(resultLines(null, 'x').heading, 'New round', 'joining during the pause still explains what is happening');
+console.log('round results: ok');

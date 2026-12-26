@@ -1,7 +1,7 @@
 /** Brief controls shared by Help surfaces. */
 import { EXHALE } from '../../server/constants/gameConstants';
 export const GAME_RULES = `
-<p>Gather gems to grow. Launch smaller rivals at opponents to knock gems loose.</p>
+<p>Gather gems to grow. Launch smaller rivals at opponents to knock gems loose. Rounds last 5 minutes: whoever holds the most gems at the buzzer wins, then everyone starts again.</p>
 <h4>Move &amp; aim</h4>
 <p>Use <kbd>WASD</kbd>, arrows or the mouse. Move and aim with the left stick. Tap or hold on the right to act.</p>
 <h4>Capture &amp; fire</h4>
