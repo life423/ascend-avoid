@@ -106,7 +106,7 @@ function preferOpeningCandidate(state: GameState, player: PlayerSchema, safest: 
 }
 
 /** How far a landing with a loaded critter may be from somebody bigger to shoot at: on a phone's screen, but no closer than the clearance allows. */
-const SHOT = { RANGE: 640, CROWD: 2, NEAREST: 200, TRIES: 2 } as const;
+const SHOT = { RANGE: 640, CROWD: 2, NEAREST: 200, SPREAD: 160, SWAY: .5, TRIES: 3, IN_VIEW: 230 } as const;
 
 /**
  * Everyone lands holding a critter, so among the spots with full clearance take the one with the best shot
@@ -119,12 +119,12 @@ function shootingCandidate(state: GameState, player: PlayerSchema, candidates: C
     if (candidate.score < clearance) break; // sorted, safest first
     let shot = 0, near = 0;
     for (const other of others) {
-      const d = Math.hypot(other.x + other.width / 2 - candidate.x - player.width / 2, other.y + other.height / 2 - candidate.y - player.width / 2);
+      const dx = other.x + other.width / 2 - candidate.x - player.width / 2, dy = other.y + other.height / 2 - candidate.y - player.width / 2, d = Math.hypot(dx, dy);
       if (d - other.width / 2 > SHOT.RANGE) continue;
       const bigger = other.width > player.width;
       if (bigger) near++;
       // Somebody your own size is a target too, just not the first choice, and neither is someone still protected
-      shot = Math.max(shot, other.width / d * (bigger ? 3 : 1) * (other.spawnProtected ? .5 : 1));
+      shot = Math.max(shot, other.width / d * (bigger ? 3 : 1) * (Math.max(Math.abs(dx), Math.abs(dy)) - other.width / 2 < SHOT.IN_VIEW ? 3 : 1) * (other.spawnProtected ? .5 : 1));
     }
     if (near > SHOT.CROWD || shot <= score || !hasEscapeRoutes(state, player, candidate.x, candidate.y)) continue;
     best = candidate; score = shot;
@@ -158,7 +158,8 @@ export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpenin
   if (state.loadedLandings) for (const other of state.players.values()) {
     if (other === player || other.state !== PLAYER_STATE.ALIVE || other.capturedBy || other.flying) continue;
     for (let i = 0; i < SHOT.TRIES; i++) {
-      const angle = Math.random() * Math.PI * 2, near = Math.max(WORLD.SPAWN_CLEARANCE * 2 + 5, other.width / 2 + SHOT.NEAREST), far = other.width / 2 + SHOT.RANGE;
+      // On a diagonal, somebody shows on a tall phone and a wide desktop screen alike
+      const angle = (Math.floor(Math.random() * 4) + .5) * Math.PI / 2 + (Math.random() - .5) * SHOT.SWAY, near = Math.max(WORLD.SPAWN_CLEARANCE * (canCatch(other.width, size) ? 2 : 1) + 5, other.width / 2 + SHOT.NEAREST), far = near + SHOT.SPREAD;
       const d = near + Math.random() * (far - near);
       const x = other.x + other.width / 2 + Math.cos(angle) * d - size / 2, y = other.y + other.height / 2 + Math.sin(angle) * d - size / 2;
       if (x >= mx && y >= my && x <= state.worldWidth - size - mx && y <= state.worldHeight - size - my) add(x, y);

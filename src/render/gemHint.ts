@@ -93,11 +93,13 @@ export class CritterHint {
         let target: { x: number; y: number } | null = null, nearest = Infinity
         if (me.mouth === 'critter') {
             state.players.forEach(other => {
-                if (other.state !== 'alive' || other.capturedBy || other.flying || other.spawnProtected || other.width <= me.width) return
+                if (other.state !== 'alive' || other.capturedBy || other.flying || other === me) return
                 const x = other.x + other.width / 2, y = other.y + other.height / 2, d = Math.hypot(x - cx, y - cy)
-                if (d < sight && d < nearest) { nearest = d; target = { x, y } }
+                // Someone bigger who can lose gems first, otherwise anybody in sight
+                const rank = d + (other.width > me.width && !other.spawnProtected ? 0 : sight)
+                if (d < sight && rank < nearest) { nearest = rank; target = { x, y } }
             })
-            return { target, text: !target ? 'Find someone bigger to spit it at' : touch ? 'Face them and tap SPIT!' : 'Face them and tap Space to spit!' }
+            return { target, text: !target ? 'Find someone to spit it at' : touch ? 'Face them and tap SPIT!' : 'Face them and tap Space to spit!' }
         }
         for (const critter of state.critters ?? []) {
             if (critter.flying || critter.x < 0 || critter.y < 0) continue

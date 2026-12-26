@@ -7,6 +7,7 @@ import { allWeapons, orbitalPosition, weaponProfile } from '../game/weaponKit.js
 import { GAME_CONSTANTS, INHALE, SHOCKWAVE, WEAPON_FLEET, WORLD } from "../constants/gameConstants.js";
 import { blackHoleReservesSpace } from '../game/blackHole.js';
 
+import { canCatch } from '../game/cannon.js';
 import { fitsTurbine, intakePull, turbineBodyPush } from "../game/turbine.js";
 
 const { GEMS, PLAYER_STATE, TURBINE } = GAME_CONSTANTS;
@@ -223,7 +224,9 @@ export function clearanceAt(state: GameState, cx: number, cy: number, self: Play
     if (other === self || other.state !== PLAYER_STATE.ALIVE) return;
     const distance = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy);
     // Another player 300 units away counts like traffic 150 away; the leader, like traffic 75 away
-    nearest = Math.min(nearest, other === leader ? distance / 4 : distance / 2);
+    // (where everyone lands loaded, somebody who couldn't inhale you may be close enough to be on your screen)
+    const harmless = state.loadedLandings && !canCatch(other.width, self.width);
+    nearest = Math.min(nearest, harmless ? distance : other === leader ? distance / 4 : distance / 2);
     nearest = Math.min(nearest, distance - (other.width + self.width) / 2);
     if (other.flying) nearest = Math.min(nearest, distanceToSegment(cx, cy, other.x + other.width / 2, other.y + other.height / 2,
       other.x + other.width / 2 + other.flightVx, other.y + other.height / 2 + other.flightVy) - (other.width + self.width) / 2);

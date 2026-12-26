@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { HudBackingFade, clearTextSpot, textSpots, hudFocus, hudObstruction, hudTextAlpha } from '../src/render/hudReadability.ts';
+import { HudBackingFade, clearTextSpot, textSpots, hudFocus, hudObstruction, hudTextAlpha, paintOrder } from '../src/render/hudReadability.ts';
 import { GemStreak, livePickups, pickupLabels } from '../src/render/pickupReadability.ts';
 import { collectorOf, slurpPose, SLURP_MS } from '../src/render/gemCollect.ts';
 
@@ -84,5 +84,6 @@ const slurp = { x: 40, y: 0, radius: 8, color: '#fff', target: 'a', at: 0 };
 const startPose = slurpPose(slurp, { x: 0, y: 0 }, 0), endPose = slurpPose(slurp, { x: 0, y: 0 }, SLURP_MS * .95);
 assert(startPose && endPose && endPose.x < 5 && endPose.radius < slurp.radius, 'the gem is pulled into the centre and shrinks');
 assert.equal(slurpPose(slurp, { x: 0, y: 0 }, SLURP_MS), null, 'and is gone once it arrives');
+assert.deepEqual(paintOrder(new Map([['me', { width: 20 }], ['small', { width: 15 }], ['giant', { width: 200 }]]), 'me').map(([id]) => id), ['giant', 'small', 'me'], 'giants go underneath, you on top')
 console.log('Gem pickup juice: streak counter, pop, milestones and slurp targeting passed.');
 console.log('HUD readability: projected face/airflow, pixel-ratio parity, continuous overlap/grace, score retention, pickup totals/expiry, giant text/crown spacing and reduced motion passed.');
