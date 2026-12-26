@@ -163,6 +163,9 @@ function hit(state: GameState, critter: CritterSchema, target: PlayerSchema, now
     target.setGems(target.gems - lost, state.worldWidth, state.worldHeight);
     sprayGems(state, tx, ty, lost, now, target.sessionId);
   }
+  // A good shot always pays a little, even at someone with nothing to lose yet
+  const bonus = lost === 0 && state.loadedLandings ? CRITTERS.HIT_MIN : 0;
+  if (bonus > 0) sprayGems(state, tx, ty, bonus, now, target.sessionId);
   const speed = Math.hypot(critter.vx, critter.vy) || 1;
   target.pushWithControl(critter.vx / speed, critter.vy / speed, 160);
   const thrower = state.players.get(by);
@@ -171,8 +174,8 @@ function hit(state: GameState, critter: CritterSchema, target: PlayerSchema, now
     // Good aim beats size: a much bigger creature is dazed, and lets go of anyone it's holding
     if (target.width >= thrower.width * CRITTERS.DAZE_RATIO && now >= target.stunImmuneUntil) target.stun(now, CRITTERS.DAZE_MS);
   }
-  state.onEvent?.("impact", { x: Math.round(tx), y: Math.round(ty), size: Math.round(target.width), kind: "critter", byId: by, targetId: target.sessionId, gems: lost });
-  state.onEvent?.("critterHit", { id: by, targetId: target.sessionId, gems: lost });
+  state.onEvent?.("impact", { x: Math.round(tx), y: Math.round(ty), size: Math.round(target.width), kind: "critter", byId: by, targetId: target.sessionId, gems: lost, bonus });
+  state.onEvent?.("critterHit", { id: by, targetId: target.sessionId, gems: lost, bonus });
   critter.vanish(state.time + CRITTERS.RESPAWN_MS);
 }
 

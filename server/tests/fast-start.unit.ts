@@ -77,6 +77,15 @@ for (const bot of [false, true]) {
   quick.spit(q, 1, 0, NOW + 3000); assert(q.protectionEndsAt <= NOW + WORLD.SPAWN_PROTECTION_MS, 'later critters add nothing');
 }
 
+// Hitting somebody who just landed takes nothing from them, but still pays the shooter a little
+{
+  const s = arena(); s.critters.clear();
+  const target = s.addPlayer('t', 'T', NOW); target.setGems(40, W, W); target.placeAt(2300, 2000); s.gems.clear();
+  const critter = new CritterSchema(2275, 2000 + target.height / 2); critter.launch(2275, 2000 + target.height / 2, 1, 0, 'someone', s.time); s.critters.push(critter);
+  updateCritters(s, NOW, 1 / 30);
+  assert.equal(target.gems, 40); assert.equal([...s.gems.values()].reduce((sum, gem) => sum + gem.value, 0), CRITTERS.HIT_MIN);
+}
+
 // The public arena is smaller, and everything in it, bots included, stays inside
 {
   const size = WORLD.PUBLIC_SIZE, s = new GameState(undefined, size); enableCritters(s);
