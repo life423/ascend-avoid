@@ -1,4 +1,5 @@
 import { BLACK_HOLE } from '../../server/constants/gameConstants';
+import { drawHoleEyes, drawHoleMaw } from './blackHoleArt';
 
 type HolePhase = 'warning' | 'active' | 'closing' | 'dormant';
 export interface BlackHoleVisualSource {
@@ -15,8 +16,8 @@ export interface BlackHoleLook {
 
 /** A shared symbol language: dark singularity, violet live rim, gold phase clock. */
 export const BLACK_HOLE_STYLE = {
-  core: '#02030c',
-  edge: '#07121e',
+  core: '#0a0416',
+  edge: '#12081f',
   live: '#d6b8ff',
   orbit: '#b58ce7',
   warning: '#ffd166',
@@ -32,7 +33,7 @@ export function blackHoleLook(hole: BlackHoleVisualSource, now: number): BlackHo
   return { phase, lethal: phase === 'active' || phase === 'closing', progress };
 }
 
-/** The orbit follows size without changing the actual core or physical soft-rim radius. */
+/** The clock ring follows size without changing the actual core or physical soft-rim radius. */
 export const blackHoleRingRadius = (radius: number): number => radius + BLACK_HOLE.RING_RADIUS - BLACK_HOLE.CORE_RADIUS;
 const TAU = Math.PI * 2;
 
@@ -48,29 +49,34 @@ function brokenRing(ctx: CanvasRenderingContext2D, radius: number, color: string
   }
 }
 
-/** Pure circular paths: no blur, gradients, tilted ellipses, or per-frame cache surfaces. */
+/**
+ * A hungry critter whose open mouth is the hole itself. The art comes from a baked sprite; the lethal
+ * core, its rim and the phase clock stay as exact circles drawn live, with no blur or gradients.
+ */
 export function drawBlackHoleWorld(ctx: CanvasRenderingContext2D, hole: BlackHoleVisualSource, look: BlackHoleLook,
   timestamp: number, pixel: number, reducedMotion: boolean): void {
   if (look.phase === 'dormant') return;
   const radius = hole.radius, orbit = blackHoleRingRadius(radius), stroke = Math.max(2.5, pixel * 1.1);
-  const rotation = reducedMotion ? -.6 : timestamp / 16000 - .6;
+  const rotation = reducedMotion ? -.6 : timestamp / 5000 - .6;
   ctx.save(); ctx.lineCap = 'round';
   if (look.lethal) {
     ctx.fillStyle = BLACK_HOLE_STYLE.core;
     ctx.beginPath(); ctx.arc(0, 0, radius, 0, TAU); ctx.fill();
+    drawHoleMaw(ctx, radius, true, rotation);
     // The full lethal core stays visible throughout closing; only the phase clock retires.
-    ring(ctx, radius, BLACK_HOLE_STYLE.edge, stroke * 2.5);
+    ring(ctx, radius, BLACK_HOLE_STYLE.edge, stroke * 2.2);
     ring(ctx, radius, BLACK_HOLE_STYLE.live, stroke);
-    ring(ctx, radius + BLACK_HOLE.RIM_CLEARANCE, 'rgba(182, 143, 234, .27)', Math.max(2, pixel * .8));
-    brokenRing(ctx, orbit, BLACK_HOLE_STYLE.orbit, Math.max(2, pixel * .8), rotation);
+    drawHoleEyes(ctx, radius, look.phase === 'closing' ? 'drowsy' : 'open');
   } else {
-    // A forming location is hollow, so warning artwork cannot read as a live core.
+    // A forming location is hollow and fast asleep, so warning artwork cannot read as a live core.
+    drawHoleMaw(ctx, radius, false, -.6);
     ctx.setLineDash([Math.max(5, radius * .11), Math.max(5, radius * .10)]);
     ring(ctx, radius, BLACK_HOLE_STYLE.edge, stroke * 2.5);
     ring(ctx, radius, BLACK_HOLE_STYLE.warning, stroke);
     ctx.setLineDash([]);
-    brokenRing(ctx, orbit, 'rgba(255, 209, 102, .34)', Math.max(2, pixel * .8), -.6);
+    drawHoleEyes(ctx, radius, 'asleep');
   }
+  // Only the countdown uses the outer ring, so a ring always means the hole is about to change.
   if (look.phase === 'warning' || look.phase === 'closing') {
     const remaining = look.phase === 'closing' ? 1 - look.progress : look.progress;
     if (remaining > .001) ring(ctx, orbit, BLACK_HOLE_STYLE.warning, Math.max(3.5, pixel * 1.25), -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
