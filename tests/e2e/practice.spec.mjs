@@ -134,7 +134,7 @@ test('skip leaves unfinished, every lesson is unlocked, replay and exit start a 
   })).toBe(true);
   await page.reload();
   await expect(joinScreen(page).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  await expect(joinScreen(page).getByRole('button', { name: 'How to play', exact: true })).toHaveCount(0);
+  await expect(joinScreen(page).getByRole('button', { name: 'How to play', exact: true })).toBeVisible();
 });
 
 test('picker and instructions fit viewport, keep focus and cancel held input on blur', async ({ page }) => {
@@ -180,7 +180,7 @@ test('first visit can play immediately and the tutorial stays reachable from the
   });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ascend.practice.v2')).status)).toBe('skipped');
   await page.reload();
-  await expect(join.getByRole('button', { name: 'How to play', exact: true })).toHaveCount(0);
+  await expect(join.getByRole('button', { name: 'How to play', exact: true })).toBeVisible();
   await join.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForFunction(() => !!window.game?.currentGameMode?.multiplayerManager?.getLocalPlayer());
   await page.evaluate(() => window.drawerUI.open()); await page.getByRole('button', { name: 'Practice / Tutorials', exact: true }).click();

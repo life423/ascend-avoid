@@ -30,4 +30,4 @@ export const MOVING_SHOT = { halfSpan: 170, distance: 320, pace: .42, retryPace:
 export const BLACK_HOLE_LESSON = { x: 1080, y: PRACTICE_ARENA.y, height: 2000, rewardMs: 2400 } as const;
 export const DEFENSE_LESSON = { width: 4200, height: 4200, learnerX: 900, injuredGap: 600, pursuitMs: 250 } as const;
 
-export const ASTEROID_LESSON = { width: 4200, height: 4200, gems: 33_000, x: 900, y: 1000, relicX: 1800, relicY: 1000, relayX: 2600, relayY: 2500, targetX: 1300, targetY: 2700, targetGems: 10_000 } as const;
+export const ASTEROID_LESSON = { width: 4200, height: 4200, gems: 33_000, x: 900, y: 1000, relicX: 1800, relicY: 1000, relayX: 2600, relayY: 2500, targetGap: 130, targetGems: 2_500 } as const;

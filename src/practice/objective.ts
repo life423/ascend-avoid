@@ -42,22 +42,29 @@ export function drawPracticeObjective(ctx: CanvasRenderingContext2D, state: Sync
   const active = goal.phase === 'waiting' || goal.phase === 'resolving';
   ctx.save();
   if (goal.phase !== 'success') {
-    const dashes = Math.max(8, Math.round(TAU * radius / (15 * px))), step = TAU * radius / dashes;
-    ctx.save(); ctx.translate(x, y); if (!still) ctx.rotate(timestamp / 2600); ctx.lineCap = 'round';
-    ctx.setLineDash([step * .45, step * .55]); ctx.beginPath(); ctx.arc(0, 0, radius, 0, TAU);
+    // A creature's name sits on top of it, so the ring opens there instead of striking through it.
+    const opening = target ? Math.min(1, 30 * px / radius) : 0, length = (TAU - 2 * opening) * radius;
+    const step = length / Math.max(8, Math.round(length / (15 * px)));
+    ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
+    ctx.setLineDash([step * .45, step * .55]); ctx.lineDashOffset = still ? 0 : -timestamp / 2600 * radius;
+    ctx.beginPath(); ctx.arc(0, 0, radius, -Math.PI / 2 + opening, Math.PI * 1.5 - opening);
     ctx.strokeStyle = INK; ctx.lineWidth = 6.5 * px; ctx.stroke();
     ctx.strokeStyle = color; ctx.lineWidth = 3.5 * px; ctx.stroke(); ctx.restore();
     if (!chased && kind !== 'relay') {
       const bounce = still ? 0 : Math.abs(Math.sin(timestamp / 260)) * 8 * px;
       // Leave room for the name, crown and gems above a creature.
-      chevron(ctx, x, y - radius - (target ? 56 : 14) * px - bounce, Math.PI / 2, 9 * px, color);
+      chevron(ctx, x, y - radius - (target ? 56 : kind === 'relic' ? 30 : 14) * px - bounce, Math.PI / 2, 9 * px, color);
     }
   }
   if (active && me?.state === 'alive') {
     const mx = me.x + me.width / 2, my = me.y + me.height / 2, march = still ? .2 : timestamp / 900 % 1;
     const start = me.width / 2 + 20 * px, angle = Math.atan2(y - my, x - mx), reach = Math.hypot(x - mx, y - my) - radius - 8 * px;
     if (chased) trail(ctx, mx, my, 0, start, start + 100 * px, px, SAFE, march);
-    else if (goal.stage === 'grow' || goal.stage === 'collect' || goal.stage === 'finish' && goal.cue !== 'close') trail(ctx, mx, my, angle, start, reach, px, GOLD, march);
+    else if (kind === 'relay') {
+      // The ring starts off screen, so point the way from the relic itself in marks too big to miss.
+      const { x: rx, y: ry } = state.relic, from = RELIC.RADIUS + 26 * px;
+      trail(ctx, rx, ry, Math.atan2(y - ry, x - rx), from, Math.hypot(x - rx, y - ry) - radius, px * 1.6, GOLD, march);
+    } else if (goal.stage === 'grow' || goal.stage === 'collect' || goal.stage === 'finish' && goal.cue !== 'close') trail(ctx, mx, my, angle, start, reach, px, GOLD, march);
     else if (me.mouth) {
       // The same promise as the cannon's guide: this is where it flies if you let go now.
       ctx.setLineDash([1, 11 * px]); ctx.lineCap = 'round'; ctx.beginPath();

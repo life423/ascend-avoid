@@ -44,6 +44,7 @@ export class PracticeController {
   private growGoal = 0;
   private lastActivity = 0;
   private readingAt = 0;
+  private unhurriedAt = 0;
   private asteroidCheckpoints = new Map<'tow' | 'strike', AsteroidCheckpoint>();
   constructor(readonly state: GameState) {}
   private get view() { return this.state.practice; }
@@ -319,7 +320,10 @@ export class PracticeController {
       else if (stage === 'tow') this.objective('relay', '', relic.relayX, relic.relayY);
       else {
         relic.phase = 'waiting'; relic.availableAt = 2_147_483_647;
-        const target = this.npc('asteroid-target', ASTEROID_LESSON.targetGems, ASTEROID_LESSON.targetX, ASTEROID_LESSON.targetY);
+        // Close enough that the impact is always on screen; your own asteroid can't hurt you.
+        const target = this.npc('asteroid-target', ASTEROID_LESSON.targetGems, 0, 0), x = p.x + p.width / 2, y = p.y + p.height / 2;
+        const gap = (p.width + target.width) / 2 + ASTEROID_LESSON.targetGap, up = y > this.state.worldHeight / 2 ? -1 : 1;
+        target.placeAt(x - target.width / 2, y + up * gap - target.height / 2); target.facing = Math.PI / 2;
         target.name = 'Asteroid target'; this.targetId = target.sessionId; this.objective('player', this.targetId);
       }
       if (!this.readied.has('asteroid/' + stage)) { this.waitForReading(now); return; }
@@ -433,7 +437,8 @@ export class PracticeController {
     if (this.connected && (this.view.phase === 'ready' || this.readingAt > 0 && !!this.learner?.gulping && ['success', 'complete'].includes(this.view.phase))) {
       this.preserveReadingTime(now);
     }
-    if (!this.connected || !this.learner || !this.acting) return;
+    if (!this.connected || !this.learner || !this.acting) { this.unhurriedAt = 0; return; }
+    this.takeYourTime(now);
     if (this.view.lesson === 'combat' && this.view.stage === 'lead') {
       const rival = this.state.players.get(this.targetId);
       if (!rival || rival.state !== 'alive') return;
@@ -557,6 +562,17 @@ export class PracticeController {
       } else if (this.state.time >= this.injuryEndsAt && !injuryVulnerable(this.state, p) && moved >= 180) this.success(now, 'All healed! You can inhale again.');
     }
     if (this.view.phase === 'success' && this.immediateStep) this.advanceSuccess(now);
+  }
+  /** A lesson never runs out while someone is still working out what to press: loaded shots and the relic wait. */
+  private takeYourTime(now: number): void {
+    const elapsed = this.unhurriedAt ? Math.max(0, now - this.unhurriedAt) : 0, p = this.learner, relic = this.state.relic;
+    this.unhurriedAt = now;
+    // The countdown still runs, as it does in the arena, but it refills instead of spitting the shot out.
+    const held = p?.gulping && !this.shotStarted ? this.state.players.get(p.gulping) : undefined;
+    if (p && held && p.gulpEndsAt - this.state.time < 1200) p.gulpEndsAt = this.state.time + held.captureHoldMs;
+    if (this.view.lesson !== 'asteroid') return;
+    if (relic.phase === 'available') relic.expiresAt += elapsed;
+    else if (relic.phase === 'towed') relic.towEndsAt += elapsed;
   }
   /** Inhaling at empty space looks broken to a newcomer, so say which way to turn. */
   private coachInhale(p: PlayerSchema): void {

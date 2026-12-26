@@ -90,7 +90,7 @@ function setup(lesson: PracticeLesson) {
   const gems = p.gems, width = p.width, attempt = s.practice.attempt;
   assert(width >= RELIC.MIN_WIDTH && !p.relicCometReady, 'private asteroid practice starts large but requires earning the charge');
   assert.equal(s.practice.stage, 'hook'); assert.equal(s.practice.total, 3); assert.equal(s.players.size, 1, 'the strike rival is not present during the haul');
-  assert.deepEqual(fireRelicComet(s, p, ASTEROID_LESSON.targetX, ASTEROID_LESSON.targetY), { ok: false, reason: 'not-ready' });
+  assert.deepEqual(fireRelicComet(s, p, 1300, 2700), { ok: false, reason: 'not-ready' });
   const relicStart = { x: s.relic.x, y: s.relic.y }, unclaimed = s.relic.expiresAt - s.time;
   for (let i = 0; i < 700; i++) step();
   assert.equal(s.practice.phase, 'ready'); assert.equal(p.gems, gems); assert.equal(p.width, width); assert(!p.relicCometReady);
@@ -109,7 +109,7 @@ function setup(lesson: PracticeLesson) {
   for (let i = 0; i < 8; i++) { p.startInhale(now()); p.aimAt(Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)); for (let j = 0; j < 15; j++) step(); }
   p.stopInhale(now());
   assert.deepEqual({ charged: p.relicCometReady, phase: s.relic.phase, stage: s.practice.stage }, { charged: false, phase: 'towed', stage: 'tow' }, 'standing and turning at pickup cannot substitute for crossing the map');
-  assert.deepEqual(fireRelicComet(s, p, ASTEROID_LESSON.targetX, ASTEROID_LESSON.targetY), { ok: false, reason: 'not-ready' });
+  assert.deepEqual(fireRelicComet(s, p, 1300, 2700), { ok: false, reason: 'not-ready' });
   play(() => s.practice.stage === 'strike');
   assert.equal(s.practice.phase, 'ready'); assert.equal(s.practice.passed, 2); assert(p.relicCometReady, 'only actual shared delivery earns the strike');
   assert(Math.hypot(s.relic.x - relicStart.x, s.relic.y - relicStart.y) > 1500, 'normal steering physically hauled the relic across the map');
@@ -137,7 +137,8 @@ function setup(lesson: PracticeLesson) {
   play(() => s.practice.stage === 'tow'); c.ready(s.practice.attempt, now());
   const checkpoint = { x: p.x, y: p.y }, attempt = s.practice.attempt;
   p.steer(1, 0); for (let i = 0; i < 30; i++) step();
-  s.relic.towEndsAt = s.time;
+  assert(s.relic.towEndsAt - s.time > RELIC.CARRIER_TOW_MS - 100, 'a learner finding the way is never timed out');
+  s.relic.towEndsAt = s.time - 1000;
   until(() => s.practice.attempt > attempt);
   assert.equal(s.practice.stage, 'tow'); assert.equal(s.practice.passed, 1); assert.equal(s.relic.phase, 'towed'); assert.equal(s.relic.carrierId, p.sessionId);
   assert.deepEqual({ x: p.x, y: p.y }, checkpoint, 'tow expiry restores the earned hook checkpoint, not the beginning or a launch charge');
@@ -154,6 +155,15 @@ function setup(lesson: PracticeLesson) {
   until(() => s.practice.attempt > attempt);
   assert.equal(s.practice.stage, 'tow'); assert.equal(s.practice.passed, 1); assert.equal(s.relic.phase, 'towed');
   assert(!p.relicCometReady && !p.breathingBlocked, 'a dropped tow restores only its earned hook checkpoint and healthy learner');
+}
+{
+  const { s, p, c, step, play, now } = setup('combat');
+  c.ready(s.practice.attempt, now()); step();
+  const attempt = s.practice.attempt, ammo = p.gulping;
+  for (let i = 0; i < 900; i++) step();
+  assert.equal(p.gulping, ammo, 'a loaded shot waits while the learner works out how to aim');
+  assert.equal(s.practice.attempt, attempt); assert.equal(s.practice.failures, 0);
+  play(() => s.practice.stage === 'lead');
 }
 for (const lesson of PRACTICE_LESSONS) {
   const { s, p, c, play, events, now } = setup(lesson);
@@ -178,7 +188,7 @@ for (const lesson of PRACTICE_LESSONS) {
   c.select(lesson, true, now()); assert.equal(s.practice.passed, 0, 'replay starts cleanly');
 }
 {
-  const { s, p, c, step, until, now } = setup('combat');
+  const { s, p, c, step, now } = setup('combat');
   const ammo = p.gulping, budget = p.gulpEndsAt - s.time, gems = p.gems, attempt = s.practice.attempt;
   assert.equal(s.practice.phase, 'ready');
   for (let i = 0; i < 700; i++) step();
@@ -188,10 +198,8 @@ for (const lesson of PRACTICE_LESSONS) {
   assert(Math.abs(p.gulpEndsAt - s.time - budget) <= 1, 'reading preserves the actual captive and its remaining budget');
   c.ready(attempt - 1, now()); assert.equal(s.practice.phase, 'ready');
   c.ready(attempt, now()); assert.equal(s.practice.phase, 'waiting');
-  until(() => s.practice.attempt > attempt);
-  assert.equal(s.practice.stage, 'shatter'); assert.equal(s.practice.passed, 0);
-  assert.equal(s.practice.failures, 1, 'the ordinary hold deadline resumes after Ready');
-  assert.equal(s.practice.phase, 'waiting', 'an immediate retry does not require rereading');
+  for (let i = 0; i < 700; i++) step();
+  assert.equal(p.gulping, ammo, 'after Ready the shot still waits for the learner'); assert.equal(s.practice.failures, 0);
 }
 {
   const { s, p, play, events } = setup('weapon');
@@ -284,6 +292,7 @@ for (const lesson of PRACTICE_LESSONS) {
   assert.equal(v.stage, 'lead', 'stale skip cannot advance a retry');
   c.observe('impact', { byId: p.sessionId, projectileId: ammo, targetId: v.targetId }, now());
   assert.equal(v.phase, 'waiting', 'an old projectile cannot award a moving hit');
+  assert(fireCaptive(s, p, now()));
   until(() => v.failures === 2 && v.phase === 'waiting');
   const slower = speedAfterSettling();
   assert(slower > 0 && slower < firstSpeed);

@@ -55,6 +55,7 @@ export class ArenaCamera {
             const right = Math.max(position.x + me.width / 2 + radius, cargo.x + cargoRadius)
             const top = Math.min(position.y + me.height / 2 - radius, cargo.y - cargoRadius)
             const bottom = Math.max(position.y + me.height / 2 + radius, cargo.y + cargoRadius)
+            const towing = state.practice.stage === 'tow' // lean toward the relay, so it comes into view sooner
             const pixels = canvas.width / Math.max(1, canvasBox.width), margin = 12 * pixels
             const controls = mode.controls?.touchBounds() ?? [], portrait = canvas.height > canvas.width
             const toolbarTop = Math.min(canvas.height - margin, ...controls.map(b => (b.top - canvasBox.top) * pixels - margin))
@@ -73,14 +74,14 @@ export class ArenaCamera {
             for (const index of [this.haulFrameArea, ...areas.map((_, i) => i).filter(i => i !== this.haulFrameArea)]) {
                 const area = areas[index]
                 // A giant's ordinary wide camera can be below the map-fill floor; frame this private pair directly.
-                const fit = Math.min((area.right - area.left) / (right - left), (area.bottom - area.top) / (bottom - top))
+                const fit = Math.min((area.right - area.left) / (right - left), (area.bottom - area.top) / (bottom - top)) * (portrait ? 1 : .68)
                 if (!(fit > 0)) continue
                 const minX = right - (area.right - canvas.width / 2) / fit, maxX = left - (area.left - canvas.width / 2) / fit
                 const minY = bottom - (area.bottom - canvas.height / 2) / fit, maxY = top - (area.top - canvas.height / 2) / fit
                 const candidate = constrainArenaView({
                     // Use all valid pan space: centering the pair can needlessly hit a rounded-map corner.
-                    x: Math.max(minX, Math.min(maxX, state.worldWidth / 2)),
-                    y: Math.max(minY, Math.min(maxY, state.worldHeight / 2)),
+                    x: Math.max(minX, Math.min(maxX, towing ? cargo.relayX : state.worldWidth / 2)),
+                    y: Math.max(minY, Math.min(maxY, towing ? cargo.relayY : state.worldHeight / 2)),
                     width: canvas.width / fit, height: canvas.height / fit, scale: fit,
                 }, state.worldWidth, state.worldHeight, subject ?? undefined)
                 fallback = candidate
