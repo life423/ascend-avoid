@@ -14,6 +14,8 @@ export function twistFor(endsAtWall: number): RoundTwist {
 /** Switch featured rounds on (public arenas), starting with the round in progress. */
 export function enableTwists(state: GameState, endsAtWall: number): void {
   state.twistsOn = true;
+  state.loadedLandings = true;
+  state.comebacks = true;
   applyTwist(state, twistFor(endsAtWall), 0);
 }
 

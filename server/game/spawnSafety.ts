@@ -105,6 +105,33 @@ function preferOpeningCandidate(state: GameState, player: PlayerSchema, safest: 
   return best;
 }
 
+/** How far a landing with a loaded critter may be from somebody bigger to shoot at: on a phone's screen, but no closer than the clearance allows. */
+const SHOT = { RANGE: 640, CROWD: 2, NEAREST: 200, TRIES: 2 } as const;
+
+/**
+ * Everyone lands holding a critter, so among the spots with full clearance take the one with the best shot
+ * at somebody bigger, passing over spots where a crowd of bigger creatures would be waiting.
+ */
+function shootingCandidate(state: GameState, player: PlayerSchema, candidates: Candidate[], clearance: number): Candidate | null {
+  const others = [...state.players.values()].filter(other => other !== player && other.state === PLAYER_STATE.ALIVE && !other.capturedBy && !other.flying);
+  let best: Candidate | null = null, score = 0;
+  for (const candidate of candidates) {
+    if (candidate.score < clearance) break; // sorted, safest first
+    let shot = 0, near = 0;
+    for (const other of others) {
+      const d = Math.hypot(other.x + other.width / 2 - candidate.x - player.width / 2, other.y + other.height / 2 - candidate.y - player.width / 2);
+      if (d - other.width / 2 > SHOT.RANGE) continue;
+      const bigger = other.width > player.width;
+      if (bigger) near++;
+      // Somebody your own size is a target too, just not the first choice, and neither is someone still protected
+      shot = Math.max(shot, other.width / d * (bigger ? 3 : 1) * (other.spawnProtected ? .5 : 1));
+    }
+    if (near > SHOT.CROWD || shot <= score || !hasEscapeRoutes(state, player, candidate.x, candidate.y)) continue;
+    best = candidate; score = shot;
+  }
+  return best;
+}
+
 export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpening = false, waitedMs = 0): {
   x: number;
   y: number;
@@ -127,6 +154,16 @@ export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpenin
   for (let row = 0; row < 5; row++)
     for (let col = 0; col < 5; col++)
       add(mx + col / 4 * (state.worldWidth - size - 2 * mx), my + row / 4 * (state.worldHeight - size - 2 * my));
+  // Landing with something to shoot: look around the others too, where there's somebody to shoot at
+  if (state.loadedLandings) for (const other of state.players.values()) {
+    if (other === player || other.state !== PLAYER_STATE.ALIVE || other.capturedBy || other.flying) continue;
+    for (let i = 0; i < SHOT.TRIES; i++) {
+      const angle = Math.random() * Math.PI * 2, near = Math.max(WORLD.SPAWN_CLEARANCE * 2 + 5, other.width / 2 + SHOT.NEAREST), far = other.width / 2 + SHOT.RANGE;
+      const d = near + Math.random() * (far - near);
+      const x = other.x + other.width / 2 + Math.cos(angle) * d - size / 2, y = other.y + other.height / 2 + Math.sin(angle) * d - size / 2;
+      if (x >= mx && y >= my && x <= state.worldWidth - size - mx && y <= state.worldHeight - size - my) add(x, y);
+    }
+  }
   // Full clearance at first; after a few crowded retries, accept a little less rather than leave someone waiting
   const clearance = WORLD.SPAWN_CLEARANCE * Math.max(SPAWN_MIN_CLEARANCE_SHARE, 1 - Math.max(0, waitedMs) / SPAWN_RELAX_MS * (1 - SPAWN_MIN_CLEARANCE_SHARE));
   const safest = () => {
@@ -145,6 +182,7 @@ export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpenin
         add(mxWide + col / 6 * (state.worldWidth - size - 2 * mxWide), myWide + row / 6 * (state.worldHeight - size - 2 * myWide));
     best = safest();
   }
-  if (best && preferOpening) best = preferOpeningCandidate(state, player, best, candidates);
+  if (best && state.loadedLandings) best = shootingCandidate(state, player, candidates, clearance) ?? best;
+  else if (best && preferOpening) best = preferOpeningCandidate(state, player, best, candidates);
   return best ? { x: best.x, y: best.y } : null;
 }

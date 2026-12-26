@@ -17,6 +17,9 @@ export const WORLD = {
   VIEW_ZOOM_MAX: 1.5, // and never zoomed out past this, so a huge creature looms like a boss on everyone's screen
   OBSTACLE_COUNT: 6, // lane traffic (comets and balls cross it at other angles); open space to fight and charge in
   RESPAWN_DELAY_MS: 2000,
+  /** Public arenas: knocked out, everyone comes back with this share of the gems they had left, up to a limit (0 turns it off) */
+  COMEBACK_SHARE: 0.5,
+  COMEBACK_MAX: 50,
   SPAWN_PROTECTION_MS: 4000,
   /** A respawn spot this far from all traffic is good enough */
   SPAWN_CLEARANCE: 220,
@@ -246,9 +249,9 @@ export const BLACK_HOLE = {
  * bots and people alike, starts over from zero gems in a fresh field after a short results pause.
  */
 export const ROUND = {
-  LENGTH_MS: 5 * 60_000,
+  LENGTH_MS: 3 * 60_000,
   /** A room that opens with less than this left of the current slot plays to the following one instead */
-  MIN_FIRST_MS: 90_000,
+  MIN_FIRST_MS: 60_000,
   /** The podium pause: nobody moves or can be hurt, and the next round's clock is already running */
   RESULTS_MS: 7_000,
   /** How many finishers the results screen names */
@@ -260,7 +263,8 @@ export const ROUND = {
  * round plays differently. Weapons and the comet relic appear only in their own rounds.
  */
 export const ROUND_TWISTS = {
-  ORDER: ['critters', 'weapons', 'gems', 'comet', 'zoom'],
+  // Weapon Workshop is ready to use but sits out: three matching parts is a lot to ask while you're still learning to survive
+  ORDER: ['critters', 'gems', 'comet', 'zoom'] as RoundTwist[],
   TEXT: {
     critters: { name: 'Critter Party', hint: 'Inhale a critter, spit it at a giant' },
     weapons: { name: 'Weapon Workshop', hint: 'Collect 3 matching parts to build a weapon' },
@@ -271,7 +275,7 @@ export const ROUND_TWISTS = {
   CRITTERS: 40, // critters in the arena during a Critter Party (otherwise CRITTERS.COUNT)
   ZOOM_SPEED: 1.25,
   /** Gems lying in the field count double at the start of every round, for a quick start, and in the last stretch, so nothing is settled early */
-  FAST_START_MS: 40_000,
-  FINAL_MS: 60_000,
+  FAST_START_MS: 30_000,
+  FINAL_MS: 40_000,
 } as const;
-export type RoundTwist = typeof ROUND_TWISTS.ORDER[number];
+export type RoundTwist = 'critters' | 'weapons' | 'gems' | 'comet' | 'zoom';

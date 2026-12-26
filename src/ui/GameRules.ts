@@ -1,7 +1,7 @@
 /** Brief controls shared by Help surfaces. */
 import { EXHALE } from '../../server/constants/gameConstants';
 export const GAME_RULES = `
-<p>Gather gems to grow. Launch smaller rivals at opponents. Most gems after 5 minutes wins. Every round has a new twist.</p>
+<p>Gather gems to grow. Launch smaller rivals at opponents. Most gems after 3 minutes wins. Every round has a new twist.</p>
 <h4>Move &amp; aim</h4>
 <p>Use <kbd>WASD</kbd>, arrows or the mouse. Move and aim with the left stick. Tap or hold on the right to act.</p>
 <h4>Capture &amp; fire</h4>

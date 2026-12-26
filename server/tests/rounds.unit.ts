@@ -8,12 +8,12 @@ import { enableRelic } from '../systems/relic.js';
 import { enableCritters } from '../systems/critters.js';
 
 const SLOT = ROUND.LENGTH_MS;
-// 20:02:30 UTC: halfway into the 20:00 slot
-const NOON = Date.UTC(2026, 11, 21, 20, 2, 30);
+// 20:01:30 UTC: halfway into the 20:00 slot
+const NOON = Date.UTC(2026, 11, 21, 20, 1, 30);
 
-// Rounds end on the clock: :00, :05, :10...
-assert.equal(roundSlotEnd(NOON), Date.UTC(2026, 11, 21, 20, 5, 0));
-assert.equal(roundSlotEnd(Date.UTC(2026, 11, 21, 20, 5, 0)), Date.UTC(2026, 11, 21, 20, 10, 0), 'a slot boundary starts the next slot');
+// Rounds end on the clock: :00, :03, :06...
+assert.equal(roundSlotEnd(NOON), Date.UTC(2026, 11, 21, 20, 3, 0));
+assert.equal(roundSlotEnd(Date.UTC(2026, 11, 21, 20, 3, 0)), Date.UTC(2026, 11, 21, 20, 6, 0), 'a slot boundary starts the next slot');
 
 // Worlds don't play rounds unless the room switches them on, so tests and lessons are unchanged
 assert.equal(new GameState(0).roundsOn, false);
@@ -25,12 +25,12 @@ assert.equal(new GameState(0).roundsOn, false);
   assert.equal(s.roundsOn, true);
   assert.equal(s.roundNumber, 1);
   assert.equal(s.roundPhase, 'playing');
-  assert.equal(s.roundEndsAt - s.time, 150_000, 'the first round ends at the next clock slot');
+  assert.equal(s.roundEndsAt - s.time, roundSlotEnd(NOON) - NOON, 'the first round ends at the next clock slot');
   const late = new GameState(0);
-  const lateNow = Date.UTC(2026, 11, 21, 20, 4, 0);
+  const lateNow = roundSlotEnd(NOON) - 30_000;
   late.update(0, lateNow);
   enableRounds(late, lateNow);
-  assert.equal(late.roundEndsAt - late.time, 60_000 + SLOT, 'too little left: the first round runs to the following slot');
+  assert.equal(late.roundEndsAt - late.time, 30_000 + SLOT, 'too little left: the first round runs to the following slot');
 }
 
 /** A full live arena: bots, weapons, relic, the gem field. */

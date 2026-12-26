@@ -26,6 +26,8 @@ export class CritterSchema extends Schema {
   flightEndsAt = 0;
   turnAt = 0;
   respawnAt = 0;
+  /** Server-only: just flushed out, it sits still until then */
+  dazedUntil = 0;
 
   constructor(x: number, y: number, kind: number = Math.floor(Math.random() * 6)) {
     super();

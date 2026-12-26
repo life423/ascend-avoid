@@ -6,7 +6,7 @@ import { arenaExit } from '../game/arenaBoundary.js';
 import { cannonImpactSpeed, flightStep, impactGems, missileMassAfterImpact, sweptHit, lethalPlayerImpact } from "../game/cannon.js";
 import { projectileEarnsInjury } from '../game/projectileInjury.js';
 import { sprayGems } from "./gems.js";
-import { knockOutWithGems, finishWithReward } from "./inhale.js";
+import { comebackGems, knockOutWithGems, finishWithReward } from "./inhale.js";
 
 const { PLAYER_STATE } = GAME_CONSTANTS;
 
@@ -140,7 +140,9 @@ function impact(state: GameState, flier: PlayerSchema, target: PlayerSchema, spe
 function spendMissileMass(state: GameState, player: PlayerSchema, now: number, contact: PlayerSchema | 'wall'): void {
   if (player.flightHit) return;
   player.flightHit = true;
-  const kept = missileMassAfterImpact(player.gems, player.width), lost = player.gems - kept;
+  const kept = missileMassAfterImpact(player.gems, player.width);
+  // Spent completely: its comeback gems stay with it, everything else bursts out here
+  const comeback = player.flightKind === 'missile' && kept === 0 ? comebackGems(state, player.gems) : 0, lost = player.gems - kept - comeback;
   const x = player.x + player.width / 2, y = player.y + player.height / 2;
   if (lost > 0) {
     player.setGems(kept, state.worldWidth, state.worldHeight);
@@ -150,7 +152,9 @@ function spendMissileMass(state: GameState, player: PlayerSchema, now: number, c
     const collision = contact === 'wall' ? { surface: 'wall' } : { surface: 'player', struckId: contact.sessionId, struckName: contact.name };
     state.credit(player, 'cannon', now, player.launchedBy, { out: true, ...collision });
     player.land();
+    if (comeback > 0) player.setGems(0, state.worldWidth, state.worldHeight);
     knockOutWithGems(state, player, now);
+    player.pendingCombatGems += comeback;
   }
 }
 

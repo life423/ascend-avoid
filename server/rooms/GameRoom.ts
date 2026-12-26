@@ -98,6 +98,8 @@ export class GameRoom extends Room<GameState> {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       if (player.gulping) fireCaptive(this.state, player, Date.now());
+      // A loaded critter goes on the press itself, however long the button is held
+      else if (player.mouth === 'critter') this.state.spit(player, Math.cos(player.facing), Math.sin(player.facing), Date.now());
       else { syncInjuryState(this.state); player.startInhale(Date.now()); }
     });
     // A quick tap (the button let go within the browser's tap window, so never an inhale): fires a
@@ -109,7 +111,8 @@ export class GameRoom extends Room<GameState> {
       const now = Date.now();
       if (player.gulping) fireCaptive(this.state, player, now);
       else if (player.mouth) this.state.spit(player, Math.cos(player.facing), Math.sin(player.facing), now);
-      else exhale(this.state, player, now);
+      // (the same press already spat a critter: its release isn't a puff too)
+      else if (now >= player.spitReadyAt) exhale(this.state, player, now);
     });
     // Caught in someone's mouth: each fresh press is a wriggle toward breaking free
     this.onMessage("wriggle", (client) => {

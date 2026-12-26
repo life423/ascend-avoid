@@ -2,6 +2,7 @@ import { PLAYER_STATE, ROUND, SURGE } from '../constants/gameConstants.js';
 import type { GameState } from '../schema/GameState.js';
 import { resetWeaponsForRound } from './weapons.js';
 import { dropRelic, enableRelic } from './relic.js';
+import { faceSomebody } from './critters.js';
 import { applyTwist, twistFor } from './twists.js';
 
 /** One finisher on the results screen. Bots are listed exactly like people, as on the leaderboard. */
@@ -147,6 +148,8 @@ function resetArena(state: GameState, now: number): void {
     player.respawnAt = now;
   }
   for (const player of state.players.values()) state.spawn(player, now);
+  // Everyone is placed now, so even the first ones down can face somebody
+  if (state.loadedLandings) for (const player of state.players.values()) faceSomebody(state, player);
 }
 
 /** During the results pause nobody moves or inhales: every creature waits on the same podium screen. */

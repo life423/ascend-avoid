@@ -1,3 +1,4 @@
+import { earnCritter } from './critters.js';
 import { gemFactor } from '../game/roundTwist.js';
 import type { Box } from "../game/movement.js";
 import type { GameState } from "../schema/GameState.js";
@@ -185,6 +186,7 @@ export function collectGems(state: GameState, player: PlayerSchema, now: number,
   if (collected === 0) return;
   taken.forEach((id) => state.gems.delete(id));
   player.setGems(player.gems + collected, state.worldWidth, state.worldHeight);
+  earnCritter(state, player, collected);
 }
 
 /** Burst gems outward from a point, spread around the circle; big piles make bigger gems */

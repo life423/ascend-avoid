@@ -27,7 +27,7 @@ import { slideBlackHoleRims } from "../game/blackHole.js";
 import { updateFlights } from "../systems/flights.js";
 import { balanceBots, updateBots } from "../systems/bots.js";
 import { updateBombs } from "../systems/bombs.js";
-import { updateCritters, spitCritter } from "../systems/critters.js";
+import { loadCritter, updateCritters, spitCritter } from "../systems/critters.js";
 import { CritterSchema } from "./CritterSchema.js";
 import { updateShift, startGrace, startShift, endShift, fall } from "../systems/shift.js";
 import { GemPickupGrid, moveGems, collectGems, sprayGems, spreadSettledGems, topUpField } from "../systems/gems.js";
@@ -118,6 +118,11 @@ class GameState extends Schema {
   roundStartedAt = 0;
   /** Server-only */
   twistsOn = false;
+  /** Server-only: everyone lands with a critter ready to spit, on top of the usual number wandering about (see loadCritter) */
+  loadedLandings = false;
+  /** Server-only: a knockout leaves everyone some of their gems (see comebackGems) */
+  comebacks = false;
+  critterTarget: number = CRITTERS.COUNT;
   /** Server-only: during results, when the round after the pause ends */
   nextRoundEndsAt = 0;
   /** Shared release clock for new/replacement component sets; never an actor-specific cooldown. */
@@ -682,6 +687,7 @@ class GameState extends Schema {
     this.spawnWaitSince.delete(player.sessionId);
     this.openingSpawns.delete(player.sessionId);
     player.spawnAt(spot.x, spot.y, now);
+    if (this.loadedLandings) loadCritter(this, player);
     // Anyone placed during the results pause (a new round, a late spawn or a new arrival) stays protected until play resumes
     if (this.roundsOn && this.roundPhase === 'results') player.protectFor(Math.max(0, this.roundEndsAt - this.time) + WORLD.SPAWN_PROTECTION_MS, now);
     return true;

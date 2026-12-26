@@ -8,7 +8,7 @@ import { canCatch, launchSpeed, captureHoldMs, shooterMassContribution, captureG
 import { GustWaveSchema } from '../schema/GustWaveSchema.js';
 import { bodyMass } from '../game/creatureSize.js';
 
-const { PLAYER_STATE, INHALE, LATCH } = GAME_CONSTANTS;
+const { PLAYER_STATE, INHALE, LATCH, WORLD } = GAME_CONSTANTS;
 import { sprayGems, shakeGemsLoose } from "./gems.js";
 import { inhaleCritters } from "./critters.js";
 import { puffWeaponParts } from "./weapons.js";
@@ -18,14 +18,20 @@ import { groupPressureScale } from '../game/groupPressure.js';
 import { puffImpulses, wallPuffRecoil } from '../game/puffImpulse.js';
 import { arenaContains, constrainArena } from '../game/arenaBoundary.js';
 
+/** What a creature knocked out with this many gems comes back with; whoever got it, or the floor, gets the rest. */
+export function comebackGems(state: GameState, gems: number): number {
+  return state.comebacks ? Math.min(WORLD.COMEBACK_MAX, Math.floor(gems * WORLD.COMEBACK_SHARE)) : 0;
+}
+
 /** Finish once: transfer remaining value, then emit visual-only reward/shatter data. */
 export function finishWithReward(state: GameState, target: PlayerSchema, byId: string, now: number, how: 'mouth' | 'cannon' | 'blackhole', core?: { x: number; y: number }): number {
   if (target.state !== PLAYER_STATE.ALIVE) return 0;
-  const gems = target.gems, x = target.x + target.width / 2, y = target.y + target.height / 2;
+  const kept = comebackGems(state, target.gems), gems = target.gems - kept, x = target.x + target.width / 2, y = target.y + target.height / 2;
   const size = target.width, facing = target.facing;
   clearCapture(state, target.sessionId, now);
   target.setGems(0, state.worldWidth, state.worldHeight);
   target.land(); target.knockOut(now);
+  target.pendingCombatGems += kept;
   state.clearTheftFor(target.sessionId);
   const recipient = state.players.get(byId);
   const earned = recipient && recipient !== target ? gems : 0;
@@ -42,11 +48,12 @@ export function finishWithReward(state: GameState, target: PlayerSchema, byId: s
 
 /** Knocked out: any last gems burst out where the player was */
 export function knockOutWithGems(state: GameState, player: PlayerSchema, now: number) : void {
-  const left = player.gems;
+  const kept = comebackGems(state, player.gems), left = player.gems - kept;
   const centerX = player.x + player.width / 2;
   const centerY = player.y + player.height / 2;
-  if (left > 0) player.setGems(0, state.worldWidth, state.worldHeight);
+  if (player.gems > 0) player.setGems(0, state.worldWidth, state.worldHeight);
   player.knockOut(now);
+  player.pendingCombatGems += kept;
   state.clearTheftFor(player.sessionId);
   if (left > 0) sprayGems(state, centerX, centerY, left, now, player.sessionId);
 }
