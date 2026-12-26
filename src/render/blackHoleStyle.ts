@@ -33,7 +33,7 @@ export function blackHoleLook(hole: BlackHoleVisualSource, now: number): BlackHo
   return { phase, lethal: phase === 'active' || phase === 'closing', progress };
 }
 
-/** The orbit follows size without changing the actual core or physical soft-rim radius. */
+/** The clock ring follows size without changing the actual core or physical soft-rim radius. */
 export const blackHoleRingRadius = (radius: number): number => radius + BLACK_HOLE.RING_RADIUS - BLACK_HOLE.CORE_RADIUS;
 const TAU = Math.PI * 2;
 
@@ -67,7 +67,6 @@ export function drawBlackHoleWorld(ctx: CanvasRenderingContext2D, hole: BlackHol
     ring(ctx, radius, BLACK_HOLE_STYLE.edge, stroke * 2.2);
     ring(ctx, radius, BLACK_HOLE_STYLE.live, stroke);
     drawHoleEyes(ctx, radius, look.phase === 'closing' ? 'drowsy' : 'open');
-    brokenRing(ctx, orbit, BLACK_HOLE_STYLE.orbit, Math.max(2, pixel * .8), rotation);
   } else {
     // A forming location is hollow and fast asleep, so warning artwork cannot read as a live core.
     drawHoleMaw(ctx, radius, false, -.6);
@@ -76,8 +75,8 @@ export function drawBlackHoleWorld(ctx: CanvasRenderingContext2D, hole: BlackHol
     ring(ctx, radius, BLACK_HOLE_STYLE.warning, stroke);
     ctx.setLineDash([]);
     drawHoleEyes(ctx, radius, 'asleep');
-    brokenRing(ctx, orbit, 'rgba(255, 209, 102, .34)', Math.max(2, pixel * .8), -.6);
   }
+  // Only the countdown uses the outer ring, so a ring always means the hole is about to change.
   if (look.phase === 'warning' || look.phase === 'closing') {
     const remaining = look.phase === 'closing' ? 1 - look.progress : look.progress;
     if (remaining > .001) ring(ctx, orbit, BLACK_HOLE_STYLE.warning, Math.max(3.5, pixel * 1.25), -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
