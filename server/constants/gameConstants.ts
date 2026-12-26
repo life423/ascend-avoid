@@ -6,6 +6,11 @@ export { WORLD, GEMS, PUSH, TRAFFIC, BALLS, COMETS, SHIFT, TURBINE, SURGE, BLACK
 export { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS, STRUGGLE, RUSH, PROJECTILE_INJURY, EXHALE } from './combat.js';
 export { PINWHEEL, SHOCKWAVE, WEAPON_RECIPES, WEAPON_FLEET, WEAPON_SHOTS, RELIC, WEAPON_FAIRNESS, WEAPON_INJURY, type WeaponKind } from './weapons.js';
 
+export const LIFE_GOAL = {
+  REWARD: 5, COLLECT: 10, MOVE_MS: 3000,
+  FORAGE_MS: 15_000, INTRO_MS: 6000, DONE_MS: 2400,
+} as const;
+
 // Canvas defaults - improved aspect ratio
 export const CANVAS = {
   BASE_WIDTH: 600,

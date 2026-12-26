@@ -42,6 +42,7 @@ import { arenaClearance, constrainArenaPoint } from '../game/arenaBoundary.js';
 import { dropRelic, relicReservesHazard, updateRelic } from '../systems/relic.js';
 import { preservesGiantRoutes } from '../game/giantRoutes.js';
 import { roundPace } from '../game/roundTwist.js';
+import { startLifeGoal, startLifeGoals, checkCatchGoals, checkLifeGoal } from '../systems/lifeGoals.js';
 import { holdForResults, updateRounds } from '../systems/rounds.js';
 
 const { WORLD, GEMS, PLAYER_STATE, PUSH, BOTS, SHIFT, TRAFFIC, BALLS, COMETS, BOMBS, CRITTERS, TURBINE, SURGE } = GAME_CONSTANTS;
@@ -239,6 +240,7 @@ class GameState extends Schema {
     this.players.set(sessionId, player);
     this.spawn(player, now);
     balanceBots(this, now);
+    startLifeGoals(this);
     return player;
   }
 
@@ -274,12 +276,14 @@ class GameState extends Schema {
     if (this.cores.length) this.cores.clear();
     this.players.forEach((player) => player.markTick());
     updateRounds(this, now);
+    startLifeGoals(this);
     const holding = holdForResults(this, now);
     updateShift(this, deltaTime, now);
     updateBlackHoles(this);
     updateSurges(this, deltaTime, now);
     updateTraffic(this);
     updateInhales(this, now, deltaTime);
+    checkCatchGoals(this);
     updateWeapons(this, deltaTime, now);
     updateFlights(this, now, deltaTime);
     updateGustWaves(this, now);
@@ -307,7 +311,7 @@ class GameState extends Schema {
     pickups?.rebuild(this);
     this.players.forEach((player) => {
       if (player.state !== PLAYER_STATE.ALIVE) {
-        if (now >= player.respawnAt && now >= (this.spawnRetries.get(player.sessionId) ?? 0)) this.spawn(player, now);
+        if (now >= player.respawnAt && now >= (this.spawnRetries.get(player.sessionId) ?? 0) && this.spawn(player, now)) startLifeGoal(this, player);
         return;
       }
       // The results pause: every creature stands still where the new round placed it, collecting nothing
@@ -321,7 +325,9 @@ class GameState extends Schema {
           rims, width, height, deltaTime);
         player.nudge(routed.x - player.x, routed.y - player.y, this.worldWidth, this.worldHeight);
       }
+      const before = player.gems;
       collectGems(this, player, now, fromX, fromY, pickups);
+      checkLifeGoal(this, player, player.gems - before, deltaTime, fromX, fromY);
       player.decay(deltaTime, this.worldWidth, this.worldHeight);
       // A skid after a hit never carries anyone off the edge
       if (this.shiftPhase === "shift" && player.recovering && this.layout && !this.isFloorAt(player.x + player.width / 2, player.y + player.height / 2)) {

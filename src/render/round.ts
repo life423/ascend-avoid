@@ -1,6 +1,7 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
 import { COMPACT, FONT, GOLD, HUD, HUD_FONT, drawCrown, roundedRect } from './style'
+import { drawLifeGoal } from './lifeGoal'
 import { panelFade } from './hud'
 import { visibleName } from '../core/NameSafety'
 import { gemFactor } from '../../server/game/roundTwist'
@@ -10,6 +11,7 @@ export type { RoundResultView } from '../ui/roundText'
 
 /** The round clock at the top: "Round 3 · 4:12", gold for the last 30 seconds, red for the last 10 */
 export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, state: SyncedGameState, timestamp: number): void {
+    mode.hudRects.delete('goal')
     if (!state.roundsOn || state.roundPhase !== 'playing') return
     const left = state.roundEndsAt - mode.worldNow(state, timestamp)
     const compact = COMPACT.matches, u = compact ? mode.cssScale : 1
@@ -53,17 +55,18 @@ export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContex
     ctx.restore()
     // Under the clock: what this round features, and gold while gems count double
     const twist = twistText(state.roundTwist)
-    if (!twist) return
+
     const double = gemFactor(state, mode.worldNow(state, timestamp)) > 1
     ctx.save()
     ctx.globalAlpha = solid
-    const lines = double && state.roundTwist !== 'gems' ? [twist.name, 'Double gems!'] : [twist.name]
+    const lines = !twist ? [] : double && state.roundTwist !== 'gems' ? [twist.name, 'Double gems!'] : [twist.name]
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
     ctx.font = `700 ${(compact ? 12.5 : 15) * u}px ${HUD_FONT}`
     ctx.lineWidth = 3.5 * u
     ctx.strokeStyle = 'rgba(5, 12, 24, 0.85)'
+    drawLifeGoal(mode, ctx, canvas, state, mode.worldNow(state, timestamp), y + height + (16 + lines.length * 18) * u)
     lines.forEach((line, index) => {
         const lineY = y + height + (13 + index * 17) * u
         ctx.strokeText(line, canvas.width / 2, lineY)

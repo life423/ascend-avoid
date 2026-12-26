@@ -22,6 +22,7 @@ const RESUME_WINDOW_MS = 40_000;
 export type OnlineSession = { kind: 'play'; preview?: boolean; roomId?: string } | { kind: 'practice'; lesson: PracticeLesson; token: string; sequence?: boolean };
 
 export class MultiplayerManager {
+    lifeGoal: import('../../server/systems/lifeGoals').GoalNotice | null = null;
     private generation = 0;
     private disposed = false;
     private reconnectionToken = '';
@@ -186,6 +187,8 @@ export class MultiplayerManager {
             if (current()) handler(data);
         });
 
+        this.lifeGoal = null;
+        onMessage('lifeGoal', (goal: NonNullable<typeof this.lifeGoal>) => { if (this.session.kind === 'play' && !this.session.preview) this.lifeGoal = goal; });
         onMessage('nameAdjusted', (data: { name: unknown }) => {
             if (!safeNames()) replaceRestrictedName(data.name);
         });

@@ -61,7 +61,7 @@ export function drawBanner(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = age > 1350 ? Math.max(0, 1 - (age - 1350) / 350) : 1
     // Below the round clock and its theme, which stay readable
-    const clock = mode.multiplayerManager?.getState()?.roundsOn && !mode.isPractice ? 90 : 0
+    const clock = mode.multiplayerManager?.getState()?.roundsOn && !mode.isPractice ? (mode.hudRects.has('goal') ? 120 : 90) : 0
     const u = phone ? mode.cssScale : 1
     // On a phone, a hit's banner stays up out of the way of who you hit
     const spot = phone ? mode.banner.high ? { x: canvas.width / 2, y: canvas.height * .3 } : phoneBannerSpot(mode, canvas) : { x: canvas.width / 2, y: Math.max(mode.hudInsets.top, mode.chromeBottom) + 24 + clock }

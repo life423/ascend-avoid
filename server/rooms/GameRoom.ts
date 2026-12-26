@@ -386,7 +386,17 @@ export class GameRoom extends Room<GameState> {
       if (!testRoom || options.testTwists === true) enableTwists(this.state, Date.now() + this.state.roundEndsAt - this.state.time);
     }
   }
-  protected stepArena(deltaMs: number): void { this.state.update(deltaMs / 1000); }
+  private sentGoals = new WeakMap<Client, object>();
+  protected stepArena(deltaMs: number): void {
+    this.state.update(deltaMs / 1000);
+    for (const client of this.clients) {
+      const notice = this.state.players.get(client.sessionId)?.lifeGoal?.notice;
+      if (notice && notice !== this.sentGoals.get(client)) {
+        client.send('lifeGoal', notice);
+        this.sentGoals.set(client, notice);
+      }
+    }
+  }
   protected observeEvent(_type: string, _data: Record<string, unknown>): void {}
 
   /** Each player's message budget (see MESSAGE_BUDGET) */
