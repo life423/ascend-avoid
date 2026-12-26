@@ -22,6 +22,9 @@ export const WORLD = {
   COMEBACK_SHARE: 0.5,
   COMEBACK_MAX: 50,
   SPAWN_PROTECTION_MS: 4000,
+  /** Landing loaded in a public arena: protection waits for your opening shot, up to this long, then lasts this much after it (and never less than the usual time) */
+  OPENING_SHOT_MS: 9000,
+  OPENING_AFTER_MS: 3500,
   /** A respawn spot this far from all traffic is good enough */
   SPAWN_CLEARANCE: 220,
 } as const;

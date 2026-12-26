@@ -420,6 +420,7 @@ class GameState extends Schema {
       if (spitCritter(this, player, dx, dy)) {
         player.facing = Math.atan2(dy, dx);
         player.spitReadyAt = now + CRITTERS.SPIT_COOLDOWN_MS;
+        player.openingShotFired(now);
       }
       return;
     }
@@ -687,9 +688,9 @@ class GameState extends Schema {
     this.spawnWaitSince.delete(player.sessionId);
     this.openingSpawns.delete(player.sessionId);
     player.spawnAt(spot.x, spot.y, now);
-    if (this.loadedLandings) loadCritter(this, player);
     // Anyone placed during the results pause (a new round, a late spawn or a new arrival) stays protected until play resumes
     if (this.roundsOn && this.roundPhase === 'results') player.protectFor(Math.max(0, this.roundEndsAt - this.time) + WORLD.SPAWN_PROTECTION_MS, now);
+    if (this.loadedLandings) { loadCritter(this, player); player.awaitOpeningShot(player.protectionEndsAt - WORLD.SPAWN_PROTECTION_MS); }
     return true;
   }
 

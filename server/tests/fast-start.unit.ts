@@ -66,6 +66,17 @@ for (const [y, bends] of [[2060, true], [2300, false]] as const) {
   updateCritters(s, NOW, 1 / 30);
   assert.equal(critter.vy > 0, bends);
 }
+// Protection waits for your opening shot, for bots and people, then leaves time to get away; it never outlasts its limit
+for (const bot of [false, true]) {
+  const slow = arena(), p = slow.addPlayer('p', 'P', NOW); p.isBot = bot;
+  assert.equal(p.protectionEndsAt, NOW + WORLD.OPENING_SHOT_MS);
+  slow.spit(p, 1, 0, NOW + 5000); assert.equal(p.protectionEndsAt, NOW + 5000 + WORLD.OPENING_AFTER_MS);
+  const quick = arena(), q = quick.addPlayer('q', 'Q', NOW); q.isBot = bot;
+  quick.spit(q, 1, 0, NOW + 200); assert.equal(q.protectionEndsAt, NOW + Math.max(WORLD.SPAWN_PROTECTION_MS, 200 + WORLD.OPENING_AFTER_MS), 'an instant shot keeps the usual protection');
+  q.mouth = 'critter'; quick.critters.push(new CritterSchema(-500, -500)); quick.critters.at(-1)?.hold('q');
+  quick.spit(q, 1, 0, NOW + 3000); assert(q.protectionEndsAt <= NOW + WORLD.SPAWN_PROTECTION_MS, 'later critters add nothing');
+}
+
 // The public arena is smaller, and everything in it, bots included, stays inside
 {
   const size = WORLD.PUBLIC_SIZE, s = new GameState(undefined, size); enableCritters(s);

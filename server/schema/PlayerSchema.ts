@@ -62,6 +62,8 @@ class PlayerSchema extends Schema {
   /** Server-only: when a knocked-out player comes back */
   respawnAt = 0;
   private protectedUntil = 0;
+  /** Server-only: the usual end of protection while an opening shot is still loaded, or 0 */
+  private openingUntil = 0;
   private recoverUntil = 0;
   private decayProgress = 0;
   private vx = 0;
@@ -295,6 +297,7 @@ class PlayerSchema extends Schema {
     this.weaponInjury.clear();
     this.spawnProtected = true;
     this.protectedUntil = now + ms;
+    this.openingUntil = 0;
   }
 
   /** Start a fixed exposure after qualifying damage; further hits still hurt but cannot extend it. */
@@ -355,6 +358,19 @@ class PlayerSchema extends Schema {
   /** Protection ends the moment you shove someone */
   /** When spawn protection runs out (ms, server clock) */
   get protectionEndsAt(): number { return this.protectedUntil; }
+
+  /** Landed loaded: stay protected until the opening shot, within a limit. The same for everyone. */
+  awaitOpeningShot(now: number): void {
+    this.openingUntil = this.protectedUntil;
+    this.protectedUntil = Math.max(this.protectedUntil, now + WORLD.OPENING_SHOT_MS);
+  }
+
+  /** The opening shot is away: back to the usual protection, or a moment to move off */
+  openingShotFired(now: number): void {
+    if (!this.openingUntil) return;
+    this.protectedUntil = Math.min(this.protectedUntil, Math.max(this.openingUntil, now + WORLD.OPENING_AFTER_MS));
+    this.openingUntil = 0;
+  }
 
   dropProtection(): void {
     if (this.spawnProtected) this.spawnProtected = false;

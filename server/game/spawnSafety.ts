@@ -106,7 +106,7 @@ function preferOpeningCandidate(state: GameState, player: PlayerSchema, safest: 
 }
 
 /** How far a landing with a loaded critter may be from somebody bigger to shoot at: on a phone's screen, but no closer than the clearance allows. */
-const SHOT = { RANGE: 640, CROWD: 2, NEAREST: 200, SPREAD: 160, SWAY: .5, TRIES: 3, IN_VIEW: 230 } as const;
+const SHOT = { RANGE: 640, CROWD: 2, NEAREST: 200, FARTHEST: 420, SPREAD: 160, SWAY: .5, TRIES: 3, IN_VIEW: 230 } as const;
 
 /**
  * Everyone lands holding a critter, so among the spots with full clearance take the one with the best shot
@@ -159,7 +159,9 @@ export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpenin
     if (other === player || other.state !== PLAYER_STATE.ALIVE || other.capturedBy || other.flying) continue;
     for (let i = 0; i < SHOT.TRIES; i++) {
       // On a diagonal, somebody shows on a tall phone and a wide desktop screen alike
-      const angle = (Math.floor(Math.random() * 4) + .5) * Math.PI / 2 + (Math.random() - .5) * SHOT.SWAY, near = Math.max(WORLD.SPAWN_CLEARANCE * (canCatch(other.width, size) ? 2 : 1) + 5, other.width / 2 + SHOT.NEAREST), far = near + SHOT.SPREAD;
+      const angle = (Math.floor(Math.random() * 4) + .5) * Math.PI / 2 + (Math.random() - .5) * SHOT.SWAY, danger = canCatch(other.width, size);
+      // Outside the reach of anyone who could swallow you, though a giant's reach is longer than a phone is wide
+      const near = Math.max(WORLD.SPAWN_CLEARANCE * (danger ? 2 : 1) + 5, other.width / 2 + (danger ? Math.min(SHOT.FARTHEST, INHALE.REACH + other.width * INHALE.REACH_PER_SIZE) : SHOT.NEAREST)), far = near + SHOT.SPREAD;
       const d = near + Math.random() * (far - near);
       const x = other.x + other.width / 2 + Math.cos(angle) * d - size / 2, y = other.y + other.height / 2 + Math.sin(angle) * d - size / 2;
       if (x >= mx && y >= my && x <= state.worldWidth - size - mx && y <= state.worldHeight - size - my) add(x, y);
