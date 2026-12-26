@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { CritterHint, GEM_HINT_GOAL, GemHint } from '../src/render/gemHint'
+import { CritterHint, PreyHint, GEM_HINT_GOAL, GemHint } from '../src/render/gemHint'
 import type { SyncedGameState, SyncedPlayer } from '../src/types/synced'
 
 // The hint shows until the player holds the goal once, then retires for good on this device.
@@ -40,4 +40,12 @@ assert.equal(critterHint.pick(world([], [body(900, 90)]), full, 0, 0, 500, true)
 critterHint.finish(storage)
 assert.equal(critterHint.pick(world([{ x: 100, y: 0 }]), small, 0, 0, 500, true), null, 'done after the first hit')
 assert.equal(new CritterHint(storage).pick(world([{ x: 100, y: 0 }]), small, 0, 0, 500, true), null, 'and on the next visit')
+// The prey hint: only someone the server would let you swallow, and only for your first few catches
+const pot = body(0, 100), prey = new PreyHint(storage)
+assert.equal(prey.pick(world([], [body(200, 90), body(300, 60, { spawnProtected: true })]), pot, 0, 0, true), null, 'too big or just landed')
+assert.deepEqual(prey.pick(world([], [body(400, 50), body(-250, 60, { name: 'Pip' })]), pot, 0, 0, true), { text: 'You can swallow Pip! Hold INHALE', target: { x: -250, y: 0 } })
+assert.equal(prey.pick(world([], [body(200, 50)]), { ...pot, mouth: 'critter' } as SyncedPlayer, 0, 0, true), null, 'not with a full mouth')
+for (let i = 0; i < PreyHint.CATCHES; i++) prey.noteCatch(storage)
+assert.equal(prey.pick(world([], [body(200, 50)]), pot, 0, 0, true), null, 'learned')
+assert.equal(new PreyHint(storage).pick(world([], [body(200, 50)]), pot, 0, 0, true), null, 'and remembered')
 console.log('Gem hint: goal, knockout, device memory, blocked storage and screen-reach pointer passed.')

@@ -43,7 +43,7 @@ assert.equal(fired.detail, 'You crashed into Wave');
 assert.match(fired.tip ?? '', /swallow/);
 assert.equal(knockoutText({ how: 'cannonImpact', by: 'Luna', at: when, surface: 'wall' }, true).detail, 'You hit the arena wall');
 assert.match(knockoutText({ how: 'cannon', by: 'Rex', at: when }, true).tip ?? '', /arrow/);
-assert.deepEqual(knockoutText({ how: 'cannon', by: 'Rex', at: when }, false), { title: 'Hit!' }, 'an uncredited knockout claims no cause');
+assert.deepEqual(knockoutText({ how: 'cannon', by: 'Rex', at: when }, false), { title: 'Knocked out' }, 'an uncredited knockout claims no cause');
 assert.deepEqual(knockoutText({ how: 'burnup', by: 'Scoot', at: when }, true).title, 'Caught and fired by Scoot'); assert.equal(knockoutText({ how: 'burnup', by: 'Scoot', at: when }, true).detail, 'You burned up in flight');
 assert.equal(knockoutText({ how: 'pinwheel', by: 'Rex', at: when, title: 'Hit by Rex’s Pinwheel' }, true).title, 'Hit by Rex’s Pinwheel');
 

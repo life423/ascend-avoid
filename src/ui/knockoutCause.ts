@@ -7,7 +7,7 @@ const ARROW_TIP = 'A red arrow beside you means a shot is coming. Dodge sideways
 const AIRFLOW_TIP = 'Swim sideways out of an inhaling creature’s airflow.'
 
 export function knockoutText(cause: KnockoutCause | null, credited: boolean): KnockoutText {
-  if (!credited || !cause) return { title: 'Hit!' }
+  if (!credited || !cause) return { title: 'Knocked out' }
   const by = cause.by
   switch (cause.how) {
     case 'cannonImpact': {

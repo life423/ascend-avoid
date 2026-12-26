@@ -32,7 +32,7 @@ import { LifeRecord, loadBest } from '../core/LifeRecord'
 import { stickerBook, type Sticker } from '../core/StickerBook'
 import { panelFade, drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
 import { drawRoundClock, drawRoundGo, drawRoundResults, type RoundResultView } from '../render/round'
-import { CritterHint, GemHint, drawHint } from '../render/gemHint'
+import { CritterHint, GemHint, PreyHint, drawHint } from '../render/gemHint'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { clearIncoming, drawIncoming, noteIncomingLaunch } from '../render/incoming'
@@ -266,6 +266,8 @@ export class MultiplayerMode {
     private readonly gemHint = new GemHint()
     /** ...then to try a critter, until one of yours hits someone (see CritterHint) */
     private readonly critterHint = new CritterHint()
+    /** ...then at someone you've outgrown, until your first few catches */
+    private readonly preyHint = new PreyHint()
     private hurtFlashUntil = 0
     /** The picture holds on the moment of a big hit until then (the world itself never pauses) */
     private freezeUntil = 0
@@ -350,9 +352,16 @@ export class MultiplayerMode {
             if (!this.isPractice && !this.showingPreview && state.relic?.phase !== 'disabled') {
                 this.relicUnlock.update(me, performance.now())
             }
+            if (me?.gulping && !this.wasGulping) {
+                if (this.countsForStickers) this.stickers.noteGulp()
+                if (!this.isPractice && !this.showingPreview) {
+                    this.preyHint.noteCatch()
+                    // Your own catch is news; tapping fires it
+                    this.banner = { title: `Caught ${state.players.get(me.gulping)?.name ?? 'one'}!`, sub: 'AIM, THEN TAP TO FIRE', at: performance.now(), onPhones: true }
+                }
+            }
+            this.wasGulping = Boolean(me?.gulping)
             if (this.countsForStickers) {
-                if (me?.gulping && !this.wasGulping) this.stickers.noteGulp()
-                this.wasGulping = Boolean(me?.gulping)
                 this.lastSizes.clear()
                 state.players?.forEach((player: SyncedPlayer, id: string) => this.lastSizes.set(id, Number(player.gems) || 0))
             }
@@ -382,7 +391,7 @@ export class MultiplayerMode {
             if (data?.id && data.id === this.multiplayerManager?.localSessionId) this.critterHint.finish()
             const localId = this.multiplayerManager?.localSessionId, gems = Math.max(0, Math.round(Number(data?.gems) || 0))
             if (!localId || this.showingPreview) return
-            if (data.id === localId) this.addNotice(gems ? `Critter hit! ${gems} gems knocked loose. Grab them!` : 'Critter hit!', gems > 0)
+            if (data.id === localId) this.banner = { title: 'Critter hit!', sub: gems ? `${gems} ${gems === 1 ? 'GEM' : 'GEMS'} KNOCKED LOOSE` : 'JUST LANDED: NO GEMS LOST', at: performance.now(), onPhones: true }
             else if (data.targetId === localId && gems) this.addNotice(`A critter knocked ${gems} of your gems loose!`)
         })
         eventBus.on('multiplayer:launch', (data: { byId?: string; id?: string; x?: number; y?: number }) => {
@@ -882,7 +891,7 @@ export class MultiplayerMode {
                 if (me && !this.banner?.onPhones && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && me.launchSafeUntil <= this.worldNow(state, timestamp) && !this.game.joinUI?.isOpen)
                 {
                     const at = this.predicted ?? me, obstacles = this.phoneObstacles(canvas)
-                    const critter = me.breathingBlocked ? null : this.critterHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, Math.max(view.width, view.height) / 2, !!this.controls?.touchDevice)
+                    const critter = me.breathingBlocked ? null : this.preyHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, !!this.controls?.touchDevice) ?? this.critterHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, Math.max(view.width, view.height) / 2, !!this.controls?.touchDevice)
                     if (critter) drawHint(ctx, canvas, view, me, at, critter.target, critter.text, this.cssScale, timestamp, 1, obstacles)
                     else if (this.gemHint.active) this.gemHint.draw(ctx, canvas, view, state, me, at, this.cssScale, timestamp, 1, obstacles)
                 }
@@ -895,7 +904,7 @@ export class MultiplayerMode {
             if (holdingCritter && !this.wasHoldingCritter && !this.taughtCritter && !this.isPractice) {
                 this.taughtCritter = true
                 this.spottedCritter = true
-                this.addNotice(desktop ? 'Caught a critter! Tap Space to spit it at a rival and knock gems loose.' : 'Caught a critter! Tap to spit it at a rival and knock gems loose.', true)
+                if (!me?.spawnProtected) this.addNotice(desktop ? 'Caught a critter! Tap Space to spit it at a rival and knock gems loose.' : 'Caught a critter! Tap to spit it at a rival and knock gems loose.', true)
             }
             if (!this.spottedCritter && !this.isPractice && me?.state === 'alive' && !me.mouth && state && critterNear(state.critters, me, CRITTER_SPOT_RANGE)) {
                 this.spottedCritter = true
@@ -963,7 +972,8 @@ export class MultiplayerMode {
      * to the activity log, so nothing is hidden from anyone who looks for it.
      */
     private feedNotice(text: string, strong: boolean, involvesYou: boolean): void {
-        if (this.newcomer && !involvesYou) { this.publishActivity(text); return }
+        // The screen's messages are about you; everyone else's news only goes to the activity log
+        if (!involvesYou) { this.publishActivity(text); return }
         this.addNotice(text, strong)
     }
 

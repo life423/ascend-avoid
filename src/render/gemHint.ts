@@ -1,5 +1,6 @@
 import type { View } from './shared'
 import { clearTextSpot, textSpots, type HudRect } from './hudReadability'
+import { canCatch } from '../../server/game/cannon'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 
 // Same values as ./style, which needs a browser window; kept here so the hint is testable in Node.
@@ -107,6 +108,40 @@ export class CritterHint {
             if (d < CRITTER_SIGHT && d < nearest) { nearest = d; target = { x: critter.x, y: critter.y } }
         }
         return target ? { target, text: touch ? 'Hold INHALE to catch the critter' : 'Hold Space to catch the critter' } : null
+    }
+}
+
+const PREY_KEY = 'ascend.preyHint.v1'
+/** How far from your edge someone you could swallow is worth pointing at */
+const PREY_SIGHT = 450
+
+/**
+ * Once you've outgrown somebody nearby, say so: point at the nearest creature you're wide enough to
+ * swallow. It retires for good on this device after your first few catches. Display only, and the same canCatch rule as the server's.
+ */
+export class PreyHint {
+    static readonly CATCHES = 3
+    private caught = 0
+
+    constructor(storage: Pick<Storage, 'getItem'> | null = safeStorage()) {
+        try { this.caught = Number(storage?.getItem(PREY_KEY)) || 0 } catch { /* optional storage */ }
+    }
+
+    noteCatch(storage: Pick<Storage, 'setItem'> | null = safeStorage()): void {
+        if (this.caught >= PreyHint.CATCHES) return
+        this.caught++
+        try { storage?.setItem(PREY_KEY, String(this.caught)) } catch { /* optional storage */ }
+    }
+
+    pick(state: Pick<SyncedGameState, 'players'>, me: SyncedPlayer, cx: number, cy: number, touch: boolean): { text: string; target: { x: number; y: number } } | null {
+        if (this.caught >= PreyHint.CATCHES || me.mouth) return null
+        let found: { text: string; target: { x: number; y: number } } | null = null, nearest = PREY_SIGHT + me.width / 2
+        state.players.forEach(other => {
+            if (other === me || other.state !== 'alive' || other.capturedBy || other.flying || other.spawnProtected || !canCatch(me.width, other.width)) return
+            const x = other.x + other.width / 2, y = other.y + other.height / 2, d = Math.hypot(x - cx, y - cy)
+            if (d < nearest) { nearest = d; found = { target: { x, y }, text: `You can swallow ${other.name || 'them'}! Hold ${touch ? 'INHALE' : 'Space'}` } }
+        })
+        return found
     }
 }
 
