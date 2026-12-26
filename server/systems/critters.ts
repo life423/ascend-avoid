@@ -150,6 +150,7 @@ export function spitCritter(state: GameState, player: PlayerSchema, dx: number, 
   if (!critter) return false;
   const out = player.width / 2 + critter.radius + 2;
   critter.launch(player.x + player.width / 2 + dx * out, player.y + player.height / 2 + dy * out, dx, dy, player.sessionId, state.time);
+  critter.opening = player.openingShotLoaded;
   return true;
 }
 
@@ -182,7 +183,7 @@ function hit(state: GameState, critter: CritterSchema, target: PlayerSchema, now
 /** A flying critter leans toward the creature most nearly ahead of it, whoever spat it. */
 function bend(state: GameState, critter: CritterSchema, deltaTime: number): void {
   const heading = Math.atan2(critter.vy, critter.vx), speed = Math.hypot(critter.vx, critter.vy);
-  let turn = 0, smallest = CRITTERS.CURVE_ARC * Math.PI / 180;
+  let turn = 0, smallest = (critter.opening ? CRITTERS.OPENING_ARC : CRITTERS.CURVE_ARC) * Math.PI / 180;
   for (const player of state.players.values()) {
     if (player.sessionId === critter.thrownBy || player.state !== PLAYER_STATE.ALIVE || player.spawnProtected && !state.loadedLandings || player.capturedBy || player.flying) continue;
     const dx = player.x + player.width / 2 - critter.x, dy = player.y + player.height / 2 - critter.y;
@@ -191,7 +192,7 @@ function bend(state: GameState, critter: CritterSchema, deltaTime: number): void
     if (Math.abs(gap) < smallest) { smallest = Math.abs(gap); turn = gap; }
   }
   if (!turn) return;
-  const angle = heading + Math.sign(turn) * Math.min(Math.abs(turn), CRITTERS.CURVE * deltaTime);
+  const angle = heading + Math.sign(turn) * Math.min(Math.abs(turn), (critter.opening ? CRITTERS.OPENING_CURVE : CRITTERS.CURVE) * deltaTime);
   critter.vx = Math.cos(angle) * speed; critter.vy = Math.sin(angle) * speed; critter.facing = angle;
 }
 

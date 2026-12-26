@@ -97,6 +97,22 @@ for (const [gap, fires] of [[BOTS.CRITTER_RANGE - 30, true], [BOTS.CRITTER_RANGE
   assert.equal(bot.mouth === '', fires);
 }
 
+// The shot you land with bends hard toward somebody roughly ahead, once, for bots and people; facing away still misses
+for (const isBot of [false, true]) for (const [degrees, opening, hits] of [[50, true, true], [100, true, false], [50, false, false]] as const) {
+  const s = arena(); s.critters.clear();
+  const p = s.addPlayer('p', 'P', NOW), q = s.addPlayer('q', 'Q', NOW); p.isBot = isBot;
+  p.placeAt(1500, 1500); q.placeAt(1800, 1500); q.dropProtection();
+  assert.equal(p.openingShotLoaded, true);
+  if (!opening) p.openingShotFired(NOW);
+  let hit = false;
+  s.onEvent = (name: string) => { if (name === 'critterHit') hit = true; };
+  const angle = degrees * Math.PI / 180;
+  s.spit(p, Math.cos(angle), Math.sin(angle), NOW);
+  assert.equal(p.openingShotLoaded, false, 'only the first shot');
+  for (let i = 0; i < 26; i++) updateCritters(s, NOW, 1 / 30);
+  assert.equal(hit, hits, `${degrees} degrees off, ${opening ? 'opening' : 'later'} shot`);
+}
+
 // The public arena is smaller, and everything in it, bots included, stays inside
 {
   const size = WORLD.PUBLIC_SIZE, s = new GameState(undefined, size); enableCritters(s);
