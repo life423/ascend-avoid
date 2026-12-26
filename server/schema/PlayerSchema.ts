@@ -169,6 +169,7 @@ class PlayerSchema extends Schema {
   roundEscapes = 0;
   lifeGoal: import('../systems/lifeGoals.js').LifeGoal | null = null;
   lastGoal = '';
+  goalDrawn = false;
   /** Server-only: when the last counted wriggle landed */
   struggledAt = 0;
   /** Server-only: gems picked up toward the next critter, and the earliest it can turn up (see earnCritter) */
@@ -272,6 +273,7 @@ class PlayerSchema extends Schema {
   /** Put the player at a spot, in play and protected for a moment */
   spawnAt(x: number, y: number, now: number): void {
     this.lifeGoal = null;
+    this.goalDrawn = false;
     this.land();
     this.endRush();
     this.relicCometReady = false;

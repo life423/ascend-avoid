@@ -188,7 +188,7 @@ export class MultiplayerManager {
         });
 
         this.lifeGoal = null;
-        onMessage('lifeGoal', (goal: NonNullable<typeof this.lifeGoal>) => { if (this.session.kind === 'play' && !this.session.preview) this.lifeGoal = goal; });
+        onMessage('lifeGoal', (goal: typeof this.lifeGoal) => { if (this.session.kind === 'play' && !this.session.preview) this.lifeGoal = goal; });
         onMessage('nameAdjusted', (data: { name: unknown }) => {
             if (!safeNames()) replaceRestrictedName(data.name);
         });

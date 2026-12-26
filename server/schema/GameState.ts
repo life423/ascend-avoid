@@ -42,7 +42,7 @@ import { arenaClearance, constrainArenaPoint } from '../game/arenaBoundary.js';
 import { dropRelic, relicReservesHazard, updateRelic } from '../systems/relic.js';
 import { preservesGiantRoutes } from '../game/giantRoutes.js';
 import { roundPace } from '../game/roundTwist.js';
-import { startLifeGoal, startLifeGoals, checkCatchGoals, checkLifeGoal } from '../systems/lifeGoals.js';
+import { startLifeGoal, startLifeGoals, checkCatchGoals, checkLifeGoal, countCritterHit } from '../systems/lifeGoals.js';
 import { holdForResults, updateRounds } from '../systems/rounds.js';
 
 const { WORLD, GEMS, PLAYER_STATE, PUSH, BOTS, SHIFT, TRAFFIC, BALLS, COMETS, BOMBS, CRITTERS, TURBINE, SURGE } = GAME_CONSTANTS;
@@ -327,7 +327,7 @@ class GameState extends Schema {
       }
       const before = player.gems;
       collectGems(this, player, now, fromX, fromY, pickups);
-      checkLifeGoal(this, player, player.gems - before, deltaTime, fromX, fromY);
+      checkLifeGoal(this, player, player.gems - before);
       player.decay(deltaTime, this.worldWidth, this.worldHeight);
       // A skid after a hit never carries anyone off the edge
       if (this.shiftPhase === "shift" && player.recovering && this.layout && !this.isFloorAt(player.x + player.width / 2, player.y + player.height / 2)) {
@@ -408,6 +408,10 @@ class GameState extends Schema {
     for (let i = 0; i < BOMBS.COUNT; i++) {
       this.bombs.push(new BombSchema(80 + Math.random() * (this.worldWidth - 160), 80 + Math.random() * (this.worldHeight - 160)));
     }
+  }
+
+  countCritterHit(by: string, targetId: string): void {
+    countCritterHit(this, by, targetId);
   }
 
   /** Spit the bomb in the mouth along (x, y) (or the way the creature faces): it slides, and its fuse starts */

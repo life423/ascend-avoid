@@ -391,6 +391,7 @@ export class GameRoom extends Room<GameState> {
     this.state.update(deltaMs / 1000);
     for (const client of this.clients) {
       const notice = this.state.players.get(client.sessionId)?.lifeGoal?.notice;
+      if (!notice && this.sentGoals.delete(client)) client.send('lifeGoal', null);
       if (notice && notice !== this.sentGoals.get(client)) {
         client.send('lifeGoal', notice);
         this.sentGoals.set(client, notice);

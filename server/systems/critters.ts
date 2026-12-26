@@ -157,6 +157,7 @@ export function spitCritter(state: GameState, player: PlayerSchema, dx: number, 
 /** A spat critter reached someone: gems knocked loose (never a knockout), then it scampers off. */
 function hit(state: GameState, critter: CritterSchema, target: PlayerSchema, now: number): void {
   const by = critter.thrownBy;
+  state.countCritterHit(by, target.sessionId);
   const tx = target.x + target.width / 2, ty = target.y + target.height / 2;
   // Someone just back in gets bonked and nudged, but loses nothing
   const lost = target.spawnProtected ? 0 : critterHitGems(target.gems);
