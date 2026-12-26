@@ -1,6 +1,6 @@
 import type { GameState } from "../schema/GameState.js";
 import type { PlayerSchema } from "../schema/PlayerSchema.js";
-import { CANNON, GAME_CONSTANTS } from "../constants/gameConstants.js";
+import { CANNON, GAME_CONSTANTS, RUSH } from "../constants/gameConstants.js";
 import { circleEntry, blackHoleIsLethal } from "../game/blackHole.js";
 import { arenaExit } from '../game/arenaBoundary.js';
 import { cannonImpactSpeed, flightStep, impactGems, missileMassAfterImpact, sweptHit, lethalPlayerImpact } from "../game/cannon.js";
@@ -123,6 +123,7 @@ function impact(state: GameState, flier: PlayerSchema, target: PlayerSchema, spe
     x: hitX, y: hitY, size: hitSize, gems: spill, out,
     kind: deliberate ? 'cannon' : 'turbine', angle: Math.atan2(uy, ux) + Math.PI,
   });
+  if (deliberate && (out || spill > 0)) state.players.get(launcher)?.rush(now, RUSH.HIT_MS);
   state.credit(target, "cannon", now, launcher, { gems: spill, earned, projectileId: flier.sessionId, out });
   spendMissileMass(state, flier, now, target);
   if (!out && !target.spawnProtected && now >= target.stunImmuneUntil) target.stun(now, CANNON.IMPACT_STUN_MS, deliberate);

@@ -2,7 +2,7 @@ import type { GameState } from "../schema/GameState.js";
 import { PlayerSchema } from "../schema/PlayerSchema.js";
 import { airflowQuality, bodyPullScale, cleanAir, drainRamp, innerBodyPullBoost, lethalShare, pressureBuildSeconds, retreatPull, scaleDrain } from "../game/airflow.js";
 import { moveSpeed } from "../game/movement.js";
-import { CANNON, EXHALE, GAME_CONSTANTS } from "../constants/gameConstants.js";
+import { CANNON, EXHALE, GAME_CONSTANTS, RUSH } from "../constants/gameConstants.js";
 
 import { canCatch, launchSpeed, captureHoldMs, shooterMassContribution, captureGrowthTransfer } from "../game/cannon.js";
 import { GustWaveSchema } from '../schema/GustWaveSchema.js';
@@ -32,6 +32,7 @@ export function finishWithReward(state: GameState, target: PlayerSchema, byId: s
   if (recipient && recipient !== target) {
     if (recipient.state === PLAYER_STATE.ALIVE) recipient.setGems(recipient.gems + earned, state.worldWidth, state.worldHeight);
     else recipient.pendingCombatGems += earned;
+    recipient.rush(now, RUSH.HIT_MS);
     if (how === 'mouth') { recipient.stolenTotal += earned; target.robbedTotal += earned; }
   } else if (gems > 0) sprayGems(state, x, y, gems, now, target.sessionId);
   state.onEvent?.('combatReward', { eventId: `${target.sessionId}:${state.nextCombatRewardId++}`, byId, targetId: target.sessionId,

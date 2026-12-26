@@ -1,4 +1,4 @@
-import { ARENA_RULES, EXHALE, SHIFT } from '../../server/constants/gameConstants'
+import { ARENA_RULES, EXHALE, RUSH, SHIFT } from '../../server/constants/gameConstants'
 import { walk } from '../../server/game/movement'
 import { puffDrift } from '../../server/game/puffImpulse'
 import { constrainArena } from '../../server/game/arenaBoundary'
@@ -32,7 +32,7 @@ export class MovementPrediction {
         const rimFrom = { x: box.x, y: box.y }
         puffDrift(box, { x: me.puffVx, y: me.puffVy }, deltaTime, state.worldWidth, state.worldHeight)
         puffDrift(box, { x: me.gustVx, y: me.gustVy }, deltaTime, state.worldWidth, state.worldHeight, EXHALE.REAR_DRAG)
-        walk(box, this.velocity, steer, deltaTime, state.worldWidth, state.worldHeight)
+        walk(box, this.velocity, steer, deltaTime, state.worldWidth, state.worldHeight, me.rushing ? RUSH.SPEED : 1)
         // Creatures are solid: stop at anyone you walk into and slide along them, as the server does
         const myId = mode.multiplayerManager?.localSessionId
         state.players.forEach((other: SyncedPlayer, id: string) => {

@@ -1,6 +1,6 @@
 import * as schema from "@colyseus/schema";
 const { Schema, type } = schema;
-import { CANNON, EXHALE, GAME_CONSTANTS } from "../constants/gameConstants.js";
+import { CANNON, EXHALE, GAME_CONSTANTS, RUSH } from "../constants/gameConstants.js";
 import { loadedTurnStep, turnStep, walk } from "../game/movement.js";
 import { breathRate } from "../game/airflow.js";
 import { addBodyGrowth, bodyGrowthForGems, bodyMass, bodyWidthForGrowth, maximumBodyGrowth } from '../game/creatureSize.js';
@@ -152,6 +152,15 @@ class PlayerSchema extends Schema {
   readonly escapeStep = 0;
   readonly dazedUntil = 0;
   readonly escapeMissAt = 0;
+  /** Moving faster for a moment after something bold (synced; see RUSH) */
+  rushing = false;
+  private rushEndsAt = 0;
+  rush(now: number, ms: number): void {
+    if (this.state !== PLAYER_STATE.ALIVE) return;
+    this.rushing = true;
+    this.rushEndsAt = Math.max(this.rushEndsAt, now + ms);
+  }
+  private endRush(): void { this.rushing = false; this.rushEndsAt = 0; }
   /** Server-only: when the last counted wriggle landed */
   struggledAt = 0;
   captureRatio = 0;
@@ -252,6 +261,7 @@ class PlayerSchema extends Schema {
   /** Put the player at a spot, in play and protected for a moment */
   spawnAt(x: number, y: number, now: number): void {
     this.land();
+    this.endRush();
     this.relicCometReady = false;
     this.shotMassBonus = 0; this.shotShooterWidth = 0; this.shotOwner = "";
     this.capturedBy = this.gulping = ""; this.captureNeedsRelease = false;
@@ -305,6 +315,7 @@ class PlayerSchema extends Schema {
   /** Hit with no gems left: out of play until respawnAt */
   knockOut(now: number): void {
     this.weaponInjury.clear();
+    this.endRush();
     this.clearLoadedTurn();
     this.relicCometReady = false;
     this.shotMassBonus = 0; this.shotShooterWidth = 0; this.shotOwner = "";
@@ -686,6 +697,7 @@ class PlayerSchema extends Schema {
     }
     if (this.spawnProtected && now >= this.protectedUntil) this.spawnProtected = false;
     if (this.recovering && now >= this.recoverUntil) this.recovering = false;
+    if (this.rushing && now >= this.rushEndsAt) this.endRush();
     // Breath runs out (a clean beam uses less, or even refills it)
     if (this.inhaling) {
       this.breathe(now);
@@ -713,7 +725,7 @@ class PlayerSchema extends Schema {
     const steer = this.recovering || this.stunned || this.flying || this.capturedBy ? { x: 0, y: 0 } : { x: this.steerX, y: this.steerY };
     const box = { x: this.x, y: this.y, width: this.width, height: this.height };
     const velocity = { x: this.walkX, y: this.walkY };
-    walk(box, velocity, steer, deltaTime, worldWidth, worldHeight);
+    walk(box, velocity, steer, deltaTime, worldWidth, worldHeight, this.rushing ? RUSH.SPEED : 1);
     this.walkX = velocity.x;
     this.walkY = velocity.y;
     // Facing: toward the aim while inhaling, otherwise where you steer
@@ -822,3 +834,4 @@ type("number")(PlayerSchema.prototype, "puffVy");
 type("number")(PlayerSchema.prototype, "gustVx");
 type("number")(PlayerSchema.prototype, "gustVy");
 type("boolean")(PlayerSchema.prototype, "relicCometReady");
+type("boolean")(PlayerSchema.prototype, "rushing");

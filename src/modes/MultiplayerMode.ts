@@ -104,6 +104,7 @@ export class MultiplayerMode {
         if (!this.isPractice) window.dispatchEvent(new CustomEvent('ascend:activity', { detail: text }))
     }
     private wasLoaded = false
+    private wasRushing = false
     /** When you last wriggled while caught, for the escape meter's bounce */
     wriggledAt = 0
     private wasCaptured = false
@@ -887,6 +888,9 @@ export class MultiplayerMode {
             }
             this.wasHoldingCritter = holdingCritter
             const captured = Boolean(me?.capturedBy || me?.gulping)
+            const rushing = Boolean(me?.rushing)
+            if (rushing && !this.wasRushing) sound.play('surge')
+            this.wasRushing = rushing
             if (captured && !this.wasCaptured) { sound.play('capture'); buzz(me?.capturedBy ? [30, 30, 30] : 35); this.addShake(6) }
             this.wasCaptured = captured
             if (this.controls) {

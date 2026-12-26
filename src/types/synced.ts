@@ -246,6 +246,7 @@ export interface SyncedPlayer {
     gustVx: number
     gustVy: number
     relicCometReady: boolean
+    rushing: boolean
 }
 
 /** PracticeSchema, as synced to the browser */

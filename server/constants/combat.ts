@@ -110,6 +110,8 @@ export const CRITTERS = {
   HIT_SHARE: 0.1, // a hit knocks this share of the target's gems loose...
   HIT_MIN: 3, // ...at least this many...
   HIT_MAX: 40, // ...at most this many, and never below the knockout line
+  DAZE_RATIO: 1.3, // someone this much wider than the thrower is also dazed for a moment, and drops whoever it holds...
+  DAZE_MS: 500, // ...this long, under the usual pause between stuns
   RESPAWN_MS: 4000, // after a hit the critter scampers off and a fresh one turns up elsewhere this much later
 } as const;
 
@@ -210,6 +212,17 @@ export const STRUGGLE = {
   SPILL_SHARE: 0.08, // the captor coughs up this share of its gems...
   SPILL_MIN: 3, // ...at least this many...
   SPILL_MAX: 60, // ...at most this many, and never below the knockout line
+} as const;
+
+/**
+ * Rush: pulling off something bold makes you fast for a moment, whatever your size. It keeps a giant's
+ * hunt moving, and gives a small creature the getaway it earned. One rule for everyone.
+ */
+export const RUSH = {
+  SPEED: 1.35, // times your usual top speed
+  HIT_MS: 3500, // landing a cannonball, or finishing someone off
+  ESCAPE_MS: 2500, // wriggling out of a mouth
+  CRITTER_MS: 2000, // landing a spat critter
 } as const;
 
 /** Provisional body-projectile injury qualification; does not change damage or the injury timer. */

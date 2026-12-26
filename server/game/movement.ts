@@ -27,9 +27,10 @@ export function walk(
   steer: { x: number; y: number },
   deltaTime: number,
   worldWidth: number,
-  worldHeight: number
+  worldHeight: number,
+  boost = 1
 ): void {
-  const speed = moveSpeed(box.width);
+  const speed = moveSpeed(box.width) * boost;
   // Never faster than your top speed (growing slows you at once)
   const current = Math.hypot(velocity.x, velocity.y);
   if (current > speed) {

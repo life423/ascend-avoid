@@ -1,12 +1,13 @@
 import type { GameState } from "../schema/GameState.js";
 import type { PlayerSchema } from "../schema/PlayerSchema.js";
 import { CritterSchema } from "../schema/CritterSchema.js";
-import { GAME_CONSTANTS } from "../constants/gameConstants.js";
+import { GAME_CONSTANTS, RUSH } from "../constants/gameConstants.js";
 import { constrainArenaPoint } from "../game/arenaBoundary.js";
 import { gemClearOfHoles } from "../game/arenaPlacement.js";
 import { sprayGems } from "./gems.js";
 
 const { CRITTERS, GEMS, INHALE, PLAYER_STATE } = GAME_CONSTANTS;
+
 
 /** How far (0..1) along the segment a→b first comes within radius of c, or Infinity if it never does. */
 export function sweepAlong(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, radius: number): number {
@@ -99,6 +100,12 @@ function hit(state: GameState, critter: CritterSchema, target: PlayerSchema, now
   }
   const speed = Math.hypot(critter.vx, critter.vy) || 1;
   target.pushWithControl(critter.vx / speed, critter.vy / speed, 160);
+  const thrower = state.players.get(by);
+  if (thrower && !target.spawnProtected) {
+    thrower.rush(now, RUSH.CRITTER_MS);
+    // Good aim beats size: a much bigger creature is dazed, and lets go of anyone it's holding
+    if (target.width >= thrower.width * CRITTERS.DAZE_RATIO && now >= target.stunImmuneUntil) target.stun(now, CRITTERS.DAZE_MS);
+  }
   state.onEvent?.("impact", { x: Math.round(tx), y: Math.round(ty), size: Math.round(target.width), kind: "critter", byId: by, targetId: target.sessionId, gems: lost });
   state.onEvent?.("critterHit", { id: by, targetId: target.sessionId, gems: lost });
   critter.vanish(state.time + CRITTERS.RESPAWN_MS);

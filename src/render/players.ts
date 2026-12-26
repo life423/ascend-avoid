@@ -11,6 +11,40 @@ import { formatGems } from '../utils/score'
 
 const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)')
 
+/** Rush: warm streaks trailing behind a creature that has just done something bold, longer the faster it goes */
+function drawRush(ctx: CanvasRenderingContext2D, player: SyncedPlayer, x: number, y: number, size: number, timestamp: number, label: boolean): void {
+    const u = 1 / Math.max(0.001, Math.abs(ctx.getTransform().a))
+    const speed = Math.hypot(player.movementVx, player.movementVy)
+    ctx.save()
+    if (speed > 30) {
+        const bx = -player.movementVx / speed, by = -player.movementVy / speed
+        ctx.lineCap = 'round'
+        for (let i = 0; i < 5; i++) {
+            const side = (i - 2) * size * 0.2
+            const flicker = REDUCED_MOTION.matches ? 0.8 : 0.65 + 0.35 * Math.sin(timestamp / 45 + i * 2.1)
+            const from = size * (0.5 - Math.abs(i - 2) * 0.07), length = (size * 0.45 + 16 * u) * flicker * Math.min(1, speed / 200)
+            const sx = x + bx * from - by * side, sy = y + by * from + bx * side
+            ctx.strokeStyle = i % 2 ? 'rgba(255, 216, 77, 0.85)' : 'rgba(255, 138, 30, 0.85)'
+            ctx.lineWidth = Math.max(2.5 * u, size * 0.09)
+            ctx.beginPath()
+            ctx.moveTo(sx, sy)
+            ctx.lineTo(sx + bx * length, sy + by * length)
+            ctx.stroke()
+        }
+    }
+    if (label) {
+        ctx.font = `800 ${12 * u}px ${FONT}`
+        ctx.textAlign = 'center'
+        ctx.lineJoin = 'round'
+        ctx.lineWidth = 3 * u
+        ctx.strokeStyle = '#07111e'
+        ctx.fillStyle = '#ffb02e'
+        ctx.strokeText('RUSH!', x, y + size / 2 + 22 * u)
+        ctx.fillText('RUSH!', x, y + size / 2 + 22 * u)
+    }
+    ctx.restore()
+}
+
 /** Where a captive is drawn this frame while it's being sucked in: its center, and how far down the throat it has shrunk */
 export interface HeldPose {
     x: number
@@ -190,6 +224,7 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         ctx.stroke()
         ctx.restore()
     }
+    if (player.rushing && !held && !player.flying) drawRush(ctx, player, centerX, centerY, size, timestamp, isLocal && shieldLeft <= 0)
     if (player.sliding) {
         // Dust kicked up by a slide or a skid
         ctx.fillStyle = 'rgba(200, 210, 220, 0.35)'
