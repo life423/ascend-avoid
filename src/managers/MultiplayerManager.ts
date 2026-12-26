@@ -226,6 +226,9 @@ export class MultiplayerManager {
             ...data, by: display(data.byId, data.by), from: display(data.fromId, data.from),
         }));
         onMessage('jackpot', (data: { byId: string; by: string }) => this.eventBus.emit('multiplayer:jackpot', { ...data, by: display(data.byId, data.by) }));
+        onMessage('breakout', (data: { id: string; name: string; captorId: string; captor: string }) => this.eventBus.emit('multiplayer:breakout', {
+            ...data, name: display(data.id, data.name), captor: display(data.captorId, data.captor),
+        }));
         onMessage('burst', (data) => this.eventBus.emit('multiplayer:burst', data));
         onMessage('impact', (data) => this.eventBus.emit('multiplayer:impact', data));
         onMessage('critterHit', (data: { id: string; targetId: string; gems: number }) => this.eventBus.emit('multiplayer:critterHit', data));

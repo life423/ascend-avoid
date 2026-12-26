@@ -193,6 +193,7 @@ export function updateInhales(state: GameState, now: number, deltaTime: number) 
       eater.gulpEndsAt = state.time + caught.captureHoldMs;
       eater.captureNeedsRelease = true;
       caught.capturedBy = eater.sessionId;
+      caught.struggle = 0; caught.struggledAt = now;
       caught.weaponInjury.clear();
       state.clearTheftFor(caught.sessionId); state.clearTheftFor(eater.sessionId);
       const amount = captureGrowthTransfer(caught.gems, state.worldWidth, state.worldHeight);
@@ -495,7 +496,7 @@ function endTheft(state: GameState, thief: PlayerSchema, now: number, next = "")
 }
 
 /** A captive goes free: pushed clear along (ax, ay), and safe from being caught again for a moment */
-function free(state: GameState, captive: PlayerSchema, ax: number, ay: number, now: number, push: number = CANNON.BREAK_PUSH): void {
+export function free(state: GameState, captive: PlayerSchema, ax: number, ay: number, now: number, push: number = CANNON.BREAK_PUSH): void {
   const captor = state.players.get(captive.capturedBy);
   if (captor) {
     // Mouth positions are inside large bodies. Start clear, choosing an open side at arena edges.

@@ -167,6 +167,18 @@ export class BotBrain {
   /** Whether this minnow has grown enough and now just keeps out of the way */
   isFullMinnow(bot: PlayerSchema): boolean { return this.minnow && bot.gems >= BOTS.MINNOW.FULL_GEMS; }
 
+  /** Whether this caught bot presses its button right now (its tier sets how fast it can, slower than a quick thumb) */
+  wrigglesNow(captorId: string, now: number): boolean {
+    if (this.wriggle?.captor !== captorId || now - this.wriggle.next > 2000) {
+      this.wriggle = { captor: captorId, next: now + between(BOTS.STRUGGLE_START_MS, Math.random) };
+      return false;
+    }
+    if (now < this.wriggle.next) return false;
+    this.wriggle.next = now + BOTS.STRUGGLE_TAP_MS[this.skill] * (0.8 + Math.random() * 0.4);
+    return true;
+  }
+  private wriggle: { captor: string; next: number } | null = null;
+
   /** Remember who caught or robbed this bot: for a while it would rather hunt them, and fire at them, than anyone else */
   noteWronged(id: string, now: number): void {
     if (this.grudge?.id === id && this.grudge.until - now > BOTS.GRUDGE_MS - 1000) return;

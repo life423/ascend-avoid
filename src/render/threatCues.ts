@@ -66,5 +66,20 @@ export function drawThreatChip(mode: MultiplayerMode, ctx: CanvasRenderingContex
   ctx.strokeStyle = DANGER_COLOR; ctx.lineWidth = 2 * u; ctx.stroke()
   ctx.fillStyle = DANGER_COLOR; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
   ctx.fillText(chip.text, x + w / 2, y + h / 2 + u)
+  if (chip.kind === 'caught') {
+    // The escape meter: fills with every press, with a small bounce on each one
+    const share = Math.max(0, Math.min(1, Number(me.struggle) || 0)), mw = 170 * u, mh = 34 * u
+    const beat = Math.max(0, 1 - (performance.now() - mode.wriggledAt) / 120) * .06
+    const mx = canvas.width / 2, my = Math.min(canvas.height * .7, sy + r + 46 * u)
+    ctx.translate(mx, my); ctx.scale(1 + beat, 1 + beat)
+    ctx.fillStyle = 'rgba(7, 19, 31, 0.9)'; roundedRect(ctx, -mw / 2, -mh / 2, mw, mh, mh / 2); ctx.fill()
+    if (share > 0) {
+      ctx.save(); roundedRect(ctx, -mw / 2, -mh / 2, mw, mh, mh / 2); ctx.clip()
+      ctx.fillStyle = '#1f9d8f'; ctx.fillRect(-mw / 2, -mh / 2, mw * share, mh); ctx.restore()
+    }
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5 * u; roundedRect(ctx, -mw / 2, -mh / 2, mw, mh, mh / 2); ctx.stroke()
+    ctx.fillStyle = '#ffffff'; ctx.font = `800 ${14 * u}px ${FONT}`
+    ctx.fillText('Tap fast to escape!', 0, u)
+  }
   ctx.restore()
 }

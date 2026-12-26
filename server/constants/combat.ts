@@ -195,6 +195,23 @@ export const CANNON = {
   BOUNCE: 0.35, // the flier bounces back keeping this share of its speed; one damaging hit per launch
 } as const;
 
+/**
+ * Breaking free of a mouth: every fresh press while caught is a wriggle, and enough of them pop the
+ * captive out behind its captor, who is briefly dazed and coughs up some gems. One rule for everyone;
+ * a captor beats it by firing sooner.
+ */
+export const STRUGGLE = {
+  TAPS_MIN: 8, // presses to get out of a mouth just big enough to catch you...
+  TAPS_MAX: 13, // ...and out of one RATIO_MAX times your width or more
+  RATIO_MAX: 4,
+  TAP_GAP_MS: 110, // faster presses than this count once, so an auto-clicker gains nothing
+  POP_PUSH: 190, // thrown this far clear
+  CAPTOR_DAZE_MS: 600,
+  SPILL_SHARE: 0.08, // the captor coughs up this share of its gems...
+  SPILL_MIN: 3, // ...at least this many...
+  SPILL_MAX: 60, // ...at most this many, and never below the knockout line
+} as const;
+
 /** Provisional body-projectile injury qualification; does not change damage or the injury timer. */
 export const PROJECTILE_INJURY = {
   MIN_POWER_SHARE: 0.08,

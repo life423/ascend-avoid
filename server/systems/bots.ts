@@ -8,6 +8,7 @@ import { botShotView, botShotVisible, cannonTargetAppeal, leaderShotOpportunity 
 import { exhale, fireCaptive, stealWeight, injuryVulnerable } from "./inhale.js";
 import { botPreyAvailable, botSuctionThreat } from '../game/botTargets.js';
 import { waveIntercepts } from '../game/gustWave.js';
+import { wriggle } from './struggle.js';
 import { blackHoleIsLethal } from '../game/blackHole.js';
 
 const { PLAYER_STATE, BOTS, INHALE, BOMBS } = GAME_CONSTANTS;
@@ -22,6 +23,7 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
   if (bot.capturedBy) {
     brain?.cannonAim.reset();
     bot.steer(0, 0);
+    if (brain?.wrigglesNow(bot.capturedBy, now)) wriggle(state, bot, now);
     return;
   }
   const cometEscape = brain?.relicDodge.move(bot, state, now);

@@ -66,6 +66,7 @@ type ImpactEvent = {
     byId?: string; targetId?: string; projectileId?: string
     out?: boolean; glancing?: boolean; gems?: number
 }
+type BreakoutEvent = { id: string; name: string; captorId: string; captor: string; gems: number; x: number; y: number; size: number }
 type CreditEvent = ImpactEvent & {
     how: string; by?: string; target?: string; earned?: number; surface?: string; struckName?: string
 }
@@ -97,6 +98,8 @@ export class MultiplayerMode {
         if (!this.isPractice) window.dispatchEvent(new CustomEvent('ascend:activity', { detail: text }))
     }
     private wasLoaded = false
+    /** When you last wriggled while caught, for the escape meter's bounce */
+    wriggledAt = 0
     private wasCaptured = false
     private releaseControls = (): void => {
         this.relicCometAim?.close()
@@ -408,6 +411,7 @@ export class MultiplayerMode {
             if (this.countsForStickers && data?.byId === this.multiplayerManager?.localSessionId) this.stickers.noteJackpot()
         })
 
+        eventBus.on('multiplayer:breakout', (data: BreakoutEvent) => this.noteBreakout(data))
         eventBus.on('multiplayer:roundOver', (data: RoundResultView) => {
             this.roundResult = data
             this.banner = null
@@ -597,6 +601,12 @@ export class MultiplayerMode {
             }
             this.resetMotion()
             return
+        }
+        // Caught: every fresh press is a wriggle toward breaking free
+        const presses = this.controls?.takePresses() ?? 0
+        if (me.capturedBy && me.state === 'alive' && !editing) {
+            for (let i = 0; i < Math.min(3, presses); i++) this.multiplayerManager?.sendMessage('wriggle', {})
+            if (presses) this.wriggledAt = now
         }
         // Send releases before any disabled-movement early return, including while stunned or flying.
         const cancelled = events.includes('cancel')
@@ -867,6 +877,7 @@ export class MultiplayerMode {
             this.wasCaptured = captured
             if (this.controls) {
                 this.controls.action = me?.capturedBy ? 'CAPTURED' : me?.gulping ? 'FIRE' : me?.breathingBlocked ? 'INJURED' : me?.mouth ? 'SPIT' : 'INHALE'
+                this.controls.struggle = me?.capturedBy ? Number(me.struggle) || 0 : 0
                 this.controls.puffCooldown = Math.max(0, ((me?.puffReadyAt ?? 0) - this.worldNow(state, timestamp)) / 1000)
                 this.controls.puffNeedsBreath = this.stamina < EXHALE.BREATH_COST
                 this.controls.simpleLabels = this.newcomer
@@ -1087,6 +1098,23 @@ export class MultiplayerMode {
         if (involved) {
             this.addShake(Math.min(9, 3 + size * 0.04))
             sound.play(cannon && Number(data.gems) > 0 ? data.out ? 'shatter' : 'cannon' : 'impact')
+        }
+    }
+
+    /** Someone wriggled out of a mouth: a pop at the captor, and a banner for whoever got away */
+    private noteBreakout(data: BreakoutEvent): void {
+        const localId = this.multiplayerManager?.localSessionId
+        const x = Number(data?.x), y = Number(data?.y)
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return
+        this.bursts.push({ x, y, size: Number(data.size) || 40, color: '#9df5ff', at: performance.now() })
+        if (data.id === localId) {
+            this.banner = { title: 'You broke free!', sub: data.gems > 0 ? `${data.gems} GEMS SHAKEN LOOSE` : 'NOW RUN', at: performance.now() }
+            sound.play('parry')
+            this.addShake(8)
+        } else if (data.captorId === localId) {
+            this.addNotice(`${data.name} broke free! Fire sooner next time.`, true)
+            sound.play('hurt')
+            this.addShake(6)
         }
     }
 

@@ -152,6 +152,8 @@ class PlayerSchema extends Schema {
   readonly escapeStep = 0;
   readonly dazedUntil = 0;
   readonly escapeMissAt = 0;
+  /** Server-only: when the last counted wriggle landed */
+  struggledAt = 0;
   captureRatio = 0;
   captureHoldMs = 0;
   /** Server-only: smoothed airflow quality on each creature, when the latch began and when it last slipped, its score, whether it owns the focused connection, and the aim it adds */

@@ -3,7 +3,7 @@ import { WORLD, GEMS, PUSH, TRAFFIC, BALLS, COMETS, SHIFT, TURBINE, SURGE } from
 import { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS } from './combat.js';
 
 export { WORLD, GEMS, PUSH, TRAFFIC, BALLS, COMETS, SHIFT, TURBINE, SURGE, BLACK_HOLE, ROUND } from './world.js';
-export { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS, PROJECTILE_INJURY, EXHALE } from './combat.js';
+export { FACING, INHALE, BOMBS, LATCH, CANNON, CRITTERS, STRUGGLE, PROJECTILE_INJURY, EXHALE } from './combat.js';
 export { PINWHEEL, SHOCKWAVE, WEAPON_RECIPES, WEAPON_FLEET, WEAPON_SHOTS, RELIC, WEAPON_FAIRNESS, WEAPON_INJURY, type WeaponKind } from './weapons.js';
 
 // Canvas defaults - improved aspect ratio
@@ -110,6 +110,8 @@ export const BOTS = {
     average: { share: 0.6, thinkMs: [220, 320], mistakes: 1, noticeMs: [500, 800], aim: 1, fireReact: 1, hunt: 1, inhaleAim: 0.28, content: [800, 1400] },
     sharp: { share: 0.15, thinkMs: [190, 250], mistakes: 0.5, noticeMs: [300, 500], aim: 0.75, fireReact: 0.85, hunt: 1.1, inhaleAim: 0.16, content: [1400, 2200] },
   },
+  STRUGGLE_START_MS: [500, 900], // a caught bot takes this long to realize it, then wriggles once every so often:
+  STRUGGLE_TAP_MS: { clumsy: 440, average: 350, sharp: 270 },
   INHALE_AIM_SETTLE_MS: 1200, // a bot's first aim at someone is off by its tier's error, and it corrects over about this long, like a thumb on a stick
   AFTER_CATCH_SHUN_MS: 30000, // a bot that just caught someone looks for someone else to chase for this long
   RECENT_CATCH_MS: 45000, // a creature caught by any bot this recently is less appealing to every bot...

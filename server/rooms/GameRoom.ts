@@ -1,3 +1,4 @@
+import { wriggle } from "../systems/struggle.js";
 import { syncInjuryState } from '../systems/inhale.js';
 import { Room, Client } from "colyseus";
 import { GAME_CONSTANTS } from "../constants/gameConstants";
@@ -108,6 +109,12 @@ export class GameRoom extends Room<GameState> {
       if (player.gulping) fireCaptive(this.state, player, now);
       else if (player.mouth) this.state.spit(player, Math.cos(player.facing), Math.sin(player.facing), now);
       else exhale(this.state, player, now);
+    });
+    // Caught in someone's mouth: each fresh press is a wriggle toward breaking free
+    this.onMessage("wriggle", (client) => {
+      if (!this.allowMessage(client) || !this.gameplayReady) return;
+      const player = this.state.players.get(client.sessionId);
+      if (player) wriggle(this.state, player, Date.now());
     });
     this.onMessage("exhale", (client) => {
       // Releasing inhale preserves collected weapon cargo too.
