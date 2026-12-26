@@ -55,7 +55,6 @@ export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContex
     ctx.restore()
     // Under the clock: what this round features, and gold while gems count double
     const twist = twistText(state.roundTwist)
-
     const double = gemFactor(state, mode.worldNow(state, timestamp)) > 1
     ctx.save()
     ctx.globalAlpha = solid
