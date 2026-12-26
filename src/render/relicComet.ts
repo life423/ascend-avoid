@@ -3,13 +3,14 @@ import type { SyncedGameState } from '../types/synced'
 import { RELIC } from '../../server/constants/gameConstants'
 import { inView, segmentInView } from './shared'
 import { FONT } from './style'
+import { drawCometTail, drawCrumbs, drawNest, drawRockCritter } from './relicArt'
 
 export const RELIC_STYLE = {
     relic: '#ffda8e',
     relay: '#8adfff',
     caution: '#ffb1a2',
     danger: '#ff866f',
-    ink: '#101821',
+    ink: '#1a0f2e',
 } as const
 
 const TAU = Math.PI * 2
@@ -19,7 +20,6 @@ const FALL_Y = 1370
 const MAX_TAIL_LENGTH = 1400
 const IMPACT_FLASH_MS = 105
 const IMPACT_RIPPLE_MS = 340
-const RELIC_HULL = [[-.63, -.76], [.26, -.94], [.84, -.5], [.98, .13], [.57, .75], [-.2, .96], [-.81, .53], [-.97, -.13]] as const
 const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value))
 
@@ -56,74 +56,9 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 
 function drawRelay(ctx: CanvasRenderingContext2D, x: number, y: number, pixel: number, ownTow: boolean): void {
     const r = RELIC.RELAY_RADIUS
-    disk(ctx, x, y, r, 'rgba(83, 176, 218, .055)')
-    ring(ctx, x, y, r, 'rgba(9, 25, 37, .8)', 3.8 * pixel)
-    ring(ctx, x, y, r, 'rgba(138, 223, 255, .63)', 1.6 * pixel)
-    ctx.lineWidth = 2 * pixel
-    ctx.strokeStyle = RELIC_STYLE.relay
-    ctx.beginPath()
-    for (let i = 0; i < 4; i++) {
-        const angle = Math.PI * i / 2
-        const dx = Math.cos(angle), dy = Math.sin(angle)
-        ctx.moveTo(x + (r - 7 * pixel) * dx, y + (r - 7 * pixel) * dy)
-        ctx.lineTo(x + (r + 3 * pixel) * dx, y + (r + 3 * pixel) * dy)
-    }
-    ctx.stroke()
+    drawNest(ctx, x, y, r, pixel, RELIC_STYLE.relay)
     label(ctx, 'RELAY', x, y - (ownTow ? 7 * pixel : 0), RELIC_STYLE.relay, pixel)
     if (ownTow) label(ctx, 'Tow here', x, y + 8 * pixel, '#d4f2ff', pixel)
-}
-
-function drawRelic(ctx: CanvasRenderingContext2D, x: number, y: number, pixel: number): void {
-    const r = Math.max(RELIC.RADIUS, 8 * pixel)
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(r, r)
-    ctx.lineJoin = 'round'
-    ctx.fillStyle = '#302c39'
-    ctx.strokeStyle = '#13141d'
-    ctx.lineWidth = Math.max(.055, 3.5 * pixel / r)
-    ctx.beginPath()
-    RELIC_HULL.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py))
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-    // Large, interlocking faces give the object depth while its silhouette stays clear at zoom.
-    ctx.fillStyle = '#6e5061'
-    ctx.beginPath()
-    ctx.moveTo(-.63, -.76); ctx.lineTo(.26, -.94); ctx.lineTo(.84, -.5)
-    ctx.lineTo(.33, -.34); ctx.lineTo(-.42, -.37); ctx.lineTo(-.97, -.13)
-    ctx.closePath(); ctx.fill()
-    ctx.fillStyle = '#483343'
-    ctx.beginPath()
-    ctx.moveTo(.84, -.5); ctx.lineTo(.98, .13); ctx.lineTo(.57, .75)
-    ctx.lineTo(-.2, .96); ctx.lineTo(.01, .51); ctx.lineTo(.33, -.34)
-    ctx.closePath(); ctx.fill()
-    ctx.lineWidth = Math.max(.028, 1.35 * pixel / r)
-    ctx.strokeStyle = '#d4a16c'
-    ctx.beginPath()
-    RELIC_HULL.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py))
-    ctx.closePath(); ctx.stroke()
-    // One embedded gold seam is distinct from the loose gem silhouettes.
-    ctx.fillStyle = '#171820'
-    ctx.beginPath()
-    ctx.moveTo(-.33, -.39); ctx.lineTo(.45, -.31); ctx.lineTo(.61, -.05)
-    ctx.lineTo(.24, .43); ctx.lineTo(-.48, .26); ctx.lineTo(-.58, -.03)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = '#bb7750'
-    ctx.beginPath()
-    ctx.moveTo(-.30, -.31); ctx.lineTo(.4, -.25); ctx.lineTo(.52, -.04)
-    ctx.lineTo(.21, .34); ctx.lineTo(-.41, .20); ctx.lineTo(-.49, -.02)
-    ctx.closePath(); ctx.fill()
-    ctx.fillStyle = RELIC_STYLE.relic
-    ctx.beginPath()
-    ctx.moveTo(-.30, -.31); ctx.lineTo(.4, -.25); ctx.lineTo(.11, .05); ctx.lineTo(-.49, -.02)
-    ctx.closePath(); ctx.fill()
-    ctx.strokeStyle = '#e5b88b'
-    ctx.beginPath()
-    ctx.moveTo(-.62, .47); ctx.lineTo(-.35, .56); ctx.moveTo(.57, .43); ctx.lineTo(.74, .19)
-    ctx.stroke()
-    ctx.restore()
 }
 
 function drawTow(ctx: CanvasRenderingContext2D, fromX: number, fromY: number, x: number, y: number, pixel: number): void {
@@ -200,6 +135,7 @@ function drawStrikeImpact(ctx: CanvasRenderingContext2D, x: number, y: number, a
     const travel = reduce ? 1 : clamp01(age / IMPACT_RIPPLE_MS)
     const radius = RELIC.OUTER_RADIUS * (1 - (1 - travel) ** 2)
     ctx.globalAlpha *= 1 - age / RELIC.IMPACT_VISIBLE_MS
+    if (!reduce) drawCrumbs(ctx, x, y, radius, 7 * pixel)
     ctx.beginPath()
     ctx.arc(x, y, radius, 0, TAU)
     ctx.lineWidth = 5.6 * pixel
@@ -210,51 +146,13 @@ function drawStrikeImpact(ctx: CanvasRenderingContext2D, x: number, y: number, a
     ctx.stroke()
 }
 
-/** A hot, angular nucleus and tapered tail distinguish the earned strike from roaming traffic. */
+/** The rock critter wide awake and loving it, with a flame tail that marks it out from roaming traffic. */
 function drawFallingComet(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, tailLength: number, fall: number): void {
     ctx.save()
-    // Near contact, the broad nucleus remains readable without covering the target area.
-    ctx.globalAlpha *= .94 - .31 * fall
-    ctx.translate(x, y)
-    ctx.rotate(Math.atan2(FALL_Y, FALL_X))
-    ctx.scale(radius, radius)
-    const tail = tailLength / radius
-    ctx.fillStyle = 'rgba(255, 110, 86, .31)'
-    ctx.beginPath()
-    ctx.moveTo(-tail, -.09)
-    ctx.quadraticCurveTo(-tail * .45, -1.15, -.35, -.99)
-    ctx.quadraticCurveTo(.7, 0, -.35, 1.0)
-    ctx.quadraticCurveTo(-tail * .45, 1.05, -tail, -.09)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(255, 191, 122, .68)'
-    ctx.beginPath()
-    ctx.moveTo(-tail * .79, -.02)
-    ctx.quadraticCurveTo(-tail * .36, -.55, -.3, -.63)
-    ctx.lineTo(.42, .06)
-    ctx.lineTo(-.25, .55)
-    ctx.quadraticCurveTo(-tail * .36, .45, -tail * .79, -.02)
-    ctx.fill()
-    disk(ctx, 0, 0, 1.22, 'rgba(255, 143, 94, .27)')
-    ctx.fillStyle = '#ffb073'
-    ctx.strokeStyle = '#ffe1a5'
-    ctx.lineWidth = .10
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    ctx.moveTo(-.96, -.31); ctx.lineTo(-.44, -.85); ctx.lineTo(.3, -.93)
-    ctx.lineTo(.87, -.46); ctx.lineTo(.97, .32); ctx.lineTo(.4, .91)
-    ctx.lineTo(-.42, .86); ctx.lineTo(-.92, .4)
-    ctx.closePath(); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = '#fff2ca'
-    ctx.beginPath()
-    ctx.moveTo(-.39, -.43); ctx.lineTo(.34, -.58); ctx.lineTo(.71, -.24)
-    ctx.lineTo(.64, .4); ctx.lineTo(.11, .62); ctx.lineTo(-.28, .38)
-    ctx.closePath(); ctx.fill()
-    ctx.strokeStyle = '#d76b59'
-    ctx.lineWidth = .08
-    ctx.beginPath()
-    ctx.moveTo(-.46, -.81); ctx.lineTo(-.25, -.4); ctx.lineTo(-.39, -.11)
-    ctx.moveTo(-.84, .31); ctx.lineTo(-.49, .38); ctx.lineTo(-.28, .71)
-    ctx.stroke()
+    // Near contact, the rock stays readable without covering the target area.
+    ctx.globalAlpha *= .94 - .44 * fall
+    drawCometTail(ctx, x, y, radius, tailLength, Math.atan2(FALL_Y, FALL_X), Math.sin(fall * 26))
+    drawRockCritter(ctx, x, y, radius, 'thrilled')
     ctx.restore()
 }
 
@@ -286,7 +184,7 @@ export function drawRelicComet(mode: MultiplayerMode, ctx: CanvasRenderingContex
             }
         }
         if (inView(view, x, y, Math.max(RELIC.RADIUS, 8 * pixel) + 22 * pixel)) {
-            drawRelic(ctx, x, y, pixel)
+            drawRockCritter(ctx, x, y, Math.max(RELIC.RADIUS, 8 * pixel), towing ? 'peeking' : 'asleep')
             if (towing) {
                 drawRelayArrow(ctx, x, y, Math.atan2(relayY - y, relayX - x), pixel)
                 if (ownTow) {
