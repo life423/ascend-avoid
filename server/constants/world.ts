@@ -6,6 +6,7 @@
 export const WORLD = {
   WIDTH: 4200, // big enough for 12-15x giants to roam, filled to match (gems, bots, showers)
   HEIGHT: 4200,
+  PUBLIC_SIZE: 3600, // public arenas are smaller for the same 20 creatures, so somebody is usually on screen (tests and lessons keep the size above)
   VIEW_AREA: 720000,
   MIN_VIEW_ASPECT: 0.6,
   MAX_VIEW_ASPECT: 1.8,

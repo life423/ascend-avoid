@@ -170,7 +170,7 @@ class GameState extends Schema {
   nextTurbineId = 1;
   private nextFlightId = 1;
 
-  constructor(fieldGemTarget: number = GEMS.FIELD_COUNT) {
+  constructor(fieldGemTarget: number = GEMS.FIELD_COUNT, size: number = WORLD.WIDTH) {
     super();
     this.players = new MapSchema<PlayerSchema>();
     this.obstacles = new ArraySchema<ObstacleSchema>();
@@ -182,8 +182,8 @@ class GameState extends Schema {
     this.turbines = new ArraySchema<TurbineSchema>();
     this.cores = new ArraySchema<CoreSchema>();
     this.flights = new MapSchema<TurbineFlightSchema>();
-    this.worldWidth = WORLD.WIDTH;
-    this.worldHeight = WORLD.HEIGHT;
+    this.worldWidth = size;
+    this.worldHeight = size;
     this.time = 0;
     this.shiftPhase = "normal";
     this.phaseEndsAt = SHIFT.FIRST_AFTER_MS;

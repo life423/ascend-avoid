@@ -2,7 +2,7 @@ import { enableTwists } from "../systems/twists.js";
 import { wriggle } from "../systems/struggle.js";
 import { syncInjuryState } from '../systems/inhale.js';
 import { Room, Client } from "colyseus";
-import { GAME_CONSTANTS } from "../constants/gameConstants";
+import { GAME_CONSTANTS, WORLD } from "../constants/gameConstants";
 import { enableCritters } from "../systems/critters";
 import logger from "../utils/logger";
 import { GameState } from "../schema/GameState";
@@ -356,7 +356,8 @@ export class GameRoom extends Room<GameState> {
     const testInteger = (value: unknown) => !IS_PRODUCTION && typeof value === 'number' && Number.isInteger(value) ? value : undefined;
     const fieldGems = testInteger(options.testFieldGems);
     const testBots = testInteger(options.testBots);
-    this.setState(new GameState(fieldGems));
+    const testRoom = !IS_PRODUCTION && Object.keys(options).some((key) => key.startsWith("test"));
+    this.setState(new GameState(fieldGems, testRoom ? WORLD.WIDTH : WORLD.PUBLIC_SIZE));
     initializeWeaponSets(this.state, testBots !== undefined ? Number(options.testWeaponSets) || 1 : undefined);
     // ...and a world where traffic can't hit anyone (the test hits players itself)
     if (!IS_PRODUCTION && options.testCalm === true) this.state.trafficHits = false;
@@ -369,7 +370,6 @@ export class GameRoom extends Room<GameState> {
     // ...and one with no bots
     if (testBots !== undefined) this.state.botFill = testBots;
     // Test worlds have no turbines unless they ask: testTurbines true runs them as usual, "manual" places them by hand
-    const testRoom = !IS_PRODUCTION && Object.keys(options).some((key) => key.startsWith("test"));
     // Public arenas get wild critters; a test world only when it asks
     if (!testRoom || options.testCritters === true) enableCritters(this.state);
     if (testRoom) {

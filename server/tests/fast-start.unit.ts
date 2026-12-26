@@ -66,4 +66,16 @@ for (const [y, bends] of [[2060, true], [2300, false]] as const) {
   updateCritters(s, NOW, 1 / 30);
   assert.equal(critter.vy > 0, bends);
 }
+// The public arena is smaller, and everything in it, bots included, stays inside
+{
+  const size = WORLD.PUBLIC_SIZE, s = new GameState(undefined, size); enableCritters(s);
+  assert.equal(s.worldWidth, size); assert.equal(s.worldHeight, size);
+  s.loadedLandings = s.comebacks = true; s.addPlayer('p', 'P', NOW);
+  for (let i = 0; i < 900; i++) s.update(1 / 30, NOW + i * 1000 / 30);
+  assert(s.players.size > 10, 'filled with bots');
+  for (const p of s.players.values()) assert(p.state !== 'alive' || p.capturedBy || p.x >= 0 && p.y >= 0 && p.x + p.width <= size && p.y + p.height <= size, 'creatures stay inside');
+  for (const gem of s.gems.values()) assert(gem.x >= 0 && gem.y >= 0 && gem.x <= size && gem.y <= size, 'gems stay inside');
+  for (const hole of s.blackHoles) assert(hole.x < size && hole.y < size);
+  for (const fan of s.turbines) assert(fan.x < size && fan.y < size);
+}
 console.log('Fast start: loaded landings, kept gems, earned critters and curving shots passed for bots and people.');

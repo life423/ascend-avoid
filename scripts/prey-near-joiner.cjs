@@ -21,14 +21,17 @@ function one(seed, offsetMin) {
   const { viewShort } = require(path.join(DIST, 'game/camera.js'));
   const { fireCaptive } = require(path.join(DIST, 'systems/inhale.js'));
   const { enableRounds } = require(path.join(DIST, 'systems/rounds.js'));
-  const { ROUND } = require(path.join(DIST, 'constants/gameConstants.js'));
+  const { enableTwists } = require(path.join(DIST, 'systems/twists.js'));
+  const { enableCritters } = require(path.join(DIST, 'systems/critters.js'));
+  const { ROUND, WORLD } = require(path.join(DIST, 'constants/gameConstants.js'));
   let rng = seed >>> 0, clock = 1_000_000_000;
   Math.random = () => { rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0; return rng / 4294967296; };
   Date.now = () => clock;
-  const s = new GameState();
+  const s = new GameState(undefined, WORLD.PUBLIC_SIZE);
   const tick = () => { clock += DT * 1000; s.update(DT, clock); };
   s.update(0, clock);
-  enableRounds(s, clock);
+  // The same rules as a public arena
+  enableCritters(s); enableRounds(s, clock); enableTwists(s, clock + s.roundEndsAt - s.time);
   // A protected spectator parked in a corner keeps the arena populated, as a live room is
   const host = s.addPlayer('host', 'Host', clock);
   host.protectFor(1e15, clock);
@@ -45,6 +48,7 @@ function one(seed, offsetMin) {
   for (let i = 0; i < PREY_WINDOW / DT; i++) {
     park();
     if (me.state === 'alive' && !me.capturedBy && !me.flying) {
+      if (me.mouth) s.spit(me, Math.cos(me.facing), Math.sin(me.facing), clock); // landed loaded
       const cx = me.x + me.width / 2, cy = me.y + me.height / 2, half = viewShort(me.width) / 2;
       let prey = null, preyD = half, threat = null, threatD = 350;
       s.players.forEach(o => {
