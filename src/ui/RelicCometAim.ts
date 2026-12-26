@@ -378,8 +378,8 @@ export class RelicCometAim {
         ctx.translate(x, y);
         ctx.beginPath();
         traceArena(ctx, 0, 0, arenaWidth, arenaHeight, arenaCornerRadius(state.worldWidth, state.worldHeight) * scale);
-        ctx.fillStyle = '#102336'; ctx.fill();
-        ctx.strokeStyle = '#559d9d'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#1d1238'; ctx.fill();
+        ctx.strokeStyle = '#a8894f'; ctx.lineWidth = 2; ctx.stroke();
         ctx.clip();
         this.paintLandmarks(ctx, state, scale, arenaWidth, arenaHeight);
         state.players.forEach((player, id) => {
@@ -414,15 +414,15 @@ export class RelicCometAim {
         const radius = player.width / 2 * scale;
         if (radius >= 6) {
             ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
-            ctx.fillStyle = local ? 'rgba(112, 222, 192, .08)' : 'rgba(185, 205, 223, .07)'; ctx.fill();
-            ctx.strokeStyle = local ? '#5d978f' : '#506577'; ctx.lineWidth = 1; ctx.stroke();
+            ctx.fillStyle = local ? 'rgba(255, 209, 102, .1)' : 'rgba(203, 184, 240, .08)'; ctx.fill();
+            ctx.strokeStyle = local ? '#b8954c' : '#6b5a94'; ctx.lineWidth = 1; ctx.stroke();
         }
         ctx.beginPath();
         if (local) {
             ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath();
         } else ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fillStyle = local ? '#a4f0d9' : practiceTarget ? '#ffdb94' : '#c8d7e5'; ctx.fill();
-        ctx.strokeStyle = '#0a1521'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = local ? '#fff3d6' : practiceTarget ? '#ffdb94' : '#cfc2ea'; ctx.fill();
+        ctx.strokeStyle = '#140a26'; ctx.lineWidth = 1; ctx.stroke();
         if (local || practiceTarget) {
             ctx.font = '750 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             const labelY = y < 24 ? y + 13 : y - 13;
@@ -431,7 +431,7 @@ export class RelicCometAim {
     }
 
     private paintLandmarks(ctx: CanvasRenderingContext2D, state: SyncedGameState, scale: number, width: number, height: number): void {
-        ctx.strokeStyle = '#21394d'; ctx.lineWidth = 1;
+        ctx.strokeStyle = '#3a2a63'; ctx.lineWidth = 1;
         ctx.beginPath();
         for (let i = 1; i < 4; i++) {
             ctx.moveTo(width * i / 4, 0); ctx.lineTo(width * i / 4, height);
@@ -439,13 +439,13 @@ export class RelicCometAim {
         }
         ctx.stroke();
         if (state.floor) {
-            ctx.fillStyle = '#0a1420';
+            ctx.fillStyle = '#0f0820';
             const tileWidth = width / SHIFT.GRID, tileHeight = height / SHIFT.GRID;
             for (let i = 0; i < state.floor.length; i++) {
                 if (state.floor[i] === '0') ctx.fillRect(i % SHIFT.GRID * tileWidth, Math.floor(i / SHIFT.GRID) * tileHeight, tileWidth, tileHeight);
             }
         }
-        ctx.fillStyle = '#476074';
+        ctx.fillStyle = '#5b4a86';
         state.obstacles?.forEach(item => ctx.fillRect(item.x * scale, item.y * scale, item.width * scale, item.height * scale));
         state.blackHoles?.forEach(hole => drawBlackHoleMarker(ctx, hole.x * scale, hole.y * scale, hole, blackHoleLook(hole, state.time)));
     }
@@ -457,7 +457,7 @@ export class RelicCometAim {
         ctx.moveTo(x + 4, y); ctx.lineTo(x + 11, y);
         ctx.moveTo(x, y - 11); ctx.lineTo(x, y - 4);
         ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 11);
-        ctx.strokeStyle = '#07121e'; ctx.lineWidth = 4; ctx.stroke();
+        ctx.strokeStyle = '#140a26'; ctx.lineWidth = 4; ctx.stroke();
         ctx.strokeStyle = '#fff0c7'; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2);
         ctx.fillStyle = '#fff0c7'; ctx.fill();

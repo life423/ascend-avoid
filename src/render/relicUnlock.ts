@@ -2,7 +2,8 @@ import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedPlayer } from '../types/synced'
 import { RELIC } from '../../server/constants/gameConstants'
 import { RELIC_STYLE } from './relicComet'
-import { COMPACT, FONT, roundedRect } from './style'
+import { drawRockCritter } from './relicArt'
+import { COMPACT, HUD, HUD_FONT, roundedRect } from './style'
 
 const CUE_MS = 2600
 const CUE_TEXT = 'Relic unlocked'
@@ -55,26 +56,18 @@ export class RelicUnlockCue {
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         if (!reducedMotion?.matches) ctx.globalAlpha *= Math.max(0, Math.min(1, age / 110, (CUE_MS - age) / 260))
         roundedRect(ctx, x, y, width, height, height / 2)
-        ctx.fillStyle = '#261c19'
+        ctx.fillStyle = HUD.glass
         ctx.strokeStyle = RELIC_STYLE.relic
         ctx.lineWidth = u
         ctx.fill()
         ctx.stroke()
 
-        ctx.font = `800 ${12 * u}px ${FONT}`
+        ctx.font = `700 ${13 * u}px ${HUD_FONT}`
         const textWidth = Math.min(ctx.measureText(CUE_TEXT).width, width - 36 * u)
         const groupX = x + (width - textWidth - 20 * u) / 2
         const ix = groupX + 6 * u, iy = y + height / 2
-        ctx.beginPath()
-        ctx.moveTo(ix - 3 * u, iy - 5 * u)
-        ctx.lineTo(ix + 3 * u, iy - 5 * u)
-        ctx.lineTo(ix + 6 * u, iy)
-        ctx.lineTo(ix + 3 * u, iy + 5 * u)
-        ctx.lineTo(ix - 3 * u, iy + 5 * u)
-        ctx.lineTo(ix - 6 * u, iy)
-        ctx.closePath()
+        drawRockCritter(ctx, ix, iy, 9 * u, 'asleep')
         ctx.fillStyle = RELIC_STYLE.relic
-        ctx.fill()
         ctx.textAlign = 'left'
         ctx.textBaseline = 'middle'
         ctx.fillText(CUE_TEXT, groupX + 20 * u, iy, textWidth)
