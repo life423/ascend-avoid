@@ -88,6 +88,8 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     bot.stopInhale(now);
     return;
   }
+  // A minnow that has just become full lets go of whatever it was inhaling
+  if (bot.inhaling && brain?.isFullMinnow(bot)) { bot.stopInhale(now); bot.inhaleIdleSince = 0; return; }
   // Inhaling: keep the mouth on whoever it's robbing or capturing for as long as its breath lasts,
   // and let go once nobody has been in its inhale for a moment (saving its breath)
   if (bot.inhaling) {
@@ -108,6 +110,8 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     return;
   }
   if (Math.random() > 0.12) return;
+  // A full minnow keeps its mouth shut (it still puffs to defend itself, above)
+  if (brain?.isFullMinnow(bot)) return;
   // A satisfied bot leaves small creatures alone, even ones that wander into its mouth (rivals near its size are still fair game)
   const gorged = brain?.isContent(bot, state) ?? false;
   const reach = INHALE.REACH + bot.width * INHALE.REACH_PER_SIZE;
@@ -204,7 +208,11 @@ function addBot(state: GameState, now: number) : void {
   bot.name = free.length > 0 ? free[Math.floor(Math.random() * free.length)] : `Bot ${state.nextBotId}`;
   bot.isBot = true;
   state.players.set(id, bot);
-  state.brains.set(id, new BotBrain(pickBotSkill(state)));
+  let minnows = 0;
+  state.brains.forEach(brain => { if (brain.minnow) minnows++; });
+  // Keep about BOTS.MINNOW.SHARE of the arena's bots as minnows as bots come and go
+  const minnow = minnows < Math.round(BOTS.MINNOW.SHARE * (state.brains.size + 1));
+  state.brains.set(id, new BotBrain(pickBotSkill(state), Math.random, minnow));
   state.spawn(bot, now);
 }
 
@@ -267,7 +275,12 @@ function angleGap(from: number, to: number) : number {
 /** The bot with the fewest gems leaves */
 function removeBot(state: GameState) : void {
   const pick = { id: "", gems: Infinity };
-  state.brains.forEach((_, id) => {
+  // Leave about BOTS.MINNOW.SHARE of the remaining bots as minnows: drop the poorest bot of whichever kind is over its share
+  let minnows = 0;
+  state.brains.forEach(brain => { if (brain.minnow) minnows++; });
+  const removeMinnow = minnows > Math.round(BOTS.MINNOW.SHARE * (state.brains.size - 1));
+  state.brains.forEach((brain, id) => {
+    if (brain.minnow !== removeMinnow) return;
     const gems = state.players.get(id)?.gems ?? 0;
     if (gems < pick.gems) {
       pick.id = id;
