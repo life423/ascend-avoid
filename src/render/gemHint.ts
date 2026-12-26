@@ -1,4 +1,5 @@
 import type { View } from './shared'
+import { clearTextSpot, textSpots, type HudRect } from './hudReadability'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 
 // Same values as ./style, which needs a browser window; kept here so the hint is testable in Node.
@@ -49,7 +50,7 @@ export class GemHint {
     }
 
     draw(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, view: View, state: SyncedGameState,
-        me: SyncedPlayer, at: { x: number; y: number }, u: number, timestamp: number, alpha: number): void {
+        me: SyncedPlayer, at: { x: number; y: number }, u: number, timestamp: number, alpha: number, obstacles: HudRect[] = []): void {
         if (this.done || alpha <= 0) return
         const cx = at.x + me.width / 2, cy = at.y + me.height / 2
         if (timestamp - this.targetAt > RETARGET_MS || !this.target) {
@@ -96,13 +97,15 @@ export class GemHint {
         ctx.textBaseline = 'middle'
         // Under you, or above you when there's no room below, never across your own creature
         const below = Math.min(canvas.height * .7, sy + radius + 54 * u)
-        const ty = below >= sy + radius + 14 * u ? below : sy - radius - 30 * u
+        const above = sy - radius - 30 * u, line = 20 * u
+        const spots = textSpots(sx, below >= sy + radius + 14 * u ? below : null, above, line, canvas.height, obstacles)
+        const { x: tx, y: ty } = clearTextSpot(spots, ctx.measureText(text).width + 8 * u, line, canvas.width, 8 * u, obstacles)
         ctx.lineWidth = 4 * u
         ctx.strokeStyle = 'rgba(4, 12, 22, .85)'
         ctx.lineJoin = 'round'
-        ctx.strokeText(text, sx, ty)
+        ctx.strokeText(text, tx, ty)
         ctx.fillStyle = '#fff4c2'
-        ctx.fillText(text, sx, ty)
+        ctx.fillText(text, tx, ty)
         ctx.restore()
     }
 }

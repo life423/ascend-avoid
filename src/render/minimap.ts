@@ -1,3 +1,4 @@
+import { panelFade } from './hud'
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { GEMS, PLAYER_COLORS, RELIC, SHIFT } from '../../server/constants/gameConstants'
 import { COMPACT, FONT, GOLD, drawCrown, roundedRect } from './style'
@@ -54,6 +55,8 @@ export function drawMinimap(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     const { x, y, width, height, scale, u } = minimapLayout(mode, canvas, state)
     mode.minimapBottom = y + height
     ctx.save()
+    const solid = ctx.globalAlpha * (COMPACT.matches ? panelFade(mode, canvas, localId ? state.players.get(localId) : undefined, 'minimap', { x, y, width, height }).text : 1)
+    ctx.globalAlpha = solid
     // One arena-shaped surface; a second panel frame makes the small map feel boxed in.
     ctx.lineWidth = 1.25 * u
     ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)'
@@ -157,7 +160,7 @@ export function drawMinimap(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
         // A newcomer's map leaves out loose parts they haven't started collecting. Built weapons, which can
         // hit anyone, and every hazard and creature stay on it.
         if (w.phase === 'parts' && !own && mode.newcomer) continue;
-        ctx.globalAlpha = locked ? .3 : 1;
+        ctx.globalAlpha = solid * (locked ? .3 : 1);
         if (w.phase === 'parts') {
             const letters = weaponRecipe(w.kind).letters;
             ctx.font = `800 8px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -185,7 +188,7 @@ export function drawMinimap(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
             weaponMarker(ctx, wx, wy, w.kind, own, w.phase === 'charging', u);
         }
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = solid;
     drawRelicMapMarkers(ctx, state, x, y, scale, u, worldTime, localId)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.restore()

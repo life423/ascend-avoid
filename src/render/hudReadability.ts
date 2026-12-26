@@ -22,7 +22,36 @@ export function hudObstruction(rect: HudRect, focus: HudFocus[], pixel: number):
     }, 0)
 }
 
-/** Fade only glass and rim; score/name glyphs remain opaque. No HUD moves, including reduced motion. */
+/**
+ * How solid a panel's own text stays at this glass alpha. A giant's face shows around the letters, so
+ * they stay fully opaque; a creature small enough to hide behind the panel gets the whole panel faded.
+ */
+export function hudTextAlpha(glass: number, bodyPixels: number, pixel: number): number {
+    const small = Math.max(0, Math.min(1, (150 * pixel - bodyPixels) / (60 * pixel)))
+    return 1 - small * (1 - glass) * .9
+}
+
+/**
+ * Where a line about your creature can go: under it, over it, then clear of everything at the top or
+ * bottom of the screen. Leave `below` out when there's no room under it.
+ */
+export function textSpots(x: number, below: number | null, above: number, height: number, screenHeight: number, obstacles: HudRect[]): { x: number; y: number }[] {
+    const upper = obstacles.filter(o => o.y + o.height < screenHeight / 2), lower = obstacles.filter(o => o.y >= screenHeight / 2)
+    const spots = [...(below === null ? [] : [{ x, y: below }]), { x, y: above }]
+    if (below !== null && upper.length) spots.push({ x, y: Math.max(below, Math.max(...upper.map(o => o.y + o.height)) + height * .75) })
+    if (lower.length) spots.push({ x, y: Math.min(above, Math.min(...lower.map(o => o.y)) - height * .75) })
+    return spots.filter(spot => spot.y > height / 2)
+}
+
+/** A line of text on the first spot that clears every obstacle, kept inside the screen; else the last spot. */
+export function clearTextSpot(spots: { x: number; y: number }[], width: number, height: number, screenWidth: number, margin: number, obstacles: HudRect[]): { x: number; y: number } {
+    const half = Math.min(width / 2, screenWidth / 2 - margin)
+    const kept = spots.map(spot => ({ x: Math.max(margin + half, Math.min(screenWidth - margin - half, spot.x)), y: spot.y }))
+    return kept.find(spot => obstacles.every(o => spot.x + half <= o.x || spot.x - half >= o.x + o.width ||
+        spot.y + height / 2 <= o.y || spot.y - height / 2 >= o.y + o.height)) ?? kept[kept.length - 1]
+}
+
+/** Fade the glass and rim; see hudTextAlpha for the glyphs. No HUD moves, including reduced motion. */
 export class HudBackingFade {
     alpha = 1
     private target = 1

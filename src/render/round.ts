@@ -1,6 +1,7 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
 import { COMPACT, FONT, GOLD, HUD, HUD_FONT, drawCrown, roundedRect } from './style'
+import { panelFade } from './hud'
 import { visibleName } from '../core/NameSafety'
 import { gemFactor } from '../../server/game/roundTwist'
 import { awardLines, clockText, resultLines, twistText } from '../ui/roundText'
@@ -29,6 +30,9 @@ export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContex
     const y = compact ? mode.hudInsets.top + 12 * u : Math.max(mode.hudInsets.top + 12, mode.chromeBottom + 12)
     const x = (canvas.width - width) / 2
     const pulse = final ? 1 + 0.06 * Math.max(0, Math.sin(timestamp / 80)) : 1
+    // Phones: the clock and theme fade while you're behind them, like the score does
+    const solid = ctx.globalAlpha * (compact ? panelFade(mode, canvas, mode.multiplayerManager?.getLocalPlayer() ?? undefined, 'clock', { x, y, width, height: height + 30 * u }).text : 1)
+    ctx.globalAlpha = solid
     ctx.translate(canvas.width / 2, y + height / 2)
     ctx.scale(pulse, pulse)
     ctx.translate(-canvas.width / 2, -(y + height / 2))
@@ -51,8 +55,9 @@ export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContex
     const twist = twistText(state.roundTwist)
     if (!twist) return
     const double = gemFactor(state, mode.worldNow(state, timestamp)) > 1
-    const lines = double && state.roundTwist !== 'gems' ? [twist.name, 'Double gems!'] : [twist.name]
     ctx.save()
+    ctx.globalAlpha = solid
+    const lines = double && state.roundTwist !== 'gems' ? [twist.name, 'Double gems!'] : [twist.name]
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'

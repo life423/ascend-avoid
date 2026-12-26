@@ -11,23 +11,32 @@ import { PLAYER_COLORS } from '../../server/constants/gameConstants'
 import { JOIN_NOTICE_MS } from './shared'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { formatGems } from '../utils/score'
-import { HudBackingFade, hudFocus, hudObstruction, type HudRect } from './hudReadability'
+import { HudBackingFade, clearTextSpot, textSpots, hudFocus, hudObstruction, hudTextAlpha, type HudRect } from './hudReadability'
 
 const backingFades = new WeakMap<MultiplayerMode, Map<string, HudBackingFade>>()
-function readablePanel(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, me: SyncedPlayer | undefined, key: string, rect: HudRect, radius: number): void {
+/** How much of a panel's glass and text to show right now, so it never hides your own creature. */
+export function panelFade(mode: MultiplayerMode, canvas: HTMLCanvasElement, me: SyncedPlayer | undefined, key: string, rect: HudRect): { glass: number; text: number } {
     let fades = backingFades.get(mode)
     if (!fades) { fades = new Map(); backingFades.set(mode, fades) }
     let fade = fades.get(key)
     if (!fade) { fade = new HudBackingFade(); fades.set(key, fade) }
+    mode.hudRects.set(key, rect)
     const view = mode.renderView, position = mode.predicted ?? me
     const focus = me?.state === 'alive' && !me.capturedBy && !me.flying && view && position
         ? hudFocus(canvas.width / 2 + (position.x + me.width / 2 - view.x) * view.scale,
             canvas.height / 2 + (position.y + me.height / 2 - view.y) * view.scale,
             me.width, mode.localFacing, view.scale, Boolean(me.inhaling), mode.cssScale) : []
-    const alpha = fade.update(hudObstruction(rect, focus, mode.cssScale), performance.now())
-    ctx.save(); ctx.globalAlpha *= alpha
+    const glass = fade.update(hudObstruction(rect, focus, mode.cssScale), performance.now())
+    return { glass, text: hudTextAlpha(glass, (me?.width ?? 0) * (view?.scale ?? 1), mode.cssScale) }
+}
+
+/** Draws the glass, then sets the alpha for the panel's text. Call between save and restore. */
+function readablePanel(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, me: SyncedPlayer | undefined, key: string, rect: HudRect, radius: number): void {
+    const { glass, text } = panelFade(mode, canvas, me, key, rect)
+    ctx.save(); ctx.globalAlpha *= glass
     hudPanel(ctx, rect.x, rect.y, rect.width, rect.height, radius)
     ctx.restore()
+    ctx.globalAlpha *= text
 }
 
 /** Dark outlines keep the retained information legible even over a bright creature. */
@@ -44,14 +53,18 @@ export function drawBanner(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         mode.banner = null
         return
     }
-    if (COMPACT.matches || mode.controls?.touchDevice) return
+    const phone = COMPACT.matches || mode.controls?.touchDevice
+    // Phones skip the banners for hits, which have their own burst; breaking free has no other sign
+    if (phone && !mode.banner.onPhones) return
     const pop = age < 160 ? 1.35 - (age / 160) * 0.35 : 1
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = age > 1350 ? Math.max(0, 1 - (age - 1350) / 350) : 1
     // Below the round clock and its theme, which stay readable
     const clock = mode.multiplayerManager?.getState()?.roundsOn && !mode.isPractice ? 90 : 0
-    ctx.translate(canvas.width / 2, Math.max(mode.hudInsets.top, mode.chromeBottom) + 24 + clock)
+    const u = phone ? mode.cssScale : 1
+    const spot = phone ? phoneBannerSpot(mode, canvas) : { x: canvas.width / 2, y: Math.max(mode.hudInsets.top, mode.chromeBottom) + 24 + clock }
+    ctx.translate(spot.x, spot.y)
     ctx.scale(pop, pop)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -61,20 +74,34 @@ export function drawBanner(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         const scale = Math.min(1, (canvas.width - 32) / (Math.max(1, ctx.measureText(text).width) * pop))
         ctx.font = `${weight} ${size * scale}px ${FONT}`
     }
-    fit(mode.banner.title, 900, Math.round(Math.min(34, canvas.width / 14)))
-    ctx.lineWidth = 6
+    fit(mode.banner.title, 900, Math.round(phone ? 25 * u : Math.min(34, canvas.width / 14)))
+    ctx.lineWidth = 6 * u
     ctx.strokeStyle = 'rgba(5, 12, 24, 0.85)'
     ctx.strokeText(mode.banner.title, 0, 0)
     ctx.fillStyle = GOLD
     ctx.fillText(mode.banner.title, 0, 0)
     if (mode.banner.sub) {
-        fit(mode.banner.sub, 800, Math.round(Math.min(15, canvas.width / 28)))
-        ctx.lineWidth = 4
-        ctx.strokeText(mode.banner.sub, 0, 30)
+        fit(mode.banner.sub, 800, Math.round(phone ? 13 * u : Math.min(15, canvas.width / 28)))
+        ctx.lineWidth = 4 * u
+        ctx.strokeText(mode.banner.sub, 0, (phone ? 23 : 30) * u)
         ctx.fillStyle = '#ffffff'
-        ctx.fillText(mode.banner.sub, 0, 30)
+        ctx.fillText(mode.banner.sub, 0, (phone ? 23 : 30) * u)
     }
     ctx.restore()
+}
+
+/** Just under you on a phone, or above you when a thumb control or the bottom edge is in the way. */
+function phoneBannerSpot(mode: MultiplayerMode, canvas: HTMLCanvasElement): { x: number; y: number } {
+    const u = mode.cssScale, view = mode.renderView, me = mode.multiplayerManager?.getLocalPlayer(), at = mode.predicted ?? me
+    if (!view || !me || !at) return { x: canvas.width / 2, y: canvas.height * .35 }
+    const sx = canvas.width / 2 + (at.x + me.width / 2 - view.x) * view.scale
+    const sy = canvas.height / 2 + (at.y + me.height / 2 - view.y) * view.scale
+    const radius = me.width / 2 * view.scale
+    const below = Math.min(canvas.height * .7, sy + radius + 56 * u), above = sy - radius - 66 * u
+    const obstacles = mode.phoneObstacles(canvas), height = 74 * u
+    // The banner's two lines sit around a point a little under its title
+    const spot = clearTextSpot(textSpots(sx, below >= sy + radius + 40 * u ? below + 12 * u : null, above + 12 * u, height, canvas.height, obstacles), 230 * u, height, canvas.width, 8 * u, obstacles)
+    return { x: spot.x, y: spot.y - 12 * u }
 }
 
 /** A chip at the top: a shift coming up, its grace period, or how long until the arena returns */

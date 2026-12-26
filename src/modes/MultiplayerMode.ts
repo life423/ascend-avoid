@@ -19,6 +19,7 @@ import { buzz } from '../core/Haptics'
 import type { MultiplayerManager, OnlineSession } from '../managers/MultiplayerManager'
 import { WeaponPlacement } from '../ui/WeaponPlacement'
 import { breathRate } from '../../server/game/airflow'
+import type { HudRect } from '../render/hudReadability'
 import { constrainArenaView } from '../../server/game/camera'
 import { ArenaPreview } from '../core/ArenaPreview'
 import { loadedTurnStep, turnStep } from '../../server/game/movement'
@@ -213,7 +214,7 @@ export class MultiplayerMode {
     /** Gem bursts and hard hits to draw, the banner for hits you cause, and the shake they bring */
     gemBursts: { x: number; y: number; count: number; at: number }[] = []
     impacts: { x: number; y: number; size: number; at: number }[] = []
-    banner: { title: string; sub: string; at: number } | null = null
+    banner: { title: string; sub: string; at: number; onPhones?: boolean } | null = null
     /** The last round's result, for the results pause, and the "Go!" when the next round starts */
     roundResult: RoundResultView | null = null
     roundGo: { round: number; twist?: string; at: number } | null = null
@@ -870,8 +871,8 @@ export class MultiplayerMode {
                 drawBanner(this, ctx, canvas)
                 drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
                 this.gemHint.observe(me)
-                if (me && this.gemHint.active && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && me.launchSafeUntil <= this.worldNow(state, timestamp) && !this.game.joinUI?.isOpen)
-                    this.gemHint.draw(ctx, canvas, view, state, me, this.predicted ?? me, this.cssScale, timestamp, 1)
+                if (me && this.gemHint.active && !this.banner?.onPhones && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && me.launchSafeUntil <= this.worldNow(state, timestamp) && !this.game.joinUI?.isOpen)
+                    this.gemHint.draw(ctx, canvas, view, state, me, this.predicted ?? me, this.cssScale, timestamp, 1, this.phoneObstacles(canvas))
             }
             const loaded = Boolean(me?.gulping)
             if (loaded && !this.wasLoaded) sound.play('ready')
@@ -1128,6 +1129,16 @@ export class MultiplayerMode {
         }
     }
 
+    /** Where the score, leaderboard, map and round clock were last drawn */
+    hudRects = new Map<string, HudRect>()
+
+    /** Thumb controls and corner panels in canvas pixels, for text that must stay clear of them */
+    phoneObstacles(canvas: HTMLCanvasElement): HudRect[] {
+        const box = canvas.getBoundingClientRect(), u = canvas.width / Math.max(1, box.width)
+        const thumbs = (this.controls?.touchBounds() ?? []).map(b => ({ x: (b.left - box.left) * u, y: (b.top - box.top) * u, width: (b.right - b.left) * u, height: (b.bottom - b.top) * u }))
+        return COMPACT.matches ? [...thumbs, ...this.hudRects.values()] : thumbs
+    }
+
     /** Someone wriggled out of a mouth: a pop at the captor, and a banner for whoever got away */
     private noteBreakout(data: BreakoutEvent): void {
         const localId = this.multiplayerManager?.localSessionId
@@ -1135,7 +1146,7 @@ export class MultiplayerMode {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return
         this.bursts.push({ x, y, size: Number(data.size) || 40, color: '#9df5ff', at: performance.now() })
         if (data.id === localId) {
-            this.banner = { title: 'You broke free!', sub: data.gems > 0 ? `${data.gems} GEMS SHAKEN LOOSE` : 'NOW RUN', at: performance.now() }
+            this.banner = { title: 'You broke free!', sub: data.gems > 0 ? `${data.gems} GEMS SHAKEN LOOSE` : 'NOW RUN', at: performance.now(), onPhones: true }
             sound.play('parry')
             this.addShake(8)
         } else if (data.captorId === localId) {

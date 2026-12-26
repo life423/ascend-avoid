@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { HudBackingFade, hudFocus, hudObstruction } from '../src/render/hudReadability.ts';
+import { HudBackingFade, clearTextSpot, textSpots, hudFocus, hudObstruction, hudTextAlpha } from '../src/render/hudReadability.ts';
 import { GemStreak, livePickups, pickupLabels } from '../src/render/pickupReadability.ts';
 import { collectorOf, slurpPose, SLURP_MS } from '../src/render/gemCollect.ts';
 
@@ -21,6 +21,21 @@ const low = fade.alpha;
 assert(Math.abs(fade.update(0, 850) - low) < .005, 'brief threshold jitter cannot restore the panel');
 for (let t = 1050; t <= 3000; t += 16) fade.update(0, t);
 assert(fade.alpha > .998, 'clear space smoothly restores the original HUD');
+
+// Text stays opaque over a giant's face, but fades with the glass when you're small enough to hide behind it
+assert.equal(hudTextAlpha(.22, 400, 1), 1); assert.equal(hudTextAlpha(1, 40, 1), 1);
+assert(hudTextAlpha(.22, 40, 1) < .35, 'a small creature shows through the whole panel');
+assert.equal(hudTextAlpha(.22, 80, 2), hudTextAlpha(.22, 40, 1), 'same on any pixel density');
+// Hint text keeps off the thumbstick and inside the screen
+const stick = { x: 20, y: 680, width: 150, height: 150 };
+assert.deepEqual(clearTextSpot([{ x: 200, y: 600 }, { x: 200, y: 500 }], 200, 20, 412, 8, [stick]), { x: 200, y: 600 });
+assert.deepEqual(clearTextSpot([{ x: 200, y: 750 }, { x: 200, y: 500 }], 200, 20, 412, 8, [stick]), { x: 200, y: 500 });
+assert.deepEqual(clearTextSpot([{ x: 10, y: 300 }], 200, 20, 412, 8, [stick]), { x: 108, y: 300 }, 'never cut off by the edge');
+const inhale = { x: 280, y: 690, width: 120, height: 120 }, board = { x: 10, y: 52, width: 136, height: 100 };
+const place = (sy: number, room = true) => clearTextSpot(textSpots(200, room ? sy + 70 : null, sy - 50, 20, 840, [stick, inhale, board]), 200, 20, 412, 8, [stick, inhale, board]).y;
+assert.equal(place(400), 470, 'normally right under you');
+assert(place(40) - 10 >= 152, 'near the top edge it drops below the leaderboard');
+assert(place(800, false) + 10 <= 680, 'near the bottom edge it rises above the thumb controls');
 
 const events = [{ amount: 1, at: 500 }, { amount: 2, at: 550 }, { amount: -4, at: 600 }, { amount: 500, at: 1001 }, { amount: 900, at: -200 }];
 const labels = pickupLabels(events, 1000, 800, 1, false, false);
