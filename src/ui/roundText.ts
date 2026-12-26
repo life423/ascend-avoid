@@ -29,6 +29,25 @@ export function awardLines(awards: RoundAwardView[] | undefined, localId: string
     })
 }
 
+/** Creatures that got you this round, and how often (this device only) */
+export type RoundRivals = ReadonlyMap<string, number>
+
+/** One true reason to go again: how close the next place was, or who has it coming. Empty when there's nothing honest to say. */
+export function rematchLine(standings: RoundFinisher[], localId: string | null, rivals: RoundRivals): string {
+    const mine = standings.findIndex(entry => entry.id === localId), me = standings[mine]
+    if (!me) return ''
+    const ahead = standings[mine - 1]
+    const gap = ahead ? ahead.gems - me.gems : 0
+    if (ahead && me.gems > 0 && gap <= Math.max(15, me.gems * .25)) return gap === 0 ? `Level with ${ahead.name} for ${ordinal(mine)}!` : `${formatGems(gap)} more ${gap === 1 ? 'gem' : 'gems'} and you'd have passed ${ahead.name}`
+    let rival: RoundFinisher | null = null, times = 0
+    for (const entry of standings) {
+        const count = rivals.get(entry.id) ?? 0
+        if (entry.id !== localId && count > times) { times = count; rival = entry }
+    }
+    if (rival) return times === 1 ? `${rival.name} knocked you out. Get even!` : `${rival.name} knocked you out ${times} times. Get even!`
+    return mine === 0 ? 'Can you hold on to first?' : ''
+}
+
 /** The last round's result as this device shows it */
 export interface RoundResultView {
     round: number

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { awardLines, clockText, ordinal, resultLines, twistText } from '../src/ui/roundText';
+import { awardLines, clockText, ordinal, rematchLine, resultLines, twistText } from '../src/ui/roundText';
 
 assert.equal(clockText(245_000), '4:05');
 assert.equal(clockText(9_200), '0:10', 'whole seconds round up, so 0:00 shows only at the buzzer');
@@ -33,4 +33,10 @@ assert.equal(resultLines(null, 'x').heading, 'New round', 'joining during the pa
 assert.deepEqual(awardLines([{ kind: 'hits', id: 'b', name: 'Pip', count: 6 }, { kind: 'escapes', id: 'me', name: 'Andy', count: 1 }, { kind: 'later', id: 'b', name: 'Pip', count: 2 }], 'me'),
   [{ title: 'Sharpshooter', text: 'Pip · 6 hits', you: false }, { title: 'Escape Artist', text: 'You · 1 escape', you: true }], 'an award this version does not know is left out');
 assert.equal(twistText('zoom')?.name, 'Zoomies'); assert.equal(twistText(''), null); assert.equal(twistText('later'), null);
+// A reason to go again, always a true one
+const board = [{ id: 'a', name: 'Nova', gems: 300 }, { id: 'me', name: 'Andy', gems: 100 }, { id: 'b', name: 'Pip', gems: 90 }];
+assert.equal(rematchLine(board, 'b', new Map()), "10 more gems and you'd have passed Andy");
+assert.equal(rematchLine(board, 'me', new Map([['b', 1], ['a', 3]])), 'Nova knocked you out 3 times. Get even!');
+assert.equal(rematchLine(board, 'me', new Map([['gone', 5], ['b', 1]])), 'Pip knocked you out. Get even!', 'only someone still here');
+assert.equal(rematchLine(board, 'me', new Map()), ''); assert.equal(rematchLine(board, 'a', new Map()), 'Can you hold on to first?'); assert.equal(rematchLine(board, null, new Map()), '');
 console.log('round results: ok');

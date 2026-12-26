@@ -16,7 +16,7 @@ async function start(page, options = {}) {
 const send = (page, type, data) => page.evaluate(({ type, data }) => window.game.currentGameMode.multiplayerManager.room.send(type, data), { type, data });
 
 for (const [outcome, title] of [
-  ['miss', 'Burned up in flight'],
+  ['miss', 'You burned up in flight'],
   ['player', 'Crashed into Gizmo'],
   ['wall', 'Crashed into the arena wall'],
 ]) test(`a fired captive sees the actual knockout cause after a ${outcome} and respawns`, async ({ page, baseURL }) => {

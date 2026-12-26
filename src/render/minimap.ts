@@ -55,7 +55,7 @@ export function drawMinimap(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     const { x, y, width, height, scale, u } = minimapLayout(mode, canvas, state)
     mode.minimapBottom = y + height
     ctx.save()
-    const solid = ctx.globalAlpha * (COMPACT.matches ? panelFade(mode, canvas, localId ? state.players.get(localId) : undefined, 'minimap', { x, y, width, height }).text : 1)
+    const solid = ctx.globalAlpha * panelFade(mode, canvas, localId ? state.players.get(localId) : undefined, 'minimap', { x, y, width, height }).text
     ctx.globalAlpha = solid
     // One arena-shaped surface; a second panel frame makes the small map feel boxed in.
     ctx.lineWidth = 1.25 * u

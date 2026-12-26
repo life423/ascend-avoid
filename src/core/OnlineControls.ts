@@ -416,7 +416,7 @@ export class OnlineControls {
         ctx.strokeStyle = OUTLINE
         ctx.stroke()
         ctx.lineWidth = 4
-        ctx.strokeStyle = release ? RIM.release : recovering ? RIM.recovering : inhaling ? RIM.inhaling : RIM.ready
+        ctx.strokeStyle = release ? RIM.release : recovering || this.action === 'CAPTURED' ? RIM.recovering : inhaling ? RIM.inhaling : RIM.ready
         ctx.stroke()
         // Its rim: your breath while you inhale or catch it
         if (inhaling || recovering) {
@@ -428,7 +428,7 @@ export class OnlineControls {
         }
         // Caught: the rim fills as you wriggle free
         if (this.action === 'CAPTURED') {
-            ctx.strokeStyle = '#ffd166'
+            ctx.strokeStyle = '#4fe0cc'
             ctx.lineWidth = 7
             ctx.beginPath()
             ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.01, Math.min(1, this.struggle)))

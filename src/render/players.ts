@@ -303,7 +303,10 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
     }
     if (labelVisible) {
         const space = isLocal && holding ? GUIDE_CLEARANCE / ctx.getTransform().a : 0
-        drawPlayerLabel(ctx, player, centerX, drawn.y - space, isLocal, isLeader, mode.isPractice)
+        // Your own name moves under you when the top bar or the screen's edge would hide it
+        const mine = isLocal ? mode.renderView : null
+        const under = mine && ctx.canvas.height / 2 + (drawn.y - space - 26 - mine.y) * mine.scale < Math.max(mode.chromeBottom, mode.hudInsets.top)
+        drawPlayerLabel(ctx, player, centerX, under ? drawn.y + player.height + 34 : drawn.y - space, isLocal, isLeader && !under, mode.isPractice)
     }
     ctx.restore()
 }

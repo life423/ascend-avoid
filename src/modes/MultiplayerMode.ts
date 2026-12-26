@@ -28,11 +28,11 @@ import { Airflow } from '../render/airflow'
 import { INTRO, IntroSpark, drawIntro, makeIntroSparks } from '../render/intro'
 import { COMPACT, GOLD } from '../render/style'
 import { View } from '../render/shared'
-import { LifeRecord } from '../core/LifeRecord'
+import { LifeRecord, loadBest } from '../core/LifeRecord'
 import { stickerBook, type Sticker } from '../core/StickerBook'
-import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
+import { panelFade, drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
 import { drawRoundClock, drawRoundGo, drawRoundResults, type RoundResultView } from '../render/round'
-import { GemHint } from '../render/gemHint'
+import { CritterHint, GemHint, drawHint } from '../render/gemHint'
 import { drawMinimap, drawCometInbound, minimapLayout } from '../render/minimap'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { clearIncoming, drawIncoming, noteIncomingLaunch } from '../render/incoming'
@@ -217,6 +217,9 @@ export class MultiplayerMode {
     banner: { title: string; sub: string; at: number; onPhones?: boolean } | null = null
     /** The last round's result, for the results pause, and the "Go!" when the next round starts */
     roundResult: RoundResultView | null = null
+    /** Who knocked you out this round and how often, for the results card */
+    readonly roundRivals = new Map<string, number>()
+    private rivalNotedAt = -Infinity
     roundGo: { round: number; twist?: string; at: number } | null = null
     private hitShake = { until: 0, strength: 0 }
     private facing = { x: 0, y: -1 }
@@ -261,13 +264,15 @@ export class MultiplayerMode {
     private spottedCritter = false
     /** First-life hint to chase gems, until you hold a few (see GemHint) */
     private readonly gemHint = new GemHint()
+    /** ...then to try a critter, until one of yours hits someone (see CritterHint) */
+    private readonly critterHint = new CritterHint()
     private hurtFlashUntil = 0
     /** The picture holds on the moment of a big hit until then (the world itself never pauses) */
     private freezeUntil = 0
     private bigHitAt = -Infinity
-    /** Gems shown in the header (as Score), and the most you've held this visit (as High Score) */
+    /** Gems shown in the header (as Score), and the most this device has ever held (as High Score) */
     private shownGems = -1
-    private bestGems = 0
+    private bestGems = loadBest()
 
     async initialize(): Promise<void> {
         // Let a superseding session dispose this one before attaching any listeners.
@@ -374,6 +379,7 @@ export class MultiplayerMode {
         eventBus.on('multiplayer:burst', (data: BurstEvent) => this.noteBurst(data))
         eventBus.on('multiplayer:impact', (data: ImpactEvent) => this.noteImpact(data))
         eventBus.on('multiplayer:critterHit', (data: { id?: string; targetId?: string; gems?: number }) => {
+            if (data?.id && data.id === this.multiplayerManager?.localSessionId) this.critterHint.finish()
             const localId = this.multiplayerManager?.localSessionId, gems = Math.max(0, Math.round(Number(data?.gems) || 0))
             if (!localId || this.showingPreview) return
             if (data.id === localId) this.addNotice(gems ? `Critter hit! ${gems} gems knocked loose. Grab them!` : 'Critter hit!', gems > 0)
@@ -434,6 +440,7 @@ export class MultiplayerMode {
             if (!this.showingPreview) sound.play('surge')
         })
         eventBus.on('multiplayer:roundStart', (data: { round: number; twist?: string }) => {
+            this.roundRivals.clear()
             if (this.showingPreview) return
             this.roundGo = { round: data.round, twist: data.twist, at: performance.now() }
             sound.play('ready')
@@ -567,7 +574,7 @@ export class MultiplayerMode {
         this.multiplayerManager?.sendMessage('turnLoaded', turn)
     }
 
-    /** Keep the header's Score (your gems) and High Score (your most this visit) current */
+    /** Keep the header's Score (your gems) and High Score (your most on this device) current */
     private showGems(): void {
         const state = this.worldState()
         const localId = this.multiplayerManager?.localSessionId
@@ -816,6 +823,7 @@ export class MultiplayerMode {
         this.drawHurtFlash(ctx, canvas, timestamp)
         const chrome = document.querySelector<HTMLElement>(document.body.classList.contains('bar-hidden') ? '.bar-tab' : '.app-header')?.getBoundingClientRect()
         this.chromeBottom = chrome && chrome.width > 0 ? Math.max(this.hudInsets.top, (chrome.bottom - canvasBox.top) * this.cssScale) : this.hudInsets.top
+        this.fadeHeader(canvas, chrome, canvasBox, me)
         this.chromeLeft = chrome && chrome.width > 0 ? (chrome.left - canvasBox.left) * this.cssScale : canvas.width
         const hud = this.isPractice ? 1 : this.runIntro(ctx, canvas, timestamp)
         this.weaponPlacement?.update(state, localId, hud <= 0 || !!this.relicCometAim?.isOpen)
@@ -871,8 +879,13 @@ export class MultiplayerMode {
                 drawBanner(this, ctx, canvas)
                 drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
                 this.gemHint.observe(me)
-                if (me && this.gemHint.active && !this.banner?.onPhones && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && me.launchSafeUntil <= this.worldNow(state, timestamp) && !this.game.joinUI?.isOpen)
-                    this.gemHint.draw(ctx, canvas, view, state, me, this.predicted ?? me, this.cssScale, timestamp, 1, this.phoneObstacles(canvas))
+                if (me && !this.banner?.onPhones && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && me.launchSafeUntil <= this.worldNow(state, timestamp) && !this.game.joinUI?.isOpen)
+                {
+                    const at = this.predicted ?? me, obstacles = this.phoneObstacles(canvas)
+                    const critter = me.breathingBlocked ? null : this.critterHint.pick(state, me, at.x + me.width / 2, at.y + me.height / 2, Math.max(view.width, view.height) / 2, !!this.controls?.touchDevice)
+                    if (critter) drawHint(ctx, canvas, view, me, at, critter.target, critter.text, this.cssScale, timestamp, 1, obstacles)
+                    else if (this.gemHint.active) this.gemHint.draw(ctx, canvas, view, state, me, at, this.cssScale, timestamp, 1, obstacles)
+                }
             }
             const loaded = Boolean(me?.gulping)
             if (loaded && !this.wasLoaded) sound.play('ready')
@@ -1010,6 +1023,11 @@ export class MultiplayerMode {
         const involvesYou = targetIsYou || data?.byId === localId
         const target = targetIsYou ? 'you' : String(data?.target ?? 'someone')
         const how = String(data?.how ?? '')
+        // One knockout can arrive as two credits (the shot and the crash)
+        if (targetIsYou && data?.byId && data.byId !== localId && (data.out || how === 'mouth' || how === 'drain' || how === 'blackhole') && performance.now() - this.rivalNotedAt > 800) {
+            this.rivalNotedAt = performance.now()
+            this.roundRivals.set(data.byId, (this.roundRivals.get(data.byId) ?? 0) + 1)
+        }
         if (how === 'relicComet') {
             const source = data?.byId === localId ? 'Your comet' : `${this.nameOf(data?.byId, data?.by)}’s comet`
             this.feedNotice(`${source} hit ${target} · ${Number(data?.gems) || 0} gems spilled`, true, involvesYou)
@@ -1127,6 +1145,17 @@ export class MultiplayerMode {
             if (cannon && (data.byId === localId || data.targetId === localId)) this.slam(data.out === true)
             else if (data.kind === 'critter') buzz(25)
         }
+    }
+
+    private headerFaded = false
+    /** Desktop: the top bar turns see-through while your creature is behind it, like the panels drawn on the canvas */
+    private fadeHeader(canvas: HTMLCanvasElement, bar: DOMRect | undefined, box: DOMRect, me: SyncedPlayer | undefined): void {
+        const u = this.cssScale
+        const faded = !!bar && bar.width > 0 && !this.isPractice && panelFade(this, canvas, me, 'header',
+            { x: (bar.left - box.left) * u, y: (bar.top - box.top) * u, width: bar.width * u, height: bar.height * u }).glass < .7
+        if (faded === this.headerFaded) return
+        this.headerFaded = faded
+        document.body.classList.toggle('header-see-through', faded)
     }
 
     /** Where the score, leaderboard, map and round clock were last drawn */
@@ -1347,9 +1376,18 @@ export class MultiplayerMode {
         } else {
             if (this.knockedOutAt !== null) {
                 this.camera.resetTracking()
+                if (me) this.faceAsPlaced(me)
             }
             this.knockedOutAt = null
         }
+    }
+
+    /** You land facing somebody: keep the direction the arena gave you until you steer */
+    private faceAsPlaced(me: SyncedPlayer): void {
+        this.localFacing = me.facing
+        this.localSpin = 0
+        this.facing = { x: Math.cos(me.facing), y: Math.sin(me.facing) }
+        this.aim = { ...this.facing }
     }
 
     postUpdate(): void {

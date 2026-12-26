@@ -4,7 +4,7 @@ import { COMPACT, FONT, GOLD, HUD, HUD_FONT, drawCrown, roundedRect } from './st
 import { panelFade } from './hud'
 import { visibleName } from '../core/NameSafety'
 import { gemFactor } from '../../server/game/roundTwist'
-import { awardLines, clockText, resultLines, twistText } from '../ui/roundText'
+import { awardLines, clockText, rematchLine, resultLines, twistText } from '../ui/roundText'
 
 export type { RoundResultView } from '../ui/roundText'
 
@@ -30,8 +30,8 @@ export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContex
     const y = compact ? mode.hudInsets.top + 12 * u : Math.max(mode.hudInsets.top + 12, mode.chromeBottom + 12)
     const x = (canvas.width - width) / 2
     const pulse = final ? 1 + 0.06 * Math.max(0, Math.sin(timestamp / 80)) : 1
-    // Phones: the clock and theme fade while you're behind them, like the score does
-    const solid = ctx.globalAlpha * (compact ? panelFade(mode, canvas, mode.multiplayerManager?.getLocalPlayer() ?? undefined, 'clock', { x, y, width, height: height + 30 * u }).text : 1)
+    // The clock and theme fade while you're behind them, like the score does
+    const solid = ctx.globalAlpha * panelFade(mode, canvas, mode.multiplayerManager?.getLocalPlayer() ?? undefined, 'clock', { x, y, width, height: height + 30 * u }).text
     ctx.globalAlpha = solid
     ctx.translate(canvas.width / 2, y + height / 2)
     ctx.scale(pulse, pulse)
@@ -116,6 +116,7 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
         awards: cached.awards?.map(entry => ({ ...entry, name: visibleName(entry.id, entry.name, entry.id === localId) })) }
     const lines = resultLines(result, localId)
     const awards = lines.winnerGems ? awardLines(result?.awards, localId) : []
+    const again = result ? rematchLine(result.standings, localId, mode.roundRivals) : ''
     const next = twistText(state.roundTwist)
     const seconds = Math.max(1, Math.ceil((state.roundEndsAt - mode.worldNow(state, timestamp)) / 1000))
     const w = canvas.width, h = canvas.height
@@ -129,7 +130,7 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
     const fit = w * 0.88
     let y = h * (awards.length ? 0.2 : 0.3)
     // A solid card behind the result, so creatures and names underneath never show through the text
-    const contentHeight = 56 * unit + (lines.winnerGems ? 44 * unit : 0) + 22 * unit + lines.places.length * 26 * unit + (lines.you ? 36 * unit : 0) + (awards.length ? 16 * unit + awards.length * 26 * unit : 0)
+    const contentHeight = 56 * unit + (lines.winnerGems ? 44 * unit : 0) + 22 * unit + lines.places.length * 26 * unit + (lines.you ? 36 * unit : 0) + (again ? 26 * unit : 0) + (awards.length ? 16 * unit + awards.length * 26 * unit : 0)
     const nextY = y + contentHeight + 46 * unit
     const cardWidth = Math.min(w - 24 * unit, 340 * unit)
     roundedRect(ctx, (w - cardWidth) / 2, y - 30 * unit, cardWidth, nextY - y + 70 * unit, 18 * unit)
@@ -175,6 +176,12 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
         ctx.fillStyle = HUD.you
         ctx.font = `700 ${14 * unit}px ${FONT}`
         ctx.fillText(lines.you, w / 2, y, fit)
+    }
+    if (again) {
+        y += 26 * unit
+        ctx.fillStyle = GOLD
+        ctx.font = `700 ${14 * unit}px ${FONT}`
+        ctx.fillText(again, w / 2, y, fit)
     }
     if (awards.length) y += 16 * unit
     for (const award of awards) {

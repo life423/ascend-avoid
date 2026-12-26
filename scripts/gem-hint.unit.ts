@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { GEM_HINT_GOAL, GemHint } from '../src/render/gemHint'
+import { CritterHint, GEM_HINT_GOAL, GemHint } from '../src/render/gemHint'
 import type { SyncedGameState, SyncedPlayer } from '../src/types/synced'
 
 // The hint shows until the player holds the goal once, then retires for good on this device.
@@ -28,4 +28,16 @@ assert.deepEqual(GemHint.pick(gems([{ x: 100, y: 0, value: 1 }, { x: 300, y: 0, 
 assert.deepEqual(GemHint.pick(gems([{ x: 100, y: 0, value: 1 }, { x: 200, y: 0, value: 6 }]), 0, 0), { x: 200, y: 0 })
 assert.equal(GemHint.pick(gems([{ x: 2000, y: 0, value: 50 }]), 0, 0), null, 'nothing out of sight')
 assert.equal(GemHint.pick(gems([]), 0, 0), null)
+// The critter hint: catch one near you, then spit it at someone bigger, then never again on this device.
+const body = (x: number, width: number, extra = {}) => ({ x: x - width / 2, y: -width / 2, width, height: width, state: 'alive', mouth: '', ...extra } as unknown as SyncedPlayer)
+const world = (critters: { x: number; y: number; flying?: boolean }[], others: SyncedPlayer[] = []) => ({ critters, players: new Map(others.map((p, i) => [`p${i}`, p])) } as unknown as SyncedGameState)
+const critterHint = new CritterHint(storage), small = body(0, 20), full = body(0, 20, { mouth: 'critter' })
+assert.equal(critterHint.pick(world([{ x: 900, y: 0 }]), small, 0, 0, 500, true), null, 'too far off to mention')
+assert.equal(critterHint.pick(world([{ x: -500, y: -500 }, { x: 50, y: 0, flying: true }]), small, 0, 0, 900, true), null, 'held, parked and flying critters are not on offer')
+assert.deepEqual(critterHint.pick(world([{ x: 300, y: 0 }, { x: 100, y: 0 }]), small, 0, 0, 500, true)?.target, { x: 100, y: 0 })
+assert.deepEqual(critterHint.pick(world([], [body(100, 15), body(300, 90), body(200, 90, { spawnProtected: true })]), full, 0, 0, 500, true)?.target, { x: 300, y: 0 }, 'points at someone bigger who can be hit')
+assert.equal(critterHint.pick(world([], [body(900, 90)]), full, 0, 0, 500, true)?.target, null)
+critterHint.finish(storage)
+assert.equal(critterHint.pick(world([{ x: 100, y: 0 }]), small, 0, 0, 500, true), null, 'done after the first hit')
+assert.equal(new CritterHint(storage).pick(world([{ x: 100, y: 0 }]), small, 0, 0, 500, true), null, 'and on the next visit')
 console.log('Gem hint: goal, knockout, device memory, blocked storage and screen-reach pointer passed.')
