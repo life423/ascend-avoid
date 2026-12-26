@@ -9,6 +9,7 @@ const bundle = buildSync({
       export { drawFloor } from './src/render/floor';
       export { SPECIES } from './src/render/species';
       export { drawHoleEyes, drawHoleMaw } from './src/render/blackHoleArt';
+      export { drawRockCritter } from './src/render/relicArt';
       export { drawTurbineBody } from './src/render/turbineArt';
       export { drawPartArt, drawPartBubble, drawWeaponBody, drawWeaponPlate } from './src/render/weaponArt';
     `,
@@ -91,10 +92,10 @@ test('the ready-sized planet floor matches the resampled one without seams', asy
   }
 });
 
-test('weapon, turbine and black hole art is baked once per size and never clipped by its sprite', async ({ page }) => {
+test('weapon, turbine, black hole and asteroid art is baked once per size and never clipped by its sprite', async ({ page }) => {
   await page.addScriptTag({ content: bundle });
   const result = await page.evaluate(() => {
-    const { drawHoleEyes, drawHoleMaw, drawPartArt, drawPartBubble, drawTurbineBody, drawWeaponBody, drawWeaponPlate } = window.art;
+    const { drawHoleEyes, drawHoleMaw, drawPartArt, drawPartBubble, drawRockCritter, drawTurbineBody, drawWeaponBody, drawWeaponPlate } = window.art;
     const ctx = document.createElement('canvas').getContext('2d');
     const sources = new Set(), clipped = [];
     let name = '', draws = 0;
@@ -119,6 +120,7 @@ test('weapon, turbine and black hole art is baked once per size and never clippe
       name = 'plate'; drawWeaponPlate(ctx);
       for (const power of [1, .3]) { name = `turbine at power ${power}`; drawTurbineBody(ctx, 0, 0, 1, 4, power, 500); }
       for (const live of [true, false]) { name = `hole mouth, live ${live}`; drawHoleMaw(ctx, 64, live, 0); }
+      for (const mood of ['asleep', 'peeking', 'thrilled']) { name = `rock ${mood}`; drawRockCritter(ctx, 0, 0, 100, mood); }
       for (const mood of ['open', 'drowsy', 'asleep']) { name = `hole eyes ${mood}`; drawHoleEyes(ctx, 64, mood); }
     };
     ctx.scale(2, 2);
