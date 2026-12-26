@@ -140,6 +140,29 @@ test('asteroid practice requires hooking and dragging the relic across the map b
   expect(errors).toEqual([]);
 });
 
+test('the last asteroid step keeps its buttons in the card and clear of the giant on phones', async ({ page, browserName, hasTouch }) => {
+  test.skip(!hasTouch, 'Desktop always keeps the buttons in the card.');
+  await openLesson(page, 'asteroid');
+  await earnAsteroid(page, browserName, hasTouch);
+  await expect(page.getByRole('button', { name: 'Aim asteroid', exact: true })).toBeVisible();
+  for (const [width, height] of [[412, 915], [360, 640], [320, 568], [844, 390], [640, 360]]) {
+    await page.setViewportSize({ width, height });
+    const read = () => page.evaluate(() => {
+      const mode = window.game.currentGameMode, p = mode.multiplayerManager.getLocalPlayer(), view = mode.lastView;
+      const canvas = document.querySelector('canvas.game-canvas'), box = canvas.getBoundingClientRect(), u = box.width / canvas.width;
+      const panel = document.querySelector('.practice-panel'), card = panel.getBoundingClientRect(), r = p.width / 2 * view.scale * u;
+      const x = box.left + (canvas.width / 2 + (p.x + p.width / 2 - view.x) * view.scale) * u, y = box.top + (canvas.height / 2 + (p.y + p.height / 2 - view.y) * view.scale) * u;
+      const gap = Math.hypot(x - Math.max(card.left, Math.min(card.right, x)), y - Math.max(card.top, Math.min(card.bottom, y))) - r;
+      const outside = [...panel.querySelectorAll('.practice-actions button')].filter(el => el.getClientRects().length).filter(el => {
+        const b = el.getBoundingClientRect();
+        return b.left < card.left || b.right > card.right || b.top < card.top || b.bottom > card.bottom || b.height < 44;
+      }).map(el => el.dataset.do);
+      return { width: innerWidth, clear: gap > 0, outside };
+    });
+    await expect.poll(read, { message: `${width}x${height}` }).toEqual({ width, clear: true, outside: [] });
+  }
+});
+
 test('missing restores the earned asteroid without repeating the completed haul', async ({ page, browserName, hasTouch }) => {
   await openLesson(page, 'asteroid');
   const initial = await earnAsteroid(page, browserName, hasTouch);

@@ -106,11 +106,23 @@ body.practice-mode .app-header,body.practice-mode .bar-tab,body.practice-mode .h
 .practice-ui[data-touch="true"] .practice-actions { position:fixed; bottom:auto; transform:none; width:max-content; box-sizing:border-box; justify-content:center; gap:4px 8px; margin:0; padding:6px 10px; border:1.5px solid var(--practice-rim); border-radius:20px; background:var(--practice-bg); }
 .practice-ui[data-touch="true"] .practice-actions button { white-space:nowrap; flex-shrink:0; }
 .practice-ui[data-touch="true"] .practice-actions[data-scroll="true"] { flex-wrap:nowrap; overflow:auto; justify-content:flex-start; }
+.practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] > .practice-actions { position:static; grid-column:1 / -1; grid-row:auto; align-self:auto; width:auto; max-width:none; margin-top:6px; padding:0; border:0; border-radius:0; background:transparent; justify-content:flex-start; }
+.practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] .practice-primary { order:-1; }
+@media (orientation: portrait) {
+  .practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] .practice-primary { flex:1 0 100%; }
+}
+
+@media (orientation: landscape) and (max-width: 760px) {
+  .practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] > .practice-actions { flex-wrap:nowrap; column-gap:0; }
+  .practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] .practice-actions button { padding-inline:3px; }
+  .practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] .practice-actions .practice-primary { padding-inline:10px; margin-right:2px; }
+}
 
 /* Keep the shooting controls on one row on short, narrow phones. */
 @media (max-width: 355px) {
   .practice-ui[data-touch="true"] .practice-actions { column-gap:4px; padding-inline:4px; }
   .practice-ui[data-touch="true"] .practice-actions .practice-primary { padding-inline:8px; }
+  .practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] .practice-actions button { padding-inline:4px; }
 }
 
 /* The asteroid map has its own instructions and controls. */
