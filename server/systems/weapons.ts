@@ -318,3 +318,12 @@ function retireWeapon(state: GameState, w: PinwheelSchema): void {
   w.parts.clear(); w.bolts.clear(); w.pulseHits.clear(); w.pulseGrazes.clear(); w.pulsePositions.clear();
   w.pulseAt = w.beatAt = 0; w.aimPoint = null;
 }
+
+/** A new round: every weapon set goes back to waiting, owned by nobody, released on the opening schedule after `delayMs`. */
+export function resetWeaponsForRound(state: GameState, delayMs = 0): void {
+  allWeapons(state).forEach((w, index) => {
+    retireWeapon(state, w);
+    w.at = state.time + delayMs + PINWHEEL.FIRST_MS + index * WEAPON_FLEET.PARTS_INTERVAL_MS;
+  });
+  state.nextWeaponPartsAt = state.time + delayMs;
+}
