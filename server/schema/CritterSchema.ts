@@ -28,6 +28,8 @@ export class CritterSchema extends Schema {
   respawnAt = 0;
   /** Server-only: just flushed out, it sits still until then */
   dazedUntil = 0;
+  /** Server-only: somebody's opening shot, which bends harder */
+  opening = false;
 
   constructor(x: number, y: number, kind: number = Math.floor(Math.random() * 6)) {
     super();
@@ -70,7 +72,7 @@ export class CritterSchema extends Schema {
 
   /** Landed, or bounced off someone: back to wandering from here */
   land(time: number): void {
-    this.flying = false;
+    this.flying = this.opening = false;
     this.thrownBy = "";
     this.vx = this.vy = 0;
     this.turnAt = time;
@@ -80,7 +82,7 @@ export class CritterSchema extends Schema {
   vanish(until: number): void {
     this.heldBy = "";
     this.thrownBy = "";
-    this.flying = false;
+    this.flying = this.opening = false;
     this.respawnAt = until;
     this.place(-500, -500);
   }

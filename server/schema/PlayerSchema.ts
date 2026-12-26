@@ -365,6 +365,8 @@ class PlayerSchema extends Schema {
     this.protectedUntil = Math.max(this.protectedUntil, now + WORLD.OPENING_SHOT_MS);
   }
 
+  get openingShotLoaded(): boolean { return this.openingUntil > 0; }
+
   /** The opening shot is away: back to the usual protection, or a moment to move off */
   openingShotFired(now: number): void {
     if (!this.openingUntil) return;
