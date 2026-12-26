@@ -30,7 +30,7 @@ test('the app launch page keeps normal gameplay and the tutorial available',asyn
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await openLesson(page,'combat');
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href','/manifest.webmanifest');
-  await expect(page.locator('.practice-instruction')).toContainText('Your captive waits here');
+  await expect(page.locator('.practice-instruction')).toContainText('Nibble waits in your cheeks');
   const canvas=page.locator('canvas.game-canvas'),bounds=await canvas.boundingBox(),viewport=page.viewportSize();
   expect(Math.abs(bounds.width-viewport.width)).toBeLessThan(2);expect(Math.abs(bounds.height-viewport.height)).toBeLessThan(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(2);

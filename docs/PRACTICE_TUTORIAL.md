@@ -1,5 +1,29 @@
 # Optional practice tutorial
 
+## December 26 · Critter remake
+
+This supersedes the lesson steps and wording described further down.
+
+- **First bites** (`basics`): `bonk`, `grow`, `snatch`, `capture`. The learner starts
+  with a critter in its mouth and a giant dead ahead, so one tap is the first
+  thing anyone does. There is no Ready step in front of it.
+- **Critter cannon** (`combat`): `shatter`, `lead`, `wound`, `finish`. The separate
+  aim, approach and steal steps are gone.
+- **Great escape**, **Black hole trick**, **Build a weapon** and **Launch an
+  asteroid** keep their stages. The asteroid target now stands beside the learner.
+- Loaded shots and the relic refill their countdown instead of running out.
+- Pressing the wrong way (holding to spit, tapping to inhale, facing away) shows a
+  short correction without costing an attempt.
+- "How to play" stays on the first screen for returning players.
+
+Lesson copy lives in `src/practice/copy.ts`, the owl guide and lesson pictures in
+`src/practice/art.ts`, and the arena markers in `src/practice/objective.ts`.
+Ordinary shared physics still decides every hit, catch and knockout.
+
+In one playtest on desktop the first bonk came 9 seconds after pressing How to
+play, against about 50 seconds to the first capture before. A first-time human
+playtest is still open.
+
 ## December 16 · Moving shot
 
 **Aim, hit & finish** teaches a light left-stick push to

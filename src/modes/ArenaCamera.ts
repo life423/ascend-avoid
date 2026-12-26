@@ -55,6 +55,7 @@ export class ArenaCamera {
             const right = Math.max(position.x + me.width / 2 + radius, cargo.x + cargoRadius)
             const top = Math.min(position.y + me.height / 2 - radius, cargo.y - cargoRadius)
             const bottom = Math.max(position.y + me.height / 2 + radius, cargo.y + cargoRadius)
+            const towing = state.practice.stage === 'tow' // lean toward the relay, so it comes into view sooner
             const pixels = canvas.width / Math.max(1, canvasBox.width), margin = 12 * pixels
             const controls = mode.controls?.touchBounds() ?? [], portrait = canvas.height > canvas.width
             const toolbarTop = Math.min(canvas.height - margin, ...controls.map(b => (b.top - canvasBox.top) * pixels - margin))
@@ -73,14 +74,14 @@ export class ArenaCamera {
             for (const index of [this.haulFrameArea, ...areas.map((_, i) => i).filter(i => i !== this.haulFrameArea)]) {
                 const area = areas[index]
                 // A giant's ordinary wide camera can be below the map-fill floor; frame this private pair directly.
-                const fit = Math.min((area.right - area.left) / (right - left), (area.bottom - area.top) / (bottom - top))
+                const fit = Math.min((area.right - area.left) / (right - left), (area.bottom - area.top) / (bottom - top)) * (portrait ? 1 : .68)
                 if (!(fit > 0)) continue
                 const minX = right - (area.right - canvas.width / 2) / fit, maxX = left - (area.left - canvas.width / 2) / fit
                 const minY = bottom - (area.bottom - canvas.height / 2) / fit, maxY = top - (area.top - canvas.height / 2) / fit
                 const candidate = constrainArenaView({
                     // Use all valid pan space: centering the pair can needlessly hit a rounded-map corner.
-                    x: Math.max(minX, Math.min(maxX, state.worldWidth / 2)),
-                    y: Math.max(minY, Math.min(maxY, state.worldHeight / 2)),
+                    x: Math.max(minX, Math.min(maxX, towing ? cargo.relayX : state.worldWidth / 2)),
+                    y: Math.max(minY, Math.min(maxY, towing ? cargo.relayY : state.worldHeight / 2)),
                     width: canvas.width / fit, height: canvas.height / fit, scale: fit,
                 }, state.worldWidth, state.worldHeight, subject ?? undefined)
                 fallback = candidate
@@ -97,8 +98,10 @@ export class ArenaCamera {
             const objective = state.practice, target = state.players.get(objective.framingTargetId || objective.targetId)
             const x = target ? target.x + target.width / 2 : objective.objectiveX
             const y = target ? target.y + target.height / 2 : objective.objectiveY
-            const radius = target ? target.width / 2 + 30 : objective.objectiveKind === 'hole' ? 96 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 30 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 30 : 44
-            if (objective.objectiveKind === 'hole' || objective.lesson === 'combat' || objective.lesson === 'asteroid' || objective.lesson === 'defense' || objective.lesson === 'basics' && objective.stage === 'capture') {
+            const radius = target ? target.width / 2 + 30 + (objective.lesson === 'basics' ? 40 : 0) : objective.objectiveKind === 'hole' ? 96 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 30 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 30 : 44
+            // Beside the giant, keep its crown clear of the lesson card; further off, just follow the gems.
+            const beside = objective.stage !== 'grow' || !!target && Math.hypot(x - me.x - me.width / 2, y - me.y - me.height / 2) < 450
+            if (objective.objectiveKind === 'hole' || objective.lesson === 'combat' || objective.lesson === 'asteroid' || objective.lesson === 'defense' || objective.lesson === 'basics' && beside || objective.lesson === 'weapon' && !!target) {
                 // Fit both subjects in the visible arena below the lesson, not behind its panel.
                 const playerX = me.x + me.width / 2, playerY = me.y + me.height / 2, playerRadius = me.width / 2 + 24
                 // Frame the whole crossing so tracking a rival doesn't also move the camera.
