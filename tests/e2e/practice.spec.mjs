@@ -130,7 +130,7 @@ test('skip leaves unfinished, every lesson is unlocked, replay and exit start a 
   // A live spawn may already collect a real field gem before the browser sees its first tick.
   expect(await page.evaluate(() => {
     const s = window.game.currentGameMode.multiplayerManager.getState();
-    return s.worldWidth === 4200 && !s.practice.enabled && [...s.players.keys()].every(id => !id.startsWith('practice-'));
+    return s.worldWidth === 3600 && !s.practice.enabled && [...s.players.keys()].every(id => !id.startsWith('practice-'));
   })).toBe(true);
   await page.reload();
   await expect(joinScreen(page).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
