@@ -8,8 +8,10 @@ import { traceArena } from './arenaBoundary'
 
 // The floor of a small violet planet, baked once into a repeating tile (world units).
 const TILE = 512
+const MAX_SCALED_TILE = 2048
 let planetTile: HTMLCanvasElement | null = null
-const patterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>()
+interface FloorArt { pattern: CanvasPattern | null; scaled: HTMLCanvasElement | null; bakedSize: number; lastSize: number }
+const floorArt = new WeakMap<CanvasRenderingContext2D, FloorArt>()
 
 function seeded(seed: number): () => number {
     let s = seed | 0
@@ -56,6 +58,43 @@ function planetFloor(): HTMLCanvasElement | null {
     return tile
 }
 
+/**
+ * Copy the planet tile at its on-screen size. Without graphics acceleration, resampling the
+ * pattern over the whole screen every frame was the most expensive part of drawing the arena.
+ * Returns false while the camera is zooming, when the size is new every frame.
+ */
+function drawScaledFloor(ctx: CanvasRenderingContext2D, art: FloorArt, left: number, top: number, right: number, bottom: number): boolean {
+    if (!planetTile || !art.pattern) return false
+    const m = ctx.getTransform()
+    const size = Math.round(TILE * m.a)
+    const settled = size === art.lastSize
+    art.lastSize = size
+    if (size < 1 || size > MAX_SCALED_TILE) return false
+    if (art.bakedSize !== size) {
+        if (!settled) return false
+        art.scaled ??= document.createElement('canvas')
+        // Two spare pixels of wrapped art cover the gaps left by rounding each tile's position.
+        art.scaled.width = art.scaled.height = size + 2
+        const paint = art.scaled.getContext('2d')
+        if (!paint) return false
+        paint.scale(size / TILE, size / TILE)
+        paint.fillStyle = art.pattern
+        paint.fillRect(0, 0, TILE * 2, TILE * 2)
+        art.bakedSize = size
+    }
+    if (!art.scaled) return false
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.imageSmoothingEnabled = false
+    for (let y = Math.floor(top / TILE) * TILE; y < bottom; y += TILE) {
+        for (let x = Math.floor(left / TILE) * TILE; x < right; x += TILE) {
+            ctx.drawImage(art.scaled, Math.round(m.e + x * m.a), Math.round(m.f + y * m.d))
+        }
+    }
+    ctx.restore()
+    return true
+}
+
 /** The arena floor: a planet surface, and the wall around the world */
 export function drawFloor(ctx: CanvasRenderingContext2D, state: Pick<SyncedGameState, "worldWidth" | "worldHeight">, view: View) : void {
     const left = Math.max(0, view.x - view.width / 2)
@@ -67,14 +106,16 @@ export function drawFloor(ctx: CanvasRenderingContext2D, state: Pick<SyncedGameS
     ctx.beginPath()
     traceArena(ctx, 0, 0, state.worldWidth, state.worldHeight)
     ctx.clip()
-    let pattern = patterns.get(ctx)
-    if (pattern === undefined) {
+    let art = floorArt.get(ctx)
+    if (!art) {
         const tile = planetFloor()
-        pattern = tile ? ctx.createPattern(tile, 'repeat') : null
-        patterns.set(ctx, pattern)
+        art = { pattern: tile ? ctx.createPattern(tile, 'repeat') : null, scaled: null, bakedSize: 0, lastSize: 0 }
+        floorArt.set(ctx, art)
     }
-    if (pattern) {
-        ctx.fillStyle = pattern
+    if (drawScaledFloor(ctx, art, left, top, right, bottom)) {
+        // Already painted from the ready-sized tile.
+    } else if (art.pattern) {
+        ctx.fillStyle = art.pattern
         ctx.fillRect(left, top, right - left, bottom - top)
     } else {
         // The pattern can be unavailable if the browser cannot allocate its tile.
