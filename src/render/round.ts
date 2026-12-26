@@ -81,6 +81,8 @@ export function drawRoundGo(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     const twist = twistText(go.twist)
     const showMs = twist ? 3200 : 1600
     if (age > showMs) { mode.roundGo = null; return }
+    // Your own hit or catch is the bigger news
+    if (mode.banner) return
     const title = twist ? `${twist.name}!` : 'Go!'
     const hint = twist ? twist.hint : `Round ${go.round} · most gems at the buzzer wins`
     const pop = age < 180 ? 1.4 - (age / 180) * 0.4 : 1

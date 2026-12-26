@@ -214,7 +214,7 @@ export class MultiplayerMode {
     /** Gem bursts and hard hits to draw, the banner for hits you cause, and the shake they bring */
     gemBursts: { x: number; y: number; count: number; at: number }[] = []
     impacts: { x: number; y: number; size: number; at: number }[] = []
-    banner: { title: string; sub: string; at: number; onPhones?: boolean } | null = null
+    banner: { title: string; sub: string; at: number; onPhones?: boolean; high?: boolean } | null = null
     /** The last round's result, for the results pause, and the "Go!" when the next round starts */
     roundResult: RoundResultView | null = null
     /** Who knocked you out this round and how often, for the results card */
@@ -357,7 +357,7 @@ export class MultiplayerMode {
                 if (!this.isPractice && !this.showingPreview) {
                     this.preyHint.noteCatch()
                     // Your own catch is news; tapping fires it
-                    this.banner = { title: `Caught ${state.players.get(me.gulping)?.name ?? 'one'}!`, sub: 'AIM, THEN TAP TO FIRE', at: performance.now(), onPhones: true }
+                    this.banner = { title: `Caught ${state.players.get(me.gulping)?.name ?? 'one'}!`, sub: 'AIM, THEN TAP TO FIRE', at: performance.now(), onPhones: true, high: true }
                 }
             }
             this.wasGulping = Boolean(me?.gulping)
@@ -387,11 +387,11 @@ export class MultiplayerMode {
         })
         eventBus.on('multiplayer:burst', (data: BurstEvent) => this.noteBurst(data))
         eventBus.on('multiplayer:impact', (data: ImpactEvent) => this.noteImpact(data))
-        eventBus.on('multiplayer:critterHit', (data: { id?: string; targetId?: string; gems?: number }) => {
+        eventBus.on('multiplayer:critterHit', (data: { id?: string; targetId?: string; gems?: number; bonus?: number }) => {
             if (data?.id && data.id === this.multiplayerManager?.localSessionId) this.critterHint.finish()
-            const localId = this.multiplayerManager?.localSessionId, gems = Math.max(0, Math.round(Number(data?.gems) || 0))
+            const localId = this.multiplayerManager?.localSessionId, gems = Math.max(0, Math.round(Number(data?.gems) || 0)), loose = gems + Math.max(0, Math.round(Number(data?.bonus) || 0))
             if (!localId || this.showingPreview) return
-            if (data.id === localId) this.banner = { title: 'Critter hit!', sub: gems ? `${gems} ${gems === 1 ? 'GEM' : 'GEMS'} KNOCKED LOOSE` : 'JUST LANDED: NO GEMS LOST', at: performance.now(), onPhones: true }
+            if (data.id === localId) this.banner = { title: 'Critter hit!', sub: loose ? `${loose} ${loose === 1 ? 'GEM' : 'GEMS'} TO GRAB` : 'NO GEMS DROPPED', at: performance.now(), onPhones: true, high: true }
             else if (data.targetId === localId && gems) this.addNotice(`A critter knocked ${gems} of your gems loose!`)
         })
         eventBus.on('multiplayer:launch', (data: { byId?: string; id?: string; x?: number; y?: number }) => {
