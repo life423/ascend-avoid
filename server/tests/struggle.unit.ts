@@ -43,7 +43,7 @@ for (const bots of [false, true]) {
 // A captor that fires first wins, and a new catch starts from nothing
 {
   const { state, captor, captive } = caught();
-  for (let i = 1; i < 6; i++) wriggle(state, captive, NOW + i * 200);
+  for (let i = 1; i < 5; i++) wriggle(state, captive, NOW + i * 200);
   assert(captive.struggle > .3); captor.captureNeedsRelease = false;
   assert(fireCaptive(state, captor, NOW + 1300)); assert(captive.flying); assert.equal(captive.struggle, 0);
   assert.equal(wriggle(state, captive, NOW + 1500), false);
