@@ -6,6 +6,7 @@ import { EXHALE } from '../../server/constants/gameConstants'
 import { mouseControlEnabled, MOUSE_CONTROL_EVENT } from './MouseControl'
 import type { Bounds } from '../practice/layout'
 import type { View } from '../render/shared'
+import { HUD_FONT } from '../render/style'
 export type ControlEvent = 'inhale' | 'exhale' | 'cancel' | 'tap'
 
 /**
@@ -54,7 +55,9 @@ function stickStrength(reach: number): number {
 /** The button's radius (px) */
 const BUTTON_RADIUS = 50
 const FONT = 'Montserrat, system-ui, sans-serif'
-const OUTLINE = 'rgba(3, 13, 24, 0.9)'
+const OUTLINE = 'rgba(20, 10, 38, 0.92)'
+/** The action button's rim: gold when ready, quiet lilac while your breath returns, coral when you must let go. */
+const RIM = { ready: '#ffd166', inhaling: '#5b4688', recovering: '#75659a', release: '#ffa07a' }
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Clear immediately for moving objects. Ease the fill back after a brief gap between frames. */
@@ -393,7 +396,7 @@ export class OnlineControls {
         const aiming = this.aimingOnMap()
         if (aiming) {
             // The touch map leaves the movement stick exposed for aiming.
-            ctx.fillStyle = '#0a1521'
+            ctx.fillStyle = '#140c28'
             ctx.fillRect(0, 0, this.canvas.width, height)
         }
         this.drawStick(ctx, timestamp, frame?.stick ?? this.stickLayout(action))
@@ -404,24 +407,21 @@ export class OnlineControls {
         const reveal = revealAmount(timestamp - this.actionOverlap)
         const pulse = reducedMotion.matches ? 0 : Math.sin(timestamp / 90)
         ctx.fillStyle = inhaling
-            ? `rgba(128, 229, 255, ${(0.14 + 0.04 * pulse) * (1 - reveal)})`
-            : `rgba(6, 22, 34, ${0.04 + (recovering ? 0.23 : 0.34) * (1 - reveal)})`
+            ? `rgba(178, 140, 255, ${(0.2 + 0.05 * pulse) * (1 - reveal)})`
+            : `rgba(24, 12, 48, ${0.04 + (recovering ? 0.23 : 0.38) * (1 - reveal)})`
         ctx.beginPath()
         ctx.arc(x, y, r, 0, Math.PI * 2)
         ctx.fill()
-        ctx.lineWidth = 5
+        ctx.lineWidth = 6.5
         ctx.strokeStyle = OUTLINE
         ctx.stroke()
-        ctx.lineWidth = 3
-        ctx.strokeStyle = release ? '#ffd47d' : recovering ? '#637787' : inhaling ? '#328383' : '#54dfcf'
-        ctx.shadowColor = release ? 'rgba(255, 212, 125, 0.35)' : 'rgba(79, 209, 197, 0.65)'
-        ctx.shadowBlur = recovering ? 0 : 8
+        ctx.lineWidth = 4
+        ctx.strokeStyle = release ? RIM.release : recovering ? RIM.recovering : inhaling ? RIM.inhaling : RIM.ready
         ctx.stroke()
-        ctx.shadowBlur = 0
         // Its rim: your breath while you inhale or catch it
         if (inhaling || recovering) {
-            ctx.strokeStyle = breathColor
-            ctx.lineWidth = inhaling ? 5 : 3
+            ctx.strokeStyle = release ? RIM.release : recovering ? '#cbb8f0' : breathColor
+            ctx.lineWidth = inhaling ? 5 : 4
             ctx.beginPath()
             ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.01, share))
             ctx.stroke()
@@ -434,18 +434,29 @@ export class OnlineControls {
             ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.01, Math.min(1, this.struggle)))
             ctx.stroke()
         }
+        // The same soft shine as the critters, just inside the rim. It clears with the fill.
+        if (reveal < 1) {
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(recovering ? 0.16 : 0.34) * (1 - reveal)})`
+            ctx.lineWidth = 3
+            ctx.lineCap = 'round'
+            for (const [from, to] of [[-2.55, -2.0], [-1.85, -1.78]]) {
+                ctx.beginPath()
+                ctx.arc(x, y, r - 7, from, to)
+                ctx.stroke()
+            }
+        }
         // Center the complete label block, including its helper, rather than centering only INHALE.
-        ctx.fillStyle = release ? '#ffd47d' : recovering ? '#b6c6d2' : low ? '#ff9999' : '#ffffff'
+        ctx.fillStyle = release ? RIM.release : recovering ? '#cbbfe0' : low ? '#ff9999' : '#fff3d6'
         ctx.strokeStyle = OUTLINE
         ctx.lineJoin = 'round'
         ctx.textBaseline = 'alphabetic'
         const helper = r < 40 ? '' : release ? 'HOLD AGAIN' : this.action === 'INJURED' ? 'MOVE TO ESCAPE' : this.action === 'CAPTURED' ? 'TAP FAST' : this.action === 'INHALE' ? this.simpleLabels ? '' : this.puffCooldown > 0 ? `PUFF ${this.puffCooldown.toFixed(1)}s` : this.puffNeedsBreath ? `NEED ${PUFF_COST} BREATH` : `PUFF −${PUFF_COST}` : ''
-        const lines = [{ text: release ? 'LET GO' : this.action === 'CAPTURED' ? 'ESCAPE' : this.action, weight: 800, size: 17 }, ...(helper ? [{ text: helper, weight: 600, size: 10 }] : [])]
+        const lines = [{ text: release ? 'LET GO' : this.action === 'CAPTURED' ? 'ESCAPE' : this.action, weight: 700, size: 19 }, ...(helper ? [{ text: helper, weight: 600, size: 11.5 }] : [])]
         const measured = lines.map(line => {
-            ctx.font = `${line.weight} ${line.size}px ${FONT}`
+            ctx.font = `${line.weight} ${line.size}px ${HUD_FONT}`
             const width = ctx.measureText(line.text).width
             const size = Math.min(line.size, line.size * (2 * r - 24) / Math.max(1, width))
-            const font = `${line.weight} ${size}px ${FONT}`
+            const font = `${line.weight} ${size}px ${HUD_FONT}`
             ctx.font = font
             const metrics = ctx.measureText(line.text)
             return { ...line, font, metrics, height: metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent }
@@ -471,7 +482,7 @@ export class OnlineControls {
         const hint = !active && !this.touchedOnce && !reducedMotion.matches ? 0.10 * Math.sin(timestamp / 300) : 0
         ctx.beginPath()
         ctx.arc(x, y, radius, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(198, 231, 255, ${(active ? 0.08 : 0.05) * (1 - reveal)})`
+        ctx.fillStyle = `rgba(203, 180, 255, ${(active ? 0.08 : 0.05) * (1 - reveal)})`
         ctx.fill()
         // The base rim would cut straight across the hollow knob at full travel.
         const distance = Math.hypot(dx, dy)
@@ -481,19 +492,19 @@ export class OnlineControls {
             ctx.beginPath()
             ctx.arc(x, y, radius, angle + gap, angle - gap + 2 * Math.PI)
         }
-        ctx.strokeStyle = `rgba(218, 242, 255, ${active ? 0.55 : 0.38 + hint})`
+        ctx.strokeStyle = `rgba(224, 208, 255, ${active ? 0.55 : 0.38 + hint})`
         ctx.lineWidth = 2
         ctx.stroke()
 
         ctx.beginPath()
         ctx.arc(x + dx, y + dy, knob, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(222, 246, 255, ${(active ? 0.2 : 0.12) * (1 - reveal)})`
+        ctx.fillStyle = `rgba(226, 210, 255, ${(active ? 0.2 : 0.12) * (1 - reveal)})`
         ctx.fill()
         ctx.lineWidth = 4.5
         ctx.strokeStyle = OUTLINE
         ctx.stroke()
         ctx.lineWidth = 2.5
-        ctx.strokeStyle = `rgba(232, 249, 255, ${active ? 0.96 : 0.72 + hint})`
+        ctx.strokeStyle = `rgba(255, 243, 214, ${active ? 0.96 : 0.72 + hint})`
         ctx.stroke()
     }
 
