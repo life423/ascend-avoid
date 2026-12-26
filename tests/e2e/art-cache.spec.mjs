@@ -8,6 +8,7 @@ const bundle = buildSync({
       export { drawGem } from './src/render/world';
       export { drawFloor } from './src/render/floor';
       export { SPECIES } from './src/render/species';
+      export { drawHoleEyes, drawHoleMaw } from './src/render/blackHoleArt';
       export { drawTurbineBody } from './src/render/turbineArt';
       export { drawPartArt, drawPartBubble, drawWeaponBody, drawWeaponPlate } from './src/render/weaponArt';
     `,
@@ -90,10 +91,10 @@ test('the ready-sized planet floor matches the resampled one without seams', asy
   }
 });
 
-test('weapon and turbine art is baked once per size and never clipped by its sprite', async ({ page }) => {
+test('weapon, turbine and black hole art is baked once per size and never clipped by its sprite', async ({ page }) => {
   await page.addScriptTag({ content: bundle });
   const result = await page.evaluate(() => {
-    const { drawPartArt, drawPartBubble, drawTurbineBody, drawWeaponBody, drawWeaponPlate } = window.art;
+    const { drawHoleEyes, drawHoleMaw, drawPartArt, drawPartBubble, drawTurbineBody, drawWeaponBody, drawWeaponPlate } = window.art;
     const ctx = document.createElement('canvas').getContext('2d');
     const sources = new Set(), clipped = [];
     let name = '', draws = 0;
@@ -117,6 +118,8 @@ test('weapon and turbine art is baked once per size and never clipped by its spr
       for (const slot of [0, 1, 2]) { name = `bubble ${slot}`; drawPartBubble(ctx, slot); }
       name = 'plate'; drawWeaponPlate(ctx);
       for (const power of [1, .3]) { name = `turbine at power ${power}`; drawTurbineBody(ctx, 0, 0, 1, 4, power, 500); }
+      for (const live of [true, false]) { name = `hole mouth, live ${live}`; drawHoleMaw(ctx, 64, live, 0); }
+      for (const mood of ['open', 'drowsy', 'asleep']) { name = `hole eyes ${mood}`; drawHoleEyes(ctx, 64, mood); }
     };
     ctx.scale(2, 2);
     all();
@@ -128,4 +131,22 @@ test('weapon and turbine art is baked once per size and never clipped by its spr
   expect(result.clipped).toEqual([]);
   expect(result.baked).toBe(result.first - 2); // both turbine poses share one horn and one fan
   expect(result.reused).toBe(true);
+});
+
+test('a forming black hole is see-through in the middle and an open one is solid to its edge', async ({ page }) => {
+  await page.addScriptTag({ content: bundle });
+  const alphas = await page.evaluate(() => [false, true].map(live => {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 240;
+    const ctx = canvas.getContext('2d'); ctx.translate(120, 120);
+    window.art.drawHoleMaw(ctx, 64, live, 0);
+    // Sample rings of the lethal circle, then just past the space reserved around it.
+    return [0, 30, 60, 97].map(r => Array.from({ length: 24 }, (_, i) => {
+      const a = i * Math.PI / 12;
+      return ctx.getImageData(Math.round(120 + Math.cos(a) * r), Math.round(120 + Math.sin(a) * r), 1, 1).data[3];
+    }));
+  }));
+  const [forming, open] = alphas;
+  for (const ring of forming) expect(Math.max(...ring)).toBe(0);
+  for (const ring of open.slice(0, 3)) expect(Math.min(...ring)).toBe(255);
+  expect(Math.max(...open[3])).toBe(0);
 });
