@@ -1,8 +1,13 @@
 <resources>
+    <color name="arena_background">#140C28</color>
     <style name="BaseGameTheme" parent="android:style/Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:windowBackground">#001B34</item>
+        <item name="android:windowBackground">@color/arena_background</item>
     </style>
     <style name="GameTheme" parent="BaseGameTheme" />
-    <string name="connection_error">Couldn’t reach the arena. Check your connection and try again.</string>
+    <string name="connection_error">Can’t reach the arena</string>
+    <string name="connection_hint">Check your Wi-Fi or mobile data.</string>
+    <string name="connection_retry_failed">Wait a moment or switch networks.</string>
+    <string name="connection_pending">Connecting…</string>
     <string name="retry">Try again</string>
+    <dimen name="connection_mascot_size">160dp</dimen>
 </resources>

@@ -106,7 +106,7 @@ The [staging workflow](../.github/workflows/staging.yml) selects a commit for th
 
 ## Android
 
-The Java [launcher](../android/app/src/main/java/io/drewclark/ascendavoid/LauncherActivity.java) manages fullscreen display and navigation. The production and staging apps use [different package IDs and origins](../android/targets.json) so they can coexist. An internet connection is required for both.
+The Java [launcher](../android/app/src/main/java/io/drewclark/ascendavoid/GameActivity.java) manages fullscreen display and navigation. The production and staging apps use [different package IDs and origins](../android/targets.json) so they can coexist. An internet connection is required for both.
 
 The build helpers target Windows with PowerShell 7. Review the [SDK and signing instructions](ANDROID_RELEASE.md) before setup. Run the commands below only after reviewing and accepting the Android SDK licenses.
 
@@ -118,7 +118,7 @@ npm run android:test:build
 npm run android:test:verify
 ```
 
-APKs and bundles are written under `artifacts/android/` and `artifacts/android/test/`. Wi-Fi pairing and installation use `android:devices`, `android:pair`, `android:phone` and `android:test:phone` through npm. See [Android testing](ANDROID_TESTING_WORKFLOW.md) for device checks. `npm run android:backup` creates a verified encrypted backup. Keep signing material, passphrases, generated artifacts and machine configuration out of Git.
+The [Android build guide](../android/README.md) lists the separate player, owner and staging outputs. Wi-Fi pairing and installation use `android:devices`, `android:pair`, `android:phone` and `android:test:phone` through npm. The regular phone command installs the owner APK. See [Android testing](ANDROID_TESTING_WORKFLOW.md) for device checks. `npm run android:backup` creates a verified encrypted backup. Keep signing material, passphrases, generated artifacts and machine configuration out of Git.
 
 ### Artwork
 

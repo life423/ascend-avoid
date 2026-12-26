@@ -1,5 +1,42 @@
 # Android build and release
 
+## Android player 1.0.5 · code 6
+
+Adds the new launcher icon (Bloop with a star gem, plus a themed icon for
+Android 13 and up) and a violet launch background that matches the game. The
+offline screen shows the new critter too. Everything else is the 1.0.4 player
+app: INTERNET is still the only permission.
+
+Play Console on December 25 listed codes 1, 2, 3 and 5. Code 5 (1.0.4) is the
+live production release. Code 4 was never uploaded to Play.
+
+## Android player 1.0.4 · code 5
+
+On December 15 the player bundle entered Google Play review for the US and
+Canada. It uses the production origin, requests INTERNET only and includes
+native connection recovery. A failed page stays hidden until a trusted page
+commits. The game still needs a connection.
+
+The [submitted Android source](https://github.com/life423/ascend-avoid/tree/android-player-1.0.4-code5/android)
+is an archival tag based on `29fce55`. The tag records the Android inputs,
+independent of the hosted game's version. All 151 archived files matched
+after normalizing text line endings. A rebuild matched the submitted app
+code, resources and manifest. R8 build metadata and signatures can differ.
+
+The original upload's SHA-256 is
+`8F3BF882E1313800D98D9763A30CE4E30880AC1ED3FB58FE9EC6051665DE9B71`.
+Keep the original bundle and its verification record outside Git. Code 5
+has already been used. Check Play Console for the next available code before
+preparing a future update. Building locally or opening a PR does not submit
+anything to Play.
+
+The [current commands and output paths](../android/README.md) separate
+the public player, private owner and Test builds. Use only the verified
+player AAB for future production submissions. Ignore older top-level AABs.
+For a Play delivery check, use a separate device and verify portrait cold
+start, offline retry, rotation, Play, touch control and Android Back.
+Earlier dated entries below describe earlier versions.
+
 ## November 27 native fullscreen candidate
 
 Production 1.0.2/code 3 and Test 1.0.1/code 2 use a native fullscreen activity.
@@ -176,13 +213,10 @@ these required packages. Files remain under
 `%USERPROFILE%\.android\ascend-avoid-build`; global PATH/JAVA settings are unchanged.
 The Gradle 8.11.1 wrapper has its distribution SHA-256 pinned.
 
-The release command builds the signed APK and AAB, runs Android release lint and
-exports the public certificate/website association. Output:
-
-- `artifacts/android/Ascend-Avoid.apk`: direct phone installation/testing.
-- `artifacts/android/Ascend-Avoid.aab`: signed upload bundle for Play Console.
-- `artifacts/android/upload-certificate.pem`: public upload-key certificate.
-- `artifacts/android/upload-certificate.der`: the same public certificate in DER.
+The player release command builds a signed APK and AAB, runs Android lint and
+exports the public certificate in PEM and DER under `artifacts/android/player/`.
+It leaves the website association files unchanged. Run `android:assetlinks`
+explicitly when updating the list of trusted certificates.
 
 Build products and machine configuration are ignored by Git. Android tooling and
 artifacts are also excluded from the website Docker build context. A debug APK
@@ -210,7 +244,7 @@ verified artifact. Output is isolated under `artifacts/android/test/` as
 `Ascend-Avoid-Test.apk` and `.aab`. `android/targets.json` supplies each app's
 package ID, name and exact origin to Gradle and the PowerShell tools. The verifier
 checks compiled launch URL, label, package IDs, signatures and SDK bounds.
-Existing `npm run android:phone` still targets production.
+The `npm run android:phone` shortcut targets the private owner APK on production.
 
 Staging serves the Test package's certificate at `/.well-known/assetlinks.json`
 when `APP_ENV=staging`; production serves only its own package. Alternate files
@@ -237,7 +271,7 @@ npm run android:phone
 ```
 
 The phone must be connected to the same Wi-Fi with Wireless debugging enabled.
-This command builds, verifies, installs and launches the signed Android app.
+This command builds, verifies, installs and launches the signed owner APK.
 
 The user requested Wi-Fi installation and a repeatable local build/test command
 on November 1, 2026. The signed release APK is now paired, installed and launched
@@ -273,17 +307,14 @@ npm run android:phone -- -Address 192.168.1.50:41001
 verifies it, installs with `adb install -r` to retain data, then launches the app.
 Multiple devices require an explicit `-Serial` from `android:devices`; an offline
 or unauthorized device is refused. `-SkipBuild` verifies and installs the existing
-APK/AAB instead of rebuilding. Pairing codes are prompted, not saved. Installation
-and launch results go into ignored `artifacts/android/device-installation.json`;
-full-screen and manual play checks start explicitly unverified there. The first
+APK. Installation and launch results go into the target's ignored
+`device-installation.json`. Full-screen and manual play checks start unverified. The first
 portrait screen has a separate visual verification record; a reinstall resets
 those flags until the resulting screen is checked again.
 
 This is a local deployment workflow. GitHub-hosted runners do not automatically
-reach the phone. The TWA continues to load the deployed live website; native
-launcher/SDK/icon changes need a new APK. The current website-arrow icon is usable
-for device testing. The final game icon should be designed before store listing
-artwork and release screenshots are finalized.
+reach the phone. The WebView loads the deployed game. Native launcher,
+SDK and icon changes need a new APK.
 
 See [Android wireless debugging](https://developer.android.com/tools/adb#connect-to-a-device-over-wi-fi).
 
@@ -296,8 +327,8 @@ backup/restore check passed on November 1; copying the encrypted file off this P
 and retaining its full password separately remain. See the current
 [testing checklist](ANDROID_TESTING_WORKFLOW.md) for staging and release status.
 
-The first release build creates a unique 3072-bit RSA upload key at
-`%USERPROFILE%\.android\ascend-avoid-signing\upload.jks`. Its generated password is
+Release builds require the existing upload key at
+`%USERPROFILE%\.android\ascend-avoid-signing\upload.jks`. Its password is
 stored in `password.xml` alongside it, encrypted with Windows DPAPI for the
 current Windows user. Neither file belongs in Git or Docker. Build scripts pass
 the password through a temporary process environment variable and restore that
@@ -361,7 +392,7 @@ Signed release APK/AAB builds and Google bundletool validation are checked local
 `npm run android:verify` verifies the actual APK and AAB signatures, runs Google's
 pinned bundletool, inspects SDK/package values from the compiled bundle, compares
 the APK certificate to the website association and writes artifact SHA-256s to
-`artifacts/android/verification.json`.
+`artifacts/android/player/verification.json`.
 APK verification checks its real signing certificate against the website file,
 application ID, version and SDK bounds. Web integration checks cover manifest/icon
 responses, exact dotfile exposure, actual game/tutorial launch and full viewport
