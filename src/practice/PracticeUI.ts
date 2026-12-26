@@ -32,6 +32,7 @@ export class PracticeUI {
   private returnFocus: HTMLElement | null = null;
   private readyTouchAt = -Infinity;
   private layoutKey = '';
+  private controlsTop = Infinity;
   private touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   constructor(private choose: (lesson: PracticeLesson, sequence?: boolean) => void, private exit: () => void, private command: (type: string, data: unknown) => void, private cancel: (preserveMovement?: boolean) => void) {
     this.root.className = 'practice-ui';
@@ -56,8 +57,10 @@ export class PracticeUI {
   get modalOpen(): boolean { return !this.chooser.hidden; }
   get occupiedBottom(): number { return this.panel.hidden ? 0 : this.panel.getBoundingClientRect().bottom; }
   get actionsTop(): number {
+    if (this.panel.hidden) return Infinity;
+    if (this.panel.dataset.dockActions === 'true') return this.controlsTop;
     const actions = this.panel.querySelector<HTMLElement>('.practice-actions');
-    return !this.panel.hidden && actions && getComputedStyle(actions).position === 'fixed' ? actions.getBoundingClientRect().top : Infinity;
+    return actions && getComputedStyle(actions).position === 'fixed' ? actions.getBoundingClientRect().top : Infinity;
   }
   layout(canvas: DOMRect, safe: { top: number; right: number; bottom: number; left: number }, controls: Bounds[], subjects: Bounds[] = []): void {
     this.showThumb(controls);
@@ -100,6 +103,16 @@ export class PracticeUI {
       this.panel.style.maxHeight = `${Math.max(44, (view.bottom - view.top) * .4)}px`;
     }
     if (!this.touch) return;
+    this.controlsTop = controls.length ? Math.min(...controls.map(b => b.top)) : Infinity;
+    // In strike on portrait phones, dock actions inside the top card so the giant stays clear of the bottom bar.
+    if (canvas.height > canvas.width && this.view?.lesson === 'asteroid' && this.view?.stage === 'strike') {
+      this.panel.dataset.dockActions = 'true';
+      actions.dataset.scroll = 'false';
+      actions.style.left = actions.style.top = actions.style.maxWidth = actions.style.maxHeight = actions.style.height = actions.style.padding = '';
+      this.layoutKey = '';
+      return;
+    }
+    delete this.panel.dataset.dockActions;
     const showPrimary = () => {
       const primary = actions.querySelector<HTMLElement>('.practice-primary');
       if (hauling && actions.dataset.scroll === 'true' && primary) actions.scrollLeft = Math.max(0, primary.offsetLeft + primary.offsetWidth - actions.clientWidth + 2);
@@ -166,12 +179,14 @@ export class PracticeUI {
   begin(lesson: PracticeLesson): void {
     this.pendingLesson = lesson;
     this.active = true; this.view = null; this.signature = ''; this.currentLesson = '';
+    delete this.panel.dataset.dockActions; this.controlsTop = Infinity;
     this.store.mark(lesson, 'in-progress'); this.close(); document.body.classList.add('practice-mode');
     this.panel.hidden = false;
     this.render(`<div class="practice-heading"><span>${LESSON_NAMES[lesson]}</span></div>${this.say({ title: 'Here we go!', text: 'Setting up your practice arena…' })}${this.actions()}`, 'calm');
   }
   stop(): void {
     this.cancel(); this.active = false; this.view = null; this.close(); this.panel.hidden = this.thumb.hidden = true;
+    delete this.panel.dataset.dockActions; this.controlsTop = Infinity;
     document.body.classList.remove('practice-mode');
   }
   connectionClosed(): void {
@@ -226,7 +241,8 @@ export class PracticeUI {
       ? `<button type="button" data-do="skip-shot"${view.phase === 'waiting' ? '' : ' disabled'}${view.failures >= 3 ? ' class="practice-primary"' : ''}>Skip shot</button>`
       : '<button type="button" data-do="skip">Skip lesson</button>';
     const rest = (completed ? '<button type="button" data-do="exit" class="practice-primary">Play now</button><button type="button" data-do="open">Other lessons</button>' : `${skip}<button type="button" data-do="exit">Exit tutorial</button>`) + `${this.soundButton()}${this.musicButton()}${this.mouseButton()}`;
-    return `<div class="practice-actions" role="group" aria-label="Tutorial actions">${this.touch ? rest + primary : primary + rest}</div>`;
+    const primaryFirst = !this.touch || (view.lesson === 'asteroid' && view.stage === 'strike');
+    return `<div class="practice-actions" role="group" aria-label="Tutorial actions">${primaryFirst ? primary + rest : rest + primary}</div>`;
   }
   private mouseButton(): string { return `<button type="button" data-do="mouse" data-action="mouse" role="switch" aria-label="Mouse steering" aria-checked="${mouseControlEnabled()}">Steering <span>${mouseControlEnabled() ? 'Mouse' : 'Keyboard'}</span></button>`; }
   private actions(): string { return `<div class="practice-actions"><button type="button" data-do="skip">Skip lesson</button><button type="button" data-do="exit">Exit tutorial</button>${this.soundButton()}${this.musicButton()}${this.mouseButton()}</div>`; }
