@@ -681,7 +681,7 @@ export class MultiplayerMode {
             this.aim = direction
         }
         // A prepared shot remains usable during knockback once the brief stun ends.
-        if (me.gulping && !disabled && recovering) {
+        if ((me.gulping || me.mouth === 'critter') && !disabled && recovering) {
             for (const event of events) if (event === 'tap' || event === 'inhale') this.multiplayerManager?.sendMessage(event, {})
         }
         if (recovering || disabled) {
@@ -909,6 +909,7 @@ export class MultiplayerMode {
             if (captured && !this.wasCaptured) { sound.play('capture'); buzz(me?.capturedBy ? [30, 30, 30] : 35); this.addShake(6) }
             this.wasCaptured = captured
             if (this.controls) {
+                this.controls.holdSpits = !this.isPractice && state.roundsOn && me?.mouth === 'critter'
                 this.controls.action = me?.capturedBy ? 'CAPTURED' : me?.gulping ? 'FIRE' : me?.breathingBlocked ? 'INJURED' : me?.mouth ? 'SPIT' : 'INHALE'
                 this.controls.struggle = me?.capturedBy ? Number(me.struggle) || 0 : 0
                 this.controls.puffCooldown = Math.max(0, ((me?.puffReadyAt ?? 0) - this.worldNow(state, timestamp)) / 1000)

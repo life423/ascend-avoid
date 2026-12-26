@@ -80,6 +80,8 @@ function isTyping(e: KeyboardEvent): boolean {
  * arrow keys and WASD stay with the InputManager.
  */
 export class OnlineControls {
+    /** Where you land loaded, holding the button spits too, not only a quick tap */
+    holdSpits = false
     action: 'INHALE' | 'CAPTURED' | 'INJURED' | 'FIRE' | 'SPIT' = 'INHALE'
     /** While you're caught: how close you are to breaking free, 0 to 1 */
     struggle = 0
@@ -249,7 +251,7 @@ export class OnlineControls {
         // A press held past the tap window becomes an inhale (decided here, once a frame, button or key)
         if (this.press && !this.press.held && performance.now() - this.press.at >= TAP_MS) {
             this.press.held = true
-            if (!this.press.touch || this.action === 'INHALE') this.events.push('inhale')
+            if (!this.press.touch || this.action === 'INHALE' || this.action === 'SPIT' && this.holdSpits) this.events.push('inhale')
         }
         const events = this.events
         this.events = []

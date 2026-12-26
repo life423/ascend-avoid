@@ -144,9 +144,11 @@ test('the game loads, connects, draws, fits the screen, moves and inhales', asyn
     await waitUntilReady(page, { needBreath: true });
     // You land with a critter loaded: the first press spits it
     const loaded = () => page.evaluate(() => window.game.currentGameMode.multiplayerManager.getLocalPlayer()?.mouth === 'critter');
-    if (await loaded()) {
+    // (someone who bonks you just then can cost you that press, and a fresh landing loads you again)
+    for (let shots = 1; await loaded(); shots++) {
+      expect(shots, 'a press spits the loaded critter').toBeLessThan(5);
       await press();
-      await expect.poll(loaded, { message: 'the first press spits the loaded critter', timeout: 3000 }).toBe(false);
+      await page.waitForTimeout(400);
       await letGo();
       await waitUntilReady(page, { needBreath: true });
     }

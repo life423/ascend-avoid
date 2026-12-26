@@ -98,8 +98,8 @@ export class GameRoom extends Room<GameState> {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       if (player.gulping) fireCaptive(this.state, player, Date.now());
-      // A loaded critter goes on the press itself, however long the button is held
-      else if (player.mouth === 'critter') this.state.spit(player, Math.cos(player.facing), Math.sin(player.facing), Date.now());
+      // Where everyone lands loaded, the critter goes on the press itself, however long the button is held
+      else if (player.mouth === 'critter' && this.state.loadedLandings) this.state.spit(player, Math.cos(player.facing), Math.sin(player.facing), Date.now());
       else { syncInjuryState(this.state); player.startInhale(Date.now()); }
     });
     // A quick tap (the button let go within the browser's tap window, so never an inhale): fires a
