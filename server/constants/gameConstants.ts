@@ -87,6 +87,7 @@ export const BOTS = {
   HUNT_GIVE_UP_MS: 6000, // a chase that hasn't closed to inhale reach in this long is dropped...
   SHUN_MS: 5000, // ...and that creature left alone for this long
   MAX_ROBBERS: 2, // including this bot: at most two attackers per victim
+  CRITTER_RANGE: 430, // holding a critter, a bot spits it at the biggest creature within this far of its edge, so a giant never gets to relax
   FIRE_RANGE: 1100, // holding someone, a bot looks for another creature within this far to fire them at...
   FIRE_MIN_CAPTURE_MS: 1600, // AI planning only: never immediately fire a newly caught captive
   FIRE_SETTLE_MS: 450, // keep the mouth aligned continuously before choosing to shoot

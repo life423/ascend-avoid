@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { CRITTERS, WORLD } from '../constants/gameConstants.js';
+import { BOTS, CRITTERS, WORLD } from '../constants/gameConstants.js';
 import { GameState } from '../schema/GameState.js';
 import type { PlayerSchema } from '../schema/PlayerSchema.js';
 import { CritterSchema } from '../schema/CritterSchema.js';
 import { earnCritter, enableCritters, updateCritters } from '../systems/critters.js';
+import { botMouth } from '../systems/bots.js';
 import { comebackGems, finishWithReward, knockOutWithGems } from '../systems/inhale.js';
 
 const NOW = 100_000, W = WORLD.WIDTH;
@@ -84,6 +85,16 @@ for (const bot of [false, true]) {
   const critter = new CritterSchema(2275, 2000 + target.height / 2); critter.launch(2275, 2000 + target.height / 2, 1, 0, 'someone', s.time); s.critters.push(critter);
   updateCritters(s, NOW, 1 / 30);
   assert.equal(target.gems, 40); assert.equal([...s.gems.values()].reduce((sum, gem) => sum + gem.value, 0), CRITTERS.HIT_MIN);
+}
+
+// A bot holding a critter reaches for the biggest creature around, person or bot, and leaves far-off ones alone
+for (const [gap, fires] of [[BOTS.CRITTER_RANGE - 30, true], [BOTS.CRITTER_RANGE + 60, false]] as const) {
+  const s = arena(); s.critters.clear();
+  const bot = s.addPlayer('b', 'B', NOW), giant = s.addPlayer('g', 'G', NOW); bot.isBot = true;
+  giant.setGems(300, W, W); giant.dropProtection(); bot.placeAt(1000, 1000);
+  giant.placeAt(1000 + bot.width / 2 + gap, 1000 + bot.width / 2 - giant.height / 2);
+  for (let i = 0; i < 400 && bot.mouth; i++) botMouth(s, bot, NOW + 1000);
+  assert.equal(bot.mouth === '', fires);
 }
 
 // The public arena is smaller, and everything in it, bots included, stays inside

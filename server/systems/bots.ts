@@ -49,7 +49,7 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     state.players.forEach((other) => {
       if (other === bot || other.state !== PLAYER_STATE.ALIVE || other.spawnProtected) return;
       const d = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy);
-      if (d < 140 || d > 360) return;
+      if (d < 140 || d > (bot.mouth === 'critter' ? BOTS.CRITTER_RANGE + other.width / 2 : 360)) return;
       const score = other.width + (other.inhaling ? 60 : 0) - d * 0.1;
       if (score > best) {
         best = score;
