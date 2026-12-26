@@ -870,7 +870,7 @@ export class MultiplayerMode {
                 drawBanner(this, ctx, canvas)
                 drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
                 this.gemHint.observe(me)
-                if (me && this.gemHint.active && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && !this.game.joinUI?.isOpen)
+                if (me && this.gemHint.active && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && me.launchSafeUntil <= this.worldNow(state, timestamp) && !this.game.joinUI?.isOpen)
                     this.gemHint.draw(ctx, canvas, view, state, me, this.predicted ?? me, this.cssScale, timestamp, 1)
             }
             const loaded = Boolean(me?.gulping)

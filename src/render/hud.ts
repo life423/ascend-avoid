@@ -49,7 +49,9 @@ export function drawBanner(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = age > 1350 ? Math.max(0, 1 - (age - 1350) / 350) : 1
-    ctx.translate(canvas.width / 2, Math.max(mode.hudInsets.top + 24, mode.chromeBottom + 24))
+    // Below the round clock and its theme, which stay readable
+    const clock = mode.multiplayerManager?.getState()?.roundsOn && !mode.isPractice ? 90 : 0
+    ctx.translate(canvas.width / 2, Math.max(mode.hudInsets.top, mode.chromeBottom) + 24 + clock)
     ctx.scale(pop, pop)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'

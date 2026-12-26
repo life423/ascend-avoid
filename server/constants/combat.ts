@@ -203,10 +203,10 @@ export const CANNON = {
  * a captor beats it by firing sooner.
  */
 export const STRUGGLE = {
-  TAPS_MIN: 6, // presses to get out of a mouth just big enough to catch you...
-  TAPS_MAX: 9, // ...and out of one RATIO_MAX times your width or more
+  TAPS_MIN: 7, // presses to get out of a mouth just big enough to catch you...
+  TAPS_MAX: 11, // ...and out of one RATIO_MAX times your width or more
   RATIO_MAX: 4,
-  TAP_GAP_MS: 110, // faster presses than this count once, so an auto-clicker gains nothing
+  TAP_GAP_MS: 170, // a press this long after the last counts in full, a quicker one only in part, so hammering faster gains nothing
   POP_PUSH: 190, // thrown this far clear
   CAPTOR_DAZE_MS: 600,
   SPILL_SHARE: 0.08, // the captor coughs up this share of its gems...

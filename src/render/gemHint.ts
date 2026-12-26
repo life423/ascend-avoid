@@ -94,7 +94,9 @@ export class GemHint {
         ctx.font = `700 ${15 * u}px ${FONT}`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        const ty = Math.min(canvas.height * .7, sy + radius + 54 * u)
+        // Under you, or above you when there's no room below, never across your own creature
+        const below = Math.min(canvas.height * .7, sy + radius + 54 * u)
+        const ty = below >= sy + radius + 14 * u ? below : sy - radius - 30 * u
         ctx.lineWidth = 4 * u
         ctx.strokeStyle = 'rgba(4, 12, 22, .85)'
         ctx.lineJoin = 'round'

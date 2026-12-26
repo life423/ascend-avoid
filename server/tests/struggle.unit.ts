@@ -28,7 +28,6 @@ for (const bots of [false, true]) {
   for (let i = 0; i < taps; i++) {
     now += STRUGGLE.TAP_GAP_MS;
     assert.equal(free, false); free = wriggle(state, captive, now);
-    assert.equal(wriggle(state, captive, now + 10), false, 'presses faster than a thumb count once');
   }
   assert(free, 'the last press breaks free, the same for people and bots');
   assert.equal(captive.capturedBy, ''); assert.equal(captor.gulping, ''); assert.equal(captive.struggle, 0);
@@ -39,6 +38,18 @@ for (const bots of [false, true]) {
   assert.equal(captor.gems + captive.gems + loose, total, 'gems are only knocked loose, never made or lost');
   assert(loose > 0); assert(events.includes('breakout'));
   assert.equal(wriggle(state, captive, now + 1000), false, 'a free creature has nothing to wriggle out of');
+}
+// Hammering faster than a thumb gets you out no sooner than steady pressing
+{
+  const outAfter = (gap: number) => {
+    const { state, captive } = caught();
+    for (let t = gap; t < 10000; t += gap) if (wriggle(state, captive, NOW + t)) return t;
+    return Infinity;
+  };
+  const steady = outAfter(STRUGGLE.TAP_GAP_MS);
+  for (const gap of [20, 60, 100, 150]) assert(outAfter(gap) >= steady - STRUGGLE.TAP_GAP_MS, `pressing every ${gap} ms is no shortcut`);
+  assert(outAfter(100) <= steady + 100, 'quick presses are never slower than steady ones');
+  assert(outAfter(300) > steady, 'slow presses take longer');
 }
 // A captor that fires first wins, and a new catch starts from nothing
 {

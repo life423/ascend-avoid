@@ -21,9 +21,9 @@ export function escapeSpill(captorGems: number): number {
 export function wriggle(state: GameState, captive: PlayerSchema, now: number): boolean {
   const captor = state.players.get(captive.capturedBy);
   if (!captor || captor.gulping !== captive.sessionId || captive.state !== PLAYER_STATE.ALIVE) return false;
-  if (now - captive.struggledAt < STRUGGLE.TAP_GAP_MS) return false;
+  const effort = Math.max(0, Math.min(1, (now - captive.struggledAt) / STRUGGLE.TAP_GAP_MS));
   captive.struggledAt = now;
-  captive.struggle = Math.min(1, captive.struggle + 1 / tapsToEscape(captive.captureRatio));
+  captive.struggle = Math.min(1, captive.struggle + effort / tapsToEscape(captive.captureRatio));
   if (captive.struggle < 1 - 1e-6) return false;
 
   captor.gulping = ''; captor.captureNeedsRelease = false;
