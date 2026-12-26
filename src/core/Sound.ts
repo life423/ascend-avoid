@@ -65,13 +65,16 @@ class Sound {
         const body = ctx.createOscillator(), gain = ctx.createGain();
         body.type = 'sine'; body.frequency.setValueAtTime(shatter ? 125 : 105, now);
         body.frequency.exponentialRampToValueAtTime(34, now + duration);
-        gain.gain.setValueAtTime(.085, now); gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+        gain.gain.setValueAtTime(shatter ? .2 : .16, now); gain.gain.exponentialRampToValueAtTime(.001, now + duration);
         body.connect(gain); gain.connect(ctx.destination); body.start(now); body.stop(now + duration);
         body.onended = () => { body.disconnect(); gain.disconnect(); };
         const crack = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), envelope = ctx.createGain();
         crack.buffer = this.noiseBuffer(ctx); filter.type = 'lowpass'; filter.frequency.value = shatter ? 2200 : 1100;
-        envelope.gain.setValueAtTime(shatter ? .075 : .055, now); envelope.gain.exponentialRampToValueAtTime(.001, now + duration * .8);
+        envelope.gain.setValueAtTime(shatter ? .15 : .11, now); envelope.gain.exponentialRampToValueAtTime(.001, now + duration * .8);
         crack.connect(filter); filter.connect(envelope); envelope.connect(ctx.destination); crack.start(now); crack.stop(now + duration);
+        // A springy top note so the hit also carries on small phone speakers
+        this.tone(ctx, 'triangle', shatter ? 980 : 640, shatter ? 240 : 190, shatter ? .3 : .18, .09, now + .01);
+        if (shatter) this.tone(ctx, 'sine', 523, 1047, .22, .07, now + .12);
         crack.onended = () => { crack.disconnect(); filter.disconnect(); envelope.disconnect(); };
     }
     play(cue: Cue): void {

@@ -15,6 +15,7 @@ import { BOMBS, CAMERA, EXHALE, GAME, INHALE, LATCH, RELIC, WEAPON_RECIPES } fro
 import { allWeapons } from '../../server/game/weaponKit'
 import { isPracticeLesson } from '../../server/practice/definitions'
 import { sound } from '../core/Sound'
+import { buzz } from '../core/Haptics'
 import type { MultiplayerManager, OnlineSession } from '../managers/MultiplayerManager'
 import { WeaponPlacement } from '../ui/WeaponPlacement'
 import { breathRate } from '../../server/game/airflow'
@@ -55,6 +56,11 @@ const SHAKE_MS = 300
 const ZOOM_KICK_PER_SHAKE = 0.004
 const ZOOM_KICK_HURT = 0.04
 const ZOOM_KICK_MAX = 0.045
+/** Landing (or taking) a cannonball: a deeper punch, after the picture holds still for a beat */
+const BIG_HIT_KICK = 0.1
+const BIG_HIT_MS = 420
+const HIT_FREEZE_MS = 70
+const KNOCKOUT_FREEZE_MS = 110
 /** Red edge glow after you're hit */
 const HURT_FLASH_MS = 380
 const HURT_FLASH_ALPHA = 0.42
@@ -253,6 +259,9 @@ export class MultiplayerMode {
     /** First-life hint to chase gems, until you hold a few (see GemHint) */
     private readonly gemHint = new GemHint()
     private hurtFlashUntil = 0
+    /** The picture holds on the moment of a big hit until then (the world itself never pauses) */
+    private freezeUntil = 0
+    private bigHitAt = -Infinity
     /** Gems shown in the header (as Score), and the most you've held this visit (as High Score) */
     private shownGems = -1
     private bestGems = 0
@@ -370,7 +379,11 @@ export class MultiplayerMode {
         eventBus.on('multiplayer:launch', (data: { byId?: string; id?: string; x?: number; y?: number }) => {
             noteIncomingLaunch(this, data)
             const id = this.multiplayerManager?.localSessionId
-            if (data?.byId === id || data?.id === id) sound.play('launch')
+            if (data?.byId === id || data?.id === id) {
+                sound.play('launch')
+                buzz(30)
+                this.addShake(7)
+            }
         })
         eventBus.on('multiplayer:loadedTurnStopped', (data: { captive: string; sequence: number; facing: number }) => {
             const turn = this.keyboardTurn
@@ -733,6 +746,7 @@ export class MultiplayerMode {
     render(timestamp: number): void {
         const { ctx, canvas } = this.game
         if (!ctx || !canvas) return
+        if (performance.now() < this.freezeUntil) return
         const state = this.worldState()
         if (this.showingPreview) {
             this.arenaPreview ??= new ArenaPreview()
@@ -873,7 +887,7 @@ export class MultiplayerMode {
             }
             this.wasHoldingCritter = holdingCritter
             const captured = Boolean(me?.capturedBy || me?.gulping)
-            if (captured && !this.wasCaptured) sound.play('capture')
+            if (captured && !this.wasCaptured) { sound.play('capture'); buzz(me?.capturedBy ? [30, 30, 30] : 35); this.addShake(6) }
             this.wasCaptured = captured
             if (this.controls) {
                 this.controls.action = me?.capturedBy ? 'CAPTURED' : me?.gulping ? 'FIRE' : me?.breathingBlocked ? 'INJURED' : me?.mouth ? 'SPIT' : 'INHALE'
@@ -1098,6 +1112,9 @@ export class MultiplayerMode {
         if (involved) {
             this.addShake(Math.min(9, 3 + size * 0.04))
             sound.play(cannon && Number(data.gems) > 0 ? data.out ? 'shatter' : 'cannon' : 'impact')
+            // Your shot landing, or one landing on you, is the biggest moment in the game
+            if (cannon && (data.byId === localId || data.targetId === localId)) this.slam(data.out === true)
+            else if (data.kind === 'critter') buzz(25)
         }
     }
 
@@ -1118,6 +1135,14 @@ export class MultiplayerMode {
         }
     }
 
+    private slam(knockout: boolean): void {
+        buzz(knockout ? [60, 40, 90] : 55)
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        const freeze = knockout ? KNOCKOUT_FREEZE_MS : HIT_FREEZE_MS
+        this.freezeUntil = performance.now() + freeze
+        this.bigHitAt = this.freezeUntil
+    }
+
     private addShake(strength: number): void {
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
         const now = performance.now()
@@ -1134,7 +1159,9 @@ export class MultiplayerMode {
         const now = performance.now()
         const burst = this.hitShake.until > now ? this.hitShake.strength * ZOOM_KICK_PER_SHAKE * ((this.hitShake.until - now) / 280) ** 2 : 0
         const hurt = this.shakeUntil > timestamp ? ZOOM_KICK_HURT * ((this.shakeUntil - timestamp) / SHAKE_MS) ** 2 : 0
-        return Math.min(ZOOM_KICK_MAX, Math.max(burst, hurt))
+        const big = now - this.bigHitAt
+        const slam = big >= 0 && big < BIG_HIT_MS ? BIG_HIT_KICK * (1 - big / BIG_HIT_MS) ** 2 : 0
+        return Math.max(slam, Math.min(ZOOM_KICK_MAX, Math.max(burst, hurt)))
     }
 
     /** A red edge glow for a moment after you're hit, so you know it was you even in a busy fight. */
