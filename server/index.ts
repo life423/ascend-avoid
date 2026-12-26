@@ -99,6 +99,8 @@ app.use(
     setHeaders: (res, filePath) => {
       if (/[\\/]assets[\\/]/.test(filePath)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       else res.setHeader("Cache-Control", "no-cache");
+      // Link previews may show this picture from other sites' pages
+      if (path.basename(filePath) === "link-preview.jpg") res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     },
   }),
 );
