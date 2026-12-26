@@ -142,12 +142,21 @@ test('the game loads, connects, draws, fits the screen, moves and inhales', asyn
   const letGo = () => (hasTouch ? page.evaluate(() => window.__touches[2].up()) : page.keyboard.up('Space'));
   for (let attempt = 1; ; attempt++) {
     await waitUntilReady(page, { needBreath: true });
+    // You land with a critter loaded: the first press spits it
+    const loaded = () => page.evaluate(() => window.game.currentGameMode.multiplayerManager.getLocalPlayer()?.mouth === 'critter');
+    if (await loaded()) {
+      await press();
+      await expect.poll(loaded, { message: 'the first press spits the loaded critter', timeout: 3000 }).toBe(false);
+      await letGo();
+      await waitUntilReady(page, { needBreath: true });
+    }
     await press();
     let started = false;
     let disturbed = null;
     const until = Date.now() + 3000;
     while (Date.now() < until) {
-      if ((await me(page))?.inhaling) {
+      // (a critter right in front is caught at once, which also ends the inhale)
+      if ((await me(page))?.inhaling || await loaded()) {
         started = true;
         break;
       }

@@ -5,7 +5,7 @@
 // its view. Fails (exit 1) when fewer than --threshold of all joins have prey, so balance changes that empty
 // the arena of small creatures are caught before they ship. Deterministic for a given build and seed.
 // Requires a build: npm run build:server && node scripts/prey-near-joiner.cjs
-// Options: --seeds 1,2,...  --offsets 0.5,2.5,4 (minutes into the round)  --threshold 0.75  --jobs 4
+// Options: --seeds 1,2,...  --offsets 0.3,1.5,2.4 (minutes into the round)  --threshold 0.75  --jobs 4
 const path = require('node:path');
 const os = require('node:os');
 const { execFile } = require('node:child_process');
@@ -71,10 +71,10 @@ function one(seed, offsetMin) {
 }
 
 if (process.argv.includes('--one')) {
-  console.log(JSON.stringify(one(Number(arg('seed', 1)), Number(arg('offset', 2.5)))));
+  console.log(JSON.stringify(one(Number(arg('seed', 1)), Number(arg('offset', 1.5)))));
 } else {
   const seeds = arg('seeds', '1,2,3,4,5,6,7,8').split(',').map(Number);
-  const offsets = arg('offsets', '0.5,2.5,4').split(',').map(Number);
+  const offsets = arg('offsets', '0.3,1.5,2.4').split(',').map(Number);
   const threshold = Number(arg('threshold', 0.75));
   const jobs = Number(arg('jobs', Math.max(1, os.cpus().length)));
   const queue = offsets.flatMap(offset => seeds.map(seed => ({ seed, offset })));
