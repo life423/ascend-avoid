@@ -4,17 +4,21 @@ import {openLesson,readPractice,practiceInput,playPractice} from './helpers/prac
 test.skip(!process.env.PRACTICE_E2E,'explicit local tutorial checks');
 test.beforeEach(({page})=>page.on('pageerror',e=>{throw e;}));
 
-test('Ready waits without a countdown and a held stick survives the automatic grow-to-capture transition',async({page,browserName,hasTouch})=>{
+test('the tutorial starts playable at once and a held stick survives the automatic bonk-to-grow transition',async({page,browserName,hasTouch})=>{
   await openLesson(page,'basics',true);const input=await practiceInput(page,browserName,hasTouch);
   try{
-    const before=await readPractice(page);expect(before.phase).toBe('ready');
+    const before=await readPractice(page);expect(before.stage).toBe('bonk');expect(before.phase).toBe('waiting');expect(before.me.mouth).toBe('critter');
     await expect(page.locator('.practice-countdown')).toHaveCount(0);
-    await input.move(1,0);await page.waitForTimeout(3300);
-    const waiting=await readPractice(page);expect(waiting.phase).toBe('ready');expect(waiting.me.x).toBeCloseTo(before.me.x,1);
-    await input.tapButton(page.getByRole('button',{name:'Ready',exact:true}));
-    await page.waitForFunction(()=>window.game.currentGameMode.multiplayerManager.getState().practice.stage==='capture');
+    await expect(page.getByRole('button',{name:'Ready',exact:true})).toHaveCount(0);
+    // Reading for a while costs nothing: the critter stays loaded and the giant stays put.
+    await page.waitForTimeout(3300);
+    const waiting=await readPractice(page);expect(waiting.attempt).toBe(before.attempt);expect(waiting.failures).toBe(0);expect(waiting.me.mouth).toBe('critter');
+    await input.tap();
+    await page.waitForFunction(()=>window.game.currentGameMode.multiplayerManager.getState().practice.phase==='success');
+    await input.move(0,1);
+    await page.waitForFunction(()=>window.game.currentGameMode.multiplayerManager.getState().practice.stage==='grow');
     const moved=await readPractice(page);
-    await expect.poll(async()=>(await readPractice(page)).me.x-moved.me.x).toBeGreaterThan(6);
+    await expect.poll(async()=>(await readPractice(page)).me.y-moved.me.y).toBeGreaterThan(6);
     if(hasTouch)expect(await page.evaluate(()=>!!window.game.currentGameMode.controls.stick)).toBe(true);
     await page.screenshot({path:test.info().outputPath('held-stick-after-transition.png'),scale:'css'});
   }finally{await input.close();}

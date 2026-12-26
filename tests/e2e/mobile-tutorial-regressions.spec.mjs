@@ -44,7 +44,7 @@ async function controls(page, browserName) {
 }
 async function start(page, lesson) {
   await page.goto('/');
-  await page.getByRole('button', { name: /^(Tutorial|Play tutorial)$/ }).tap();
+  await page.getByRole('button', { name: 'How to play', exact: true }).tap();
   await page.waitForFunction(() => window.game?.currentGameMode?.multiplayerManager?.getState()?.practice?.sequence === true);
   const previousAttempt = (await state(page)).attempt;
   await page.getByRole('button', { name: 'Choose any lesson', exact: true }).tap();
@@ -101,7 +101,7 @@ test('a light stick nudge sets the retained direction before firing', async ({ p
 test('the injured rival and learner stay fully in view while the injury timer runs', async ({ page, browserName, hasTouch }) => {
   await openLesson(page, 'combat');
   const input = await practiceInput(page, browserName, hasTouch);
-  try { await playPractice(page, input, { until: v => v.stage === 'approach' && v.phase === 'waiting' }); }
+  try { await playPractice(page, input, { until: v => v.stage === 'finish' && v.phase === 'waiting' }); }
   finally { await input.close(); }
   for (let i = 0; i < 6; i++) {
     await page.waitForTimeout(250);

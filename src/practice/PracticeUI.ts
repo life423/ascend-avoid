@@ -1,5 +1,7 @@
 import type { SyncedPractice } from '../types/synced';
 import { CORE_LESSONS, PRACTICE_LESSONS, type PracticeLesson, isPracticeLesson, nextCoreLesson } from '../../server/practice/definitions';
+import { coaching, farewell, hintFor, LESSON_BLURBS, LESSON_NAMES } from './copy';
+import { drawGuide, drawLesson, type Mood } from './art';
 import { browserPracticeStore } from './progress';
 import { sound } from '../core/Sound';
 import { music } from '../core/Music';
@@ -8,15 +10,20 @@ import { mouseControlEnabled, setMouseControl } from '../core/MouseControl';
 import './practice.css';
 import { freeAreas, type Bounds } from './layout';
 
-const LESSON_NAMES: Record<PracticeLesson, string> = { basics: 'Move, grow & capture', combat: 'Aim, hit & finish', defense: 'Escape & recover', blackhole: 'Black-hole shot', weapon: 'Build a weapon', asteroid: 'Launch an asteroid' };
-const descriptions: Record<PracticeLesson, string> = { basics: 'Gather gems and capture a smaller healthy rival.', combat: 'Hit a still rival, try a moving shot and finish an injured rival.', defense: 'Two exercises: Puff & flee, then Escape while injured.', blackhole: 'Capture a rival, then aim a long shot into the core.', weapon: 'Three matching parts. One automatic weapon.', asteroid: 'Start large. Hook the relic, drag it across the map to the relay, then launch an asteroid.' };
-const defenseStages: Record<string, string> = { 'rear-cover': 'Puff & flee', 'injured-escape': 'Escape while injured' };
-const DESKTOP_LOADED_AIM = 'Hold A/D or Left/Right to turn, or use the cursor in Mouse mode.';
+/** Which thumb the step is about, so a ghost thumb can show the gesture on the real control. */
+const GESTURES: Record<string, 'drag' | 'hold' | 'tap'> = {
+  grow: 'drag', snatch: 'hold', bonk: 'tap', capture: 'hold', shatter: 'tap', lead: 'tap', wound: 'tap', shoot: 'tap',
+  'rear-cover': 'tap', 'injured-escape': 'drag',
+};
 export class PracticeUI {
   private store = browserPracticeStore();
   private root = document.createElement('div');
   private panel = document.createElement('section');
   private chooser = document.createElement('div');
+  private guide = document.createElement('canvas');
+  private thumb = document.createElement('div');
+  private mood: Mood | '' = '';
+  private touches = new Set<number>();
   private view: SyncedPractice | null = null;
   private active = false;
   private pendingLesson: PracticeLesson | null = null;
@@ -33,7 +40,14 @@ export class PracticeUI {
     this.panel.setAttribute('aria-label', 'Current tutorial lesson');
     this.chooser.className = 'practice-chooser'; this.chooser.hidden = true;
     this.chooser.setAttribute('role', 'dialog'); this.chooser.setAttribute('aria-modal', 'true'); this.chooser.setAttribute('aria-labelledby', 'practice-title');
-    this.root.append(this.panel, this.chooser); document.body.append(this.root);
+    this.guide.className = 'practice-guide'; this.guide.setAttribute('aria-hidden', 'true');
+    this.thumb.className = 'practice-thumb'; this.thumb.hidden = true; this.thumb.setAttribute('aria-hidden', 'true');
+    if (this.touch) {
+      // The ghost thumb steps aside while a real one is down.
+      window.addEventListener('pointerdown', event => { if (event.pointerType === 'touch') this.touches.add(event.pointerId); }, true);
+      for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, event => { this.touches.delete(event.pointerId); }, true);
+    }
+    this.root.append(this.panel, this.thumb, this.chooser); document.body.append(this.root);
     this.root.addEventListener('click', this.click);
     this.root.addEventListener('pointerdown', this.pointerDown);
     this.chooser.addEventListener('keydown', this.key);
@@ -46,6 +60,7 @@ export class PracticeUI {
     return !this.panel.hidden && actions && getComputedStyle(actions).position === 'fixed' ? actions.getBoundingClientRect().top : Infinity;
   }
   layout(canvas: DOMRect, safe: { top: number; right: number; bottom: number; left: number }, controls: Bounds[], subjects: Bounds[] = []): void {
+    this.showThumb(controls);
     if (this.panel.hidden) return;
     const actions = this.panel.querySelector<HTMLElement>('.practice-actions');
     if (!actions) return;
@@ -130,21 +145,39 @@ export class PracticeUI {
     actions.style.left = `${area.left}px`; actions.style.top = `${area.bottom - box.height}px`;
     showPrimary();
     }
+  private showThumb(controls: Bounds[]): void {
+    const step = this.view?.cue === 'loaded' ? 'bonk' : this.view?.stage ?? '';
+    const gesture = this.touch && this.view?.phase === 'waiting' && !this.modalOpen ? GESTURES[step] : undefined;
+    const spot = gesture && controls[gesture === 'drag' ? 0 : 1];
+    this.thumb.hidden = !spot || this.touches.size > 0;
+    if (!spot || !gesture) return;
+    this.thumb.dataset.gesture = gesture;
+    this.thumb.style.left = `${(spot.left + spot.right) / 2}px`; this.thumb.style.top = `${(spot.top + spot.bottom) / 2}px`;
+    this.thumb.style.setProperty('--reach', `${(spot.right - spot.left) / 2}px`);
+  }
+  private render(html: string, mood: Mood): void {
+    this.panel.innerHTML = html; this.panel.prepend(this.guide);
+    this.panel.dataset.mood = mood;
+    if (mood !== this.mood) { this.mood = mood; drawGuide(this.guide, mood); }
+  }
+  private say({ title, text }: { title: string; text: string }): string {
+    return `<p class="practice-instruction" role="status"><strong>${title}</strong> <span>${text}</span></p>`;
+  }
   begin(lesson: PracticeLesson): void {
     this.pendingLesson = lesson;
     this.active = true; this.view = null; this.signature = ''; this.currentLesson = '';
     this.store.mark(lesson, 'in-progress'); this.close(); document.body.classList.add('practice-mode');
     this.panel.hidden = false;
-    this.panel.innerHTML = `<div class="practice-heading">${LESSON_NAMES[lesson]}</div><p role="status">Preparing your private arena…</p>${this.actions()}`;
+    this.render(`<div class="practice-heading"><span>${LESSON_NAMES[lesson]}</span></div>${this.say({ title: 'Here we go!', text: 'Setting up your practice arena…' })}${this.actions()}`, 'calm');
   }
   stop(): void {
-    this.cancel(); this.active = false; this.view = null; this.close(); this.panel.hidden = true;
+    this.cancel(); this.active = false; this.view = null; this.close(); this.panel.hidden = this.thumb.hidden = true;
     document.body.classList.remove('practice-mode');
   }
   connectionClosed(): void {
     if (!this.active) return;
     this.cancel(); this.close(); this.view = null;
-    this.panel.innerHTML = '<div class="practice-heading">Practice paused</div><p class="practice-instruction" role="status">Your private session ended. Choose any lesson to start again.</p><div class="practice-actions"><button type="button" data-do="open">Choose lesson</button><button type="button" data-do="exit">Exit tutorial</button></div>';
+    this.render(`${this.say({ title: 'Practice paused', text: 'Your private session ended. Pick any lesson to start again.' })}<div class="practice-actions"><button type="button" data-do="open" class="practice-primary">Choose lesson</button><button type="button" data-do="exit">Exit tutorial</button></div>`, 'oops');
   }
   offerAtJoin(): boolean {
     if (!this.store.shouldOffer) return false;
@@ -166,22 +199,24 @@ export class PracticeUI {
     if (key === this.signature) return; this.signature = key;
     const lesson = view.lesson as PracticeLesson;
     if (!isPracticeLesson(lesson)) return;
-    let instruction = this.instruction(view);
-    if (lesson === 'defense' && defenseStages[view.stage]) instruction = `${defenseStages[view.stage]}: ${instruction}`;
-    if (view.phase === 'success') instruction = view.feedback || 'That worked.';
-    if (view.phase === 'reset') instruction = view.feedback || 'This attempt is being restored.';
-    const next = nextCoreLesson(lesson);
-    if (view.phase === 'complete') instruction = view.sequence && next ? `Lesson complete. Next: ${LESSON_NAMES[next]}.` : 'Lesson complete. Take it into the arena.';
-    if ((view.phase === 'complete' && view.sequence && !next) || view.phase === 'finished') instruction = CORE_LESSONS.every(id => view.completed.split(',').includes(id)) ? 'Tutorial complete. You’re ready for the arena. The advanced lessons are in the menu whenever you want them.' : 'Practice run finished. Revisit any unfinished lesson whenever you like.';
-    const completed = (view.phase === 'complete' && !(view.sequence && next)) || view.phase === 'finished';
-    const detailOpen = this.panel.querySelector('details')?.open ?? false;
+    const next = nextCoreLesson(lesson), over = view.phase === 'complete' || view.phase === 'finished';
+    const completed = over && !(view.phase === 'complete' && view.sequence && next);
     const active = ['waiting', 'resolving'].includes(view.phase);
-    const injury = (lesson === 'combat' && ['wound', 'approach', 'steal', 'finish'].includes(view.stage)) || (lesson === 'defense' && view.stage === 'injured-escape' && ['ready'].includes(view.phase));
-    const injuryText = lesson === 'defense'
-      ? 'Movement still works while injured. Inhale and puff are blocked until your shell heals. A shot already held can still be fired.'
-      : 'A split shell exposes gems. Inhale steals them: you grow and the rival shrinks. Move close for a mouth finish once you are 1.3× wider.';
+    let message = over ? farewell(view) : coaching(view, this.touch, mouseControlEnabled());
+    if (view.phase === 'success') message = this.split(view.feedback || 'That worked!');
+    if (view.phase === 'reset') message = this.split(view.feedback || 'Let’s try that again.');
+    const detailOpen = this.panel.querySelector('details')?.open ?? false;
+    const injury = view.stage === 'injured-escape' && view.phase === 'ready';
+    const done = over ? view.total : view.phase === 'success' ? view.passed + 1 : view.passed;
+    const steps = `<span class="practice-steps"><span class="practice-sr">${over ? 'Finished' : `Step ${Math.min(view.passed + 1, view.total)} of ${view.total}`}</span>${Array.from({ length: view.total }, (_, i) => `<i data-state="${i < done ? 'done' : i === done ? 'now' : 'todo'}"></i>`).join('')}</span>`;
     this.panel.dataset.phase = view.phase;
-    this.panel.innerHTML = `<div class="practice-heading"><button type="button" data-do="open" aria-label="Choose any lesson">${LESSON_NAMES[lesson]} <span aria-hidden="true">⌄</span></button><span>${completed ? 'Finished' : `${Math.min(view.passed + 1, view.total)} / ${view.total}`}</span></div><p class="practice-instruction" role="status">${instruction}</p>${active && view.feedback ? `<p class="practice-feedback">${view.feedback}</p>` : ''}${view.failures >= 2 && active && view.stage !== 'lead' ? `<p class="practice-hint">${this.hint(view)}</p>` : ''}${injury ? `<details${detailOpen ? ' open' : ''}><summary>About injury</summary><p>${injuryText}</p></details>` : ''}${this.lessonActions(view, completed)}`;
+    this.render(`<div class="practice-heading"><button type="button" data-do="open" aria-label="Choose any lesson">${LESSON_NAMES[lesson]} <span aria-hidden="true">⌄</span></button>${steps}</div>${this.say(message)}${active && view.feedback ? `<p class="practice-feedback">${view.feedback}</p>` : ''}${view.failures >= 2 && active && view.stage !== 'lead' ? `<p class="practice-hint">${hintFor(view, this.touch)}</p>` : ''}${injury ? `<details${detailOpen ? ' open' : ''}><summary>What does cracked mean?</summary><p>A cracked shell leaks gems and can be swallowed. You can still run, and fire anything already in your cheeks. It heals by itself.</p></details>` : ''}${this.lessonActions(view, completed)}`,
+      over || view.phase === 'success' ? 'cheer' : view.phase === 'reset' ? 'oops' : 'calm');
+  }
+  /** The server's outcome opens with a cheer or an ouch: make that the headline. */
+  private split(feedback: string): { title: string; text: string } {
+    const end = feedback.search(/[!.] /);
+    return end < 0 ? { title: feedback, text: '' } : { title: feedback.slice(0, end + 1), text: feedback.slice(end + 2) };
   }
   private soundButton(): string { return GAME_AUDIO_AVAILABLE ? `<button type="button" data-do="sound" data-action="sound" aria-label="Mute sound effects" aria-pressed="${sound.muted}">Effects ${sound.muted ? 'off' : 'on'}</button>` : ''; }
   private musicButton(): string { return GAME_AUDIO_AVAILABLE ? `<button type="button" data-do="music" data-action="music" aria-label="Background music" aria-pressed="${music.enabled}">Music ${music.enabled ? 'on' : 'off'}</button>` : ''; }
@@ -190,68 +225,27 @@ export class PracticeUI {
     const skip = view.stage === 'lead'
       ? `<button type="button" data-do="skip-shot"${view.phase === 'waiting' ? '' : ' disabled'}${view.failures >= 3 ? ' class="practice-primary"' : ''}>Skip shot</button>`
       : '<button type="button" data-do="skip">Skip lesson</button>';
-    const rest = (completed ? '<button type="button" data-do="exit" class="practice-primary">Play now</button><button type="button" data-do="open">Other lessons</button>' : skip) + `<button type="button" data-do="exit">Exit tutorial</button>${this.soundButton()}${this.musicButton()}${this.mouseButton()}`;
+    const rest = (completed ? '<button type="button" data-do="exit" class="practice-primary">Play now</button><button type="button" data-do="open">Other lessons</button>' : `${skip}<button type="button" data-do="exit">Exit tutorial</button>`) + `${this.soundButton()}${this.musicButton()}${this.mouseButton()}`;
     return `<div class="practice-actions" role="group" aria-label="Tutorial actions">${this.touch ? rest + primary : primary + rest}</div>`;
   }
   private mouseButton(): string { return `<button type="button" data-do="mouse" data-action="mouse" role="switch" aria-label="Mouse steering" aria-checked="${mouseControlEnabled()}">Steering <span>${mouseControlEnabled() ? 'Mouse' : 'Keyboard'}</span></button>`; }
   private actions(): string { return `<div class="practice-actions"><button type="button" data-do="skip">Skip lesson</button><button type="button" data-do="exit">Exit tutorial</button>${this.soundButton()}${this.musicButton()}${this.mouseButton()}</div>`; }
-  private instruction(v: SyncedPractice): string {
-    const hold = this.touch ? 'Hold INHALE' : 'Hold Space';
-    const fire = this.touch ? 'tap FIRE' : 'tap Space';
-    if (v.lesson === 'asteroid') {
-      if (v.stage === 'hook') return v.phase === 'ready'
-        ? 'You are already large enough. Press Ready, then walk into the gold RELIC to hook it. No button needed.'
-        : 'Walk into the gold RELIC to hook it. Then drag it across the map to the cyan RELAY.';
-      if (v.stage === 'tow') return `${v.phase === 'ready' ? 'Press Ready. ' : ''}Follow the cyan arrow. Tow past RELAY.`;
-      if (v.phase === 'ready') return 'Relic delivered. Press Ready, then open Aim asteroid and target the marked rival.';
-      return v.cue === 'inbound' ? 'Asteroid launched. Watch the warning ring, then the impact on your practice rival.'
-        : this.touch ? 'Tap Aim asteroid. Use the joystick or touch the map to aim at TARGET, then tap Launch asteroid.'
-        : 'Relic delivered. Open Aim asteroid. Use WASD/arrows to aim at TARGET, then press Space or Enter. You can also click the target.';
-    }
-    if (v.lesson === 'basics') return v.stage === 'grow' ? (this.touch ? 'Drag anywhere on the left half to move. Collect all four gems.' : 'Use WASD or arrows in Keyboard mode. In Mouse mode, follow the cursor. Gather gems and slide past the soft body.')
-      : `${hold} toward the smaller healthy rival to capture it.`;
-    if (v.lesson === 'combat') {
-      if (v.stage === 'aim' && ['ready'].includes(v.phase)) return (this.touch
-        ? 'Use the left stick to move and aim. Your captive waits here.'
-        : `${DESKTOP_LOADED_AIM} Release the turn key to keep the angle, then tap Space to fire. Your captive waits here.`) + ' Press Ready to begin.';
-      if (v.stage === 'aim') return this.touch ? 'Nudge the left stick toward the outlined rival. Line up the gold arrow before firing.' : `${DESKTOP_LOADED_AIM} Aim through the outlined rival. Do not fire yet.`;
-      if (v.stage === 'shatter') return `Aim set. ${this.touch ? 'Lift your left thumb to keep your aim' : 'Keep that angle'}, then ${fire}.`;
-      if (v.stage === 'lead') {
-        if (v.failures === 0) return `Aim a little ahead of the moving rival, then ${fire}.`;
-        const cue = v.failures >= 2 ? 'The rival is slower now.' : 'Try again.';
-        return `${cue} Aim for the gold ring just ahead, then ${fire}.`;
-      }
-      if (v.stage === 'wound') return `This larger rival will survive. Aim, then ${fire} to expose its gems.`;
-      if (v.cue === 'recovering') return 'The split shell shows exposed gems. Move closer while the mint recovery ring fades.';
-      if (v.stage === 'approach') return 'The split shell shows exposed gems. Move toward the injured rival.';
-      if (v.stage === 'steal') return `Close enough. ${hold} to steal exposed gems: you grow and the rival shrinks.`;
-      return 'Theft makes you bigger. Keep inhaling and move close for a mouth finish.';
-    }
-    if (v.lesson === 'blackhole') return v.stage === 'capture' ? `${hold} toward the marked rival to capture it.` : `Release, aim at the distant black core, then ${fire}.`;
-    if (v.lesson === 'weapon') return v.stage === 'collect' ? 'Collect three matching parts. After the first, follow their radar marks to assemble your weapon.'
-      : v.stage === 'place' ? (this.touch ? 'Assembled. Tap Place weapon to deploy your Pulsar.' : 'Assembled. Press E to place your Pulsar.')
-      : 'Placed. Your Pulsar locks, charges and fires a wave. Its mint shield means it cannot hurt you. Watch the marked rival.';
-    if (v.stage === 'injured-escape') return v.phase === 'ready' ? `${this.touch ? 'Hold the left stick right' : 'Steer right'}, away from the pursuer. Keep moving when the lesson starts, until your shell closes.` : 'Keep moving right, away from the pursuer. Your shell heals after seven seconds; breathing returns when it closes.';
-    if (['ready'].includes(v.phase)) return 'A pursuer starts behind you. Move right and quick-tap a puff to push them back. The air will not stop them for you.';
-    if (v.cue === 'move-clear') return 'The gust pushed the pursuer back. Keep moving: there is no shield or stun.';
-    if (v.cue === 'wrapping') return 'The wave is wrapping behind you. Keep moving clear.';
-    return `Move right, away from the pursuer. ${this.touch ? 'Quick-tap INHALE' : 'Tap Space'} to send a brief gust behind you.`;
-  }
-  private hint(v: SyncedPractice): string {
-    if (v.lesson === 'asteroid') return v.stage === 'hook' ? 'Walk into the relic; do not inhale it. Your size is already enough to tow it.'
-      : v.stage === 'tow' ? 'Your body reaching the relay is not enough. Walk beyond it so the relic behind you enters the cyan ring.'
-      : 'Use the asteroid map, not inhale. A missed strike restores the asteroid you earned by delivering the relic.';
-    if (v.lesson === 'defense') return v.stage === 'injured-escape' ? 'Use movement only. Smaller bodies can outrun the larger pursuer; wait for the cracks to close.' : 'Use a quick tap, not a hold. The puff wraps behind you and shoves once. Both players can still move, so keep fleeing.';
-    if (v.stage === 'finish') return 'Keep the cracked rival in front. Move closer while inhaling; theft makes the size gap work for you.';
-    if (['aim', 'shatter', 'wound', 'shoot'].includes(v.stage)) return this.touch ? 'Aim with the left stick. Lift to keep that direction, then tap FIRE.' : `${DESKTOP_LOADED_AIM} Release Space before tapping it again.`;
-    return 'Follow the single outlined target. Only this step needs another try.';
+  private lessonState(id: PracticeLesson): string {
+    const status = this.store.value.lessons[id];
+    if (status === 'completed') return 'Completed';
+    if (status === 'skipped') return 'Skipped';
+    if (this.store.value.legacyCompleted[id]) return id === 'asteroid' ? 'Updated: tow the relic' : 'Updated: try the escape puff';
+    return status === 'in-progress' ? 'In progress' : 'Ready to try';
   }
   private lessonGroup(title: string, lessons: readonly PracticeLesson[]): string {
-    return `<h3 class="practice-group">${title}</h3><div class="practice-lessons">${lessons.map(id => `<button type="button" data-lesson="${id}"><strong>${LESSON_NAMES[id]}</strong><span>${descriptions[id]}</span><small>${this.store.value.lessons[id] === 'completed' ? 'Completed' : this.store.value.lessons[id] === 'skipped' ? 'Unfinished · skipped' : this.store.value.legacyCompleted[id] ? id === 'asteroid' ? 'Updated — tow the relic' : 'Updated — try the escape gust' : this.store.value.lessons[id] === 'in-progress' ? 'Unfinished · in progress' : 'Ready to try'}</small></button>`).join('')}</div>`;
+    return `<h3 class="practice-group">${title}</h3><div class="practice-lessons">${lessons.map(id => `<button type="button" data-lesson="${id}" data-status="${this.store.value.lessons[id]}"><canvas data-picture="${id}" aria-hidden="true"></canvas><strong>${LESSON_NAMES[id]}</strong><span>${LESSON_BLURBS[id]}</span><small>${this.lessonState(id)}</small></button>`).join('')}</div>`;
   }
   open = (): void => {
     this.cancel(); this.store.offered(); this.returnFocus = document.activeElement as HTMLElement;
-    this.chooser.innerHTML = `<div class="practice-dialog"><div class="practice-dialog-heading"><h2 id="practice-title">Practice / Tutorials</h2><button type="button" data-do="close" aria-label="Close lesson picker">Close</button></div><p>Three short lessons cover the basics. Try the advanced ones once you meet those things in the arena.</p><button type="button" data-do="sequence" class="practice-start practice-primary">Start tutorial</button>${this.lessonGroup('Basics', CORE_LESSONS)}${this.lessonGroup('Advanced', PRACTICE_LESSONS.filter(id => !CORE_LESSONS.includes(id)))}<button type="button" data-do="${this.active ? 'exit' : 'close'}">${this.active ? 'Exit tutorial' : 'Keep playing'}</button></div>`;
+    this.chooser.innerHTML = `<div class="practice-dialog"><div class="practice-dialog-heading"><canvas class="practice-guide" aria-hidden="true"></canvas><div><h2 id="practice-title">Practice / Tutorials</h2><p>Three quick lessons and you’re ready.</p></div><button type="button" data-do="close" aria-label="Close lesson picker">Close</button></div><button type="button" data-do="sequence" class="practice-start practice-primary">Start tutorial</button>${this.lessonGroup('Start here', CORE_LESSONS)}${this.lessonGroup('Fancy tricks', PRACTICE_LESSONS.filter(id => !CORE_LESSONS.includes(id)))}<button type="button" class="practice-leave" data-do="${this.active ? 'exit' : 'close'}">${this.active ? 'Exit tutorial' : 'Keep playing'}</button></div>`;
+    const guide = this.chooser.querySelector<HTMLCanvasElement>('.practice-guide');
+    if (guide) drawGuide(guide, 'calm');
+    for (const canvas of this.chooser.querySelectorAll<HTMLCanvasElement>('[data-picture]')) if (isPracticeLesson(canvas.dataset.picture)) drawLesson(canvas, canvas.dataset.picture);
     this.chooser.hidden = false; this.chooser.querySelector<HTMLButtonElement>('.practice-start')?.focus();
   };
   private close(): void { this.chooser.hidden = true; this.returnFocus?.focus(); this.returnFocus = null; }
@@ -278,7 +272,7 @@ export class PracticeUI {
       case 'aim-asteroid': window.dispatchEvent(new CustomEvent('ascend:asteroid-aim', { detail: { opener: button } })); break;
       case 'sound': sound.toggle(); break;
       case 'music': music.toggle(); break;
-      case 'mouse': this.cancel(); setMouseControl(!mouseControlEnabled()); break;
+      case 'mouse': this.cancel(); setMouseControl(!mouseControlEnabled()); this.signature = ''; break;
       case 'ready':
         if (!event.detail || performance.now() - this.readyTouchAt >= 700) this.startAttempt();
         break;

@@ -98,7 +98,7 @@ export class ArenaCamera {
             const x = target ? target.x + target.width / 2 : objective.objectiveX
             const y = target ? target.y + target.height / 2 : objective.objectiveY
             const radius = target ? target.width / 2 + 30 : objective.objectiveKind === 'hole' ? 96 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 30 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 30 : 44
-            if (objective.objectiveKind === 'hole' || objective.lesson === 'combat' || objective.lesson === 'asteroid' || objective.lesson === 'defense' || objective.lesson === 'basics' && objective.stage === 'capture') {
+            if (objective.objectiveKind === 'hole' || objective.lesson === 'combat' || objective.lesson === 'asteroid' || objective.lesson === 'defense' || objective.lesson === 'basics' && objective.stage !== 'grow' || objective.lesson === 'weapon' && !!target) {
                 // Fit both subjects in the visible arena below the lesson, not behind its panel.
                 const playerX = me.x + me.width / 2, playerY = me.y + me.height / 2, playerRadius = me.width / 2 + 24
                 // Frame the whole crossing so tracking a rival doesn't also move the camera.

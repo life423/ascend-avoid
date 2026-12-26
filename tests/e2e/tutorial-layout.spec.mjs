@@ -48,7 +48,7 @@ test('the moving shot and FIRE timer stay above the toolbar on short phones', as
     }
     await page.setViewportSize({ width: 320, height: 568 });
     await page.getByRole('button', { name: 'Skip shot', exact: true }).tap();
-    await expect(page.locator('.practice-instruction')).toContainText('larger rival');
+    await expect(page.locator('.practice-instruction')).toContainText('Tumble is bigger than you');
     await expect.poll(() => page.evaluate(() => {
       const m = window.game.currentGameMode, s = m.multiplayerManager.getState();
       const c = m.controls.canvas, v = m.renderView, b = c.getBoundingClientRect(), t = s.players.get(s.practice.targetId);

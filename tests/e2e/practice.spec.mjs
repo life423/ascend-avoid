@@ -18,7 +18,7 @@ async function start(page, lesson, sequence = false) {
   await enterGame(page);
   await page.evaluate(() => window.drawerUI.open());
   await page.getByRole('button', { name: 'Practice / Tutorials', exact: true }).click();
-  const names = { basics: 'Move, grow & capture', combat: 'Aim, hit & finish', defense: 'Escape & recover', blackhole: 'Black-hole shot', weapon: 'Build a weapon' };
+  const names = { basics: 'First bites', combat: 'Critter cannon', defense: 'Great escape', blackhole: 'Black hole trick', weapon: 'Build a weapon' };
   if (sequence) await page.getByRole('button', { name: 'Start tutorial', exact: true }).click();
   else await page.locator(`[data-lesson="${lesson}"]`).click();
   await page.waitForFunction(id => window.game?.currentGameMode?.multiplayerManager?.getState()?.practice?.lesson === id, lesson);
@@ -120,7 +120,7 @@ test('skip leaves unfinished, every lesson is unlocked, replay and exit start a 
   await page.getByRole('button', { name: 'Skip lesson', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Practice / Tutorials' });
   await expect(picker).toBeVisible();
-  await expect(picker.locator('[data-lesson="basics"]')).toContainText('Unfinished · skipped');
+  await expect(picker.locator('[data-lesson="basics"]')).toContainText('Skipped');
   for (const id of ['basics', 'combat', 'defense', 'blackhole', 'weapon', 'asteroid']) await expect(picker.locator(`[data-lesson="${id}"]`)).toBeEnabled();
   await picker.locator('[data-lesson="blackhole"]').click();
   await page.waitForFunction(() => window.game.currentGameMode.multiplayerManager.getState().practice.lesson === 'blackhole');

@@ -11,10 +11,10 @@ const heldShot=page=>page.evaluate(()=>{
 test('reading before aiming preserves the captured opponent and remaining shot time',async({page,browserName,hasTouch})=>{
   test.setTimeout(65000);await openLesson(page,'basics',true);const input=await practiceInput(page,browserName,hasTouch);
   try{
-    await playPractice(page,input,{until:v=>v.lesson==='combat'&&v.stage==='aim'&&v.phase==='ready'});
+    await playPractice(page,input,{until:v=>v.lesson==='combat'&&v.stage==='shatter'&&v.phase==='ready'});
     await page.waitForFunction(()=>window.game.currentGameMode.multiplayerManager.getState().practice.phase==='ready');
     const before=await heldShot(page);expect(before.id).toMatch(/^practice-basics-ammo-/);
-    await expect(page.locator('.practice-instruction')).toContainText('Your captive waits here');
+    await expect(page.locator('.practice-instruction')).toContainText('Nibble waits in your cheeks');
     await page.waitForTimeout(7500);
     await input.move(1,0);await input.hold();await page.waitForTimeout(250);await input.stop();
     const after=await heldShot(page);
@@ -66,7 +66,10 @@ test('the optional crossing coaches misses and can be skipped without leaving co
   const input = await practiceInput(page, browserName, hasTouch);
   try {
     const cue = page.locator('.practice-instruction');
-    if (hasTouch) await expect(cue).toContainText('left stick');
+    if (hasTouch) {
+      await playPractice(page, input, { until: v => v.stage === 'shatter' && v.phase === 'waiting' });
+      await expect(cue).toContainText('Nudge the stick');
+    }
     await playPractice(page, input, { until: v => v.stage === 'lead' && v.phase === 'waiting' });
     const skip = page.getByRole('button', { name: 'Skip shot', exact: true });
     await expect(skip).toBeVisible();
@@ -88,7 +91,7 @@ test('the optional crossing coaches misses and can be skipped without leaving co
     await expect(skip).toHaveClass(/practice-primary/);
     await page.screenshot({ path: test.info().outputPath('moving-retry.png'), scale: 'css' });
     if (hasTouch) await skip.tap(); else await skip.click();
-    await expect(cue).toContainText('larger rival');
+    await expect(cue).toContainText('Tumble is bigger than you');
     await expect(skip).toHaveCount(0);
     expect((await heldShot(page)).failures).toBe(0);
     const result = await playPractice(page, input);
@@ -96,16 +99,29 @@ test('the optional crossing coaches misses and can be skipped without leaving co
   } finally { await input.close(); }
 });
 
-test('aim and theft explanations stay with the next action instead of flashing',async({page,browserName,hasTouch})=>{
+test('the cracked-shell explanation waits for the rival to become catchable',async({page,browserName,hasTouch})=>{
   test.setTimeout(45000);await openLesson(page,'combat');const input=await practiceInput(page,browserName,hasTouch);
   try{
-    await playPractice(page,input,{until:v=>v.stage==='shatter'&&v.phase==='waiting'});
-    await expect(page.locator('.practice-instruction')).toContainText('Aim set.');
-    await page.waitForTimeout(350);await expect(page.locator('.practice-instruction')).toContainText('Aim set.');
-    await playPractice(page,input,{until:v=>v.stage==='steal'&&v.phase==='waiting'});
-    await expect(page.locator('.practice-instruction')).toContainText('Close enough.');
-    await page.waitForTimeout(350);await expect(page.locator('.practice-instruction')).toContainText('you grow and the rival shrinks');
-    await page.screenshot({path:test.info().outputPath('readable-theft-cue.png'),scale:'css'});
+    const cue=page.locator('.practice-instruction');
+    await playPractice(page,input,{until:v=>v.stage==='finish'&&v.phase==='waiting'&&v.cue==='recovering'});
+    await expect(cue).toContainText('Its shell is cracked!');
+    await playPractice(page,input,{until:v=>v.stage==='finish'&&v.cue==='close'});
+    await expect(cue).toContainText('Gulp it down');
+    await page.screenshot({path:test.info().outputPath('readable-finish-cue.png'),scale:'css'});
     const result=await playPractice(page,input);expect(result.completed).toContain('combat');expect(result.failures).toBe(0);
+  }finally{await input.close();}
+});
+
+test('holding instead of tapping, and tapping instead of holding, both get a plain correction',async({page,browserName,hasTouch})=>{
+  test.setTimeout(60000);await openLesson(page,'basics');const input=await practiceInput(page,browserName,hasTouch),feedback=page.locator('.practice-feedback');
+  try{
+    await input.hold();await page.waitForTimeout(500);await input.releaseAction();
+    expect((await readPractice(page)).me.mouth).toBe('critter');
+    await expect(feedback).toContainText('One quick tap',{timeout:9000});
+    await playPractice(page,input,{until:v=>v.stage==='capture'&&v.phase==='waiting'});
+    await input.tap();await expect(feedback).toContainText('That was a puff');
+    const lost=await readPractice(page);await input.move(Math.sign(lost.me.x-lost.target.x)||-1,0);await page.waitForTimeout(700);await input.stop();
+    await input.hold();await expect(feedback).toContainText('Turn to face it');await input.releaseAction();
+    const result=await playPractice(page,input);expect(result.completed).toContain('basics');expect(result.failures).toBe(0);
   }finally{await input.close();}
 });
