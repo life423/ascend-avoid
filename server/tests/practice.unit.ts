@@ -30,7 +30,11 @@ function setup(lesson: PracticeLesson) {
     const dy = t ? t.y + t.height / 2 - p.y - p.height / 2 : 0;
     const d = Math.hypot(dx, dy);
     if (v.lesson === 'basics') {
-      if (v.stage === 'grow') p.steer(1, 0); else if (!p.inhaling) p.startInhale(now);
+      const ox = v.objectiveX - p.x - p.width / 2, oy = v.objectiveY - p.y - p.height / 2, od = Math.max(1, Math.hypot(ox, oy));
+      if (v.stage === 'grow') p.steer(ox / od, oy / od);
+      else if (v.stage === 'snatch' && v.cue !== 'loaded') { p.aimAt(ox, oy); if (!p.inhaling) p.startInhale(now); }
+      else if (v.stage === 'bonk' || v.stage === 'snatch') { p.stopInhale(now); if (p.mouth) s.spit(p, dx, dy, now); }
+      else if (!p.inhaling) p.startInhale(now);
     } else if (v.lesson === 'combat') {
       if (v.stage === 'lead') {
         if (p.gulping && dx > -34 && dx < 0) fireCaptive(s, p, now);
@@ -40,9 +44,9 @@ function setup(lesson: PracticeLesson) {
       if (['shatter', 'wound'].includes(v.stage) && p.gulping) {
         const error = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - p.facing), Math.cos(Math.atan2(dy, dx) - p.facing)));
         if (error < .04) { p.stopInhale(now); p.captureNeedsRelease = false; fireCaptive(s, p, now); }
-      } else if (['approach', 'steal', 'finish'].includes(v.stage)) {
-        if (v.stage !== 'approach' && !p.inhaling) p.startInhale(now);
-        if (v.stage !== 'steal' && d > 1) p.steer(dx / Math.max(1, d), dy / Math.max(1, d));
+      } else if (v.stage === 'finish') {
+        if (v.cue === 'close' && !p.inhaling) p.startInhale(now);
+        if (d > 1) p.steer(dx / Math.max(1, d), dy / Math.max(1, d));
       }
     } else if (v.lesson === 'defense') {
       p.steer(1, 0);
@@ -86,7 +90,7 @@ function setup(lesson: PracticeLesson) {
   const gems = p.gems, width = p.width, attempt = s.practice.attempt;
   assert(width >= RELIC.MIN_WIDTH && !p.relicCometReady, 'private asteroid practice starts large but requires earning the charge');
   assert.equal(s.practice.stage, 'hook'); assert.equal(s.practice.total, 3); assert.equal(s.players.size, 1, 'the strike rival is not present during the haul');
-  assert.deepEqual(fireRelicComet(s, p, ASTEROID_LESSON.targetX, ASTEROID_LESSON.targetY), { ok: false, reason: 'not-ready' });
+  assert.deepEqual(fireRelicComet(s, p, 1300, 2700), { ok: false, reason: 'not-ready' });
   const relicStart = { x: s.relic.x, y: s.relic.y }, unclaimed = s.relic.expiresAt - s.time;
   for (let i = 0; i < 700; i++) step();
   assert.equal(s.practice.phase, 'ready'); assert.equal(p.gems, gems); assert.equal(p.width, width); assert(!p.relicCometReady);
@@ -105,7 +109,7 @@ function setup(lesson: PracticeLesson) {
   for (let i = 0; i < 8; i++) { p.startInhale(now()); p.aimAt(Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)); for (let j = 0; j < 15; j++) step(); }
   p.stopInhale(now());
   assert.deepEqual({ charged: p.relicCometReady, phase: s.relic.phase, stage: s.practice.stage }, { charged: false, phase: 'towed', stage: 'tow' }, 'standing and turning at pickup cannot substitute for crossing the map');
-  assert.deepEqual(fireRelicComet(s, p, ASTEROID_LESSON.targetX, ASTEROID_LESSON.targetY), { ok: false, reason: 'not-ready' });
+  assert.deepEqual(fireRelicComet(s, p, 1300, 2700), { ok: false, reason: 'not-ready' });
   play(() => s.practice.stage === 'strike');
   assert.equal(s.practice.phase, 'ready'); assert.equal(s.practice.passed, 2); assert(p.relicCometReady, 'only actual shared delivery earns the strike');
   assert(Math.hypot(s.relic.x - relicStart.x, s.relic.y - relicStart.y) > 1500, 'normal steering physically hauled the relic across the map');
@@ -133,7 +137,8 @@ function setup(lesson: PracticeLesson) {
   play(() => s.practice.stage === 'tow'); c.ready(s.practice.attempt, now());
   const checkpoint = { x: p.x, y: p.y }, attempt = s.practice.attempt;
   p.steer(1, 0); for (let i = 0; i < 30; i++) step();
-  s.relic.towEndsAt = s.time;
+  assert(s.relic.towEndsAt - s.time > RELIC.CARRIER_TOW_MS - 100, 'a learner finding the way is never timed out');
+  s.relic.towEndsAt = s.time - 1000;
   until(() => s.practice.attempt > attempt);
   assert.equal(s.practice.stage, 'tow'); assert.equal(s.practice.passed, 1); assert.equal(s.relic.phase, 'towed'); assert.equal(s.relic.carrierId, p.sessionId);
   assert.deepEqual({ x: p.x, y: p.y }, checkpoint, 'tow expiry restores the earned hook checkpoint, not the beginning or a launch charge');
@@ -150,6 +155,15 @@ function setup(lesson: PracticeLesson) {
   until(() => s.practice.attempt > attempt);
   assert.equal(s.practice.stage, 'tow'); assert.equal(s.practice.passed, 1); assert.equal(s.relic.phase, 'towed');
   assert(!p.relicCometReady && !p.breathingBlocked, 'a dropped tow restores only its earned hook checkpoint and healthy learner');
+}
+{
+  const { s, p, c, step, play, now } = setup('combat');
+  c.ready(s.practice.attempt, now()); step();
+  const attempt = s.practice.attempt, ammo = p.gulping;
+  for (let i = 0; i < 900; i++) step();
+  assert.equal(p.gulping, ammo, 'a loaded shot waits while the learner works out how to aim');
+  assert.equal(s.practice.attempt, attempt); assert.equal(s.practice.failures, 0);
+  play(() => s.practice.stage === 'lead');
 }
 for (const lesson of PRACTICE_LESSONS) {
   const { s, p, c, play, events, now } = setup(lesson);
@@ -174,7 +188,7 @@ for (const lesson of PRACTICE_LESSONS) {
   c.select(lesson, true, now()); assert.equal(s.practice.passed, 0, 'replay starts cleanly');
 }
 {
-  const { s, p, c, step, until, now } = setup('combat');
+  const { s, p, c, step, now } = setup('combat');
   const ammo = p.gulping, budget = p.gulpEndsAt - s.time, gems = p.gems, attempt = s.practice.attempt;
   assert.equal(s.practice.phase, 'ready');
   for (let i = 0; i < 700; i++) step();
@@ -184,10 +198,8 @@ for (const lesson of PRACTICE_LESSONS) {
   assert(Math.abs(p.gulpEndsAt - s.time - budget) <= 1, 'reading preserves the actual captive and its remaining budget');
   c.ready(attempt - 1, now()); assert.equal(s.practice.phase, 'ready');
   c.ready(attempt, now()); assert.equal(s.practice.phase, 'waiting');
-  until(() => s.practice.attempt > attempt);
-  assert.equal(s.practice.stage, 'aim'); assert.equal(s.practice.passed, 0);
-  assert.equal(s.practice.failures, 1, 'the ordinary hold deadline resumes after Ready');
-  assert.equal(s.practice.phase, 'waiting', 'an immediate retry does not require rereading');
+  for (let i = 0; i < 700; i++) step();
+  assert.equal(p.gulping, ammo, 'after Ready the shot still waits for the learner'); assert.equal(s.practice.failures, 0);
 }
 {
   const { s, p, play, events } = setup('weapon');
@@ -218,21 +230,49 @@ for (const lesson of PRACTICE_LESSONS) {
   assert.equal(s.practice.attempt, attempt, 'correcting a hold can succeed in the same attempt');
 }
 {
+  const { s, p, play, step, until, now, events } = setup('basics');
+  assert.equal(s.practice.stage, 'bonk'); assert.equal(s.practice.phase, 'waiting', 'nothing stands between the learner and the first hit');
+  const giant = s.players.get(s.practice.targetId); assert(giant);
+  assert(giant.width > p.width * 1.3, 'the target really is a giant'); const before = giant.gems;
+  assert.equal(p.mouth, 'critter');
+  s.spit(p, 0, 0, now()); // one tap, no aiming: the way the learner already faces
+  until(() => s.practice.phase === 'success', 60);
+  assert(giant.gems < before && s.gems.size > 0, 'the ordinary hit rule knocks real gems loose');
+  until(() => s.practice.stage === 'grow'); assert(s.gems.size > 0, 'the loose gems are the ones to collect');
+  play(() => s.practice.stage === 'snatch' && s.practice.phase === 'waiting');
+  const critter = s.critters[0]; assert(critter); const rest = { x: critter.x, y: critter.y };
+  for (let i = 0; i < 300; i++) step();
+  assert.deepEqual({ x: critter.x, y: critter.y }, rest, 'the critter waits while the learner reads');
+  play(() => s.practice.cue === 'loaded'); assert.equal(p.mouth, 'critter');
+  const attempt = s.practice.attempt; p.stopInhale(now());
+  // The learner ends up on any side of the giant after gathering scattered gems, so miss by firing away from it.
+  s.spit(p, p.x + p.width / 2 - giant.x - giant.width / 2, p.y + p.height / 2 - giant.y - giant.height / 2, now());
+  until(() => s.practice.cue === '' && !s.critters[0]?.flying);
+  assert.equal(s.practice.attempt, attempt, 'a miss is simply caught again'); assert(s.practice.feedback.includes('Missed'));
+  play(() => s.practice.stage === 'capture');
+  assert.equal(events.filter(e => e.type === 'critterHit').length, 2);
+}
+{
+  const { s, p, c, until, now } = setup('basics'); const attempt = s.practice.attempt;
+  s.spit(p, 0, 1, now()); until(() => s.practice.attempt > attempt);
+  assert.equal(s.practice.stage, 'bonk'); assert.equal(p.mouth, 'critter', 'a missed first shot is handed back');
+  c.select('combat', false, now()); assert.equal(s.critters.length, 0); assert.equal(p.mouth, '', 'switching lessons empties the mouth');
+}
+{
   const { s, p, play, until, now } = setup('combat');
   play(() => s.practice.stage === 'shatter' && s.practice.phase === 'waiting');
   const attempt = s.practice.attempt;
   p.stopInhale(now()); p.captureNeedsRelease = false; p.facing = Math.PI / 2;
   assert(fireCaptive(s, p, now())); until(() => s.practice.attempt > attempt);
-  assert.equal(s.practice.stage, 'shatter'); assert.equal(s.practice.passed, 1);
-  const rival = s.players.get(s.practice.targetId); assert(rival);
-  const targetAngle = Math.atan2(rival.y + rival.height / 2 - p.y - p.height / 2, rival.x + rival.width / 2 - p.x - p.width / 2);
-  assert(p.gulping); assert(Math.abs(p.facing - targetAngle) < .01, 'retry restores the already-proven aim as well as ammunition');
+  assert.equal(s.practice.stage, 'shatter'); assert.equal(s.practice.passed, 0); assert.equal(s.practice.failures, 1);
+  assert(s.players.get(s.practice.targetId)?.state === 'alive' && p.gulping, 'a miss restores the rival and the ammunition');
+  assert.equal(s.practice.phase, 'waiting', 'a retry does not ask for Ready again');
 }
 {
   const { s, p, c, step, until, play, now, events } = setup('combat');
   const v = s.practice;
   c.skipMovingShot(v.attempt, now());
-  assert.equal(v.stage, 'aim', 'cannot skip the mandatory aim step');
+  assert.equal(v.stage, 'shatter', 'cannot skip the first shot');
   play(() => v.stage === 'lead');
   const speedAfterSettling = () => {
     for (let i = 0; i < 25; i++) step();
@@ -254,6 +294,7 @@ for (const lesson of PRACTICE_LESSONS) {
   assert.equal(v.stage, 'lead', 'stale skip cannot advance a retry');
   c.observe('impact', { byId: p.sessionId, projectileId: ammo, targetId: v.targetId }, now());
   assert.equal(v.phase, 'waiting', 'an old projectile cannot award a moving hit');
+  assert(fireCaptive(s, p, now()));
   until(() => v.failures === 2 && v.phase === 'waiting');
   const slower = speedAfterSettling();
   assert(slower > 0 && slower < firstSpeed);
@@ -311,7 +352,7 @@ for (const holding of [false, true]) {
   p.facing = Math.PI / 2; assert(fireCaptive(s, p, now()));
   until(() => s.practice.attempt > attempt);
   assert.equal(s.practice.passed, 1); assert.equal(s.practice.stage, 'shoot'); assert(p.gulping);
-  assert.equal(p.gems, 318, 'retry does not farm capture growth'); assert(s.practice.feedback.includes('missed'));
+  assert.equal(p.gems, 318, 'retry does not farm capture growth'); assert(s.practice.feedback.includes('Missed'));
   c.observe('combatReward', { byId: p.sessionId, targetId: 'stale-ammo', how: 'blackhole' }, now(), attempt);
   assert.equal(s.practice.phase, 'waiting');
   p.facing = 0; p.aimAt(1, 0); assert(fireCaptive(s, p, now())); until(() => s.practice.phase === 'success');
@@ -319,14 +360,14 @@ for (const holding of [false, true]) {
   until(() => s.practice.phase === 'complete');
 }
 {
-  const { s, p, c, play, step, now } = setup('basics');
+  const { s, p, c, drive, play, step, now } = setup('basics');
   c.startSequence(now());
   let actualCaptive = '';
   for (let i = 0; i < 2500 && s.practice.lesson === 'basics'; i++) {
     if (s.practice.stage === 'capture' && p.gulping) actualCaptive = p.gulping;
     const v = s.practice;
     if (v.phase === 'ready') c.ready(v.attempt, now());
-    if (v.phase === 'waiting') { if (v.stage === 'grow') p.steer(1, 0); else p.startInhale(now()); }
+    if (['waiting', 'resolving'].includes(v.phase)) drive();
     else p.steer(v.phase === 'complete' ? 1 : 0, 0);
     step();
   }

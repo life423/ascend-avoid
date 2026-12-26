@@ -12,7 +12,7 @@ for (const direction of [-1, 1]) {
     try {
       for (const stage of ['rear-cover', 'injured-escape']) {
         if (stage === 'injured-escape') await playPractice(page, input, { until: v => v.stage === stage && v.phase === 'ready' });
-        await expect(page.locator('.practice-instruction')).toContainText(stage === 'rear-cover' ? 'Puff & flee' : 'Escape while injured');
+        await expect(page.locator('.practice-instruction')).toContainText(stage === 'rear-cover' ? 'Chomper is behind you!' : 'Your shell cracked!');
         const before = await readPractice(page);
         await input.move(direction, 0);
         await page.waitForTimeout(180);
@@ -103,7 +103,7 @@ test('defense stages are distinct and lesson actions fit beside mobile play cont
       await page.screenshot({ path: test.info().outputPath(`${stage}-ready.png`), scale: 'css' });
     }
     await page.getByRole('button', { name: 'Choose any lesson', exact: true }).click();
-    await expect(page.locator('[data-lesson="defense"]')).toContainText('Two exercises: Puff & flee, then Escape while injured');
+    await expect(page.locator('[data-lesson="defense"]')).toContainText('Puff a chaser away and run until you heal.');
     expect(await page.locator('[data-lesson="defense"]').count()).toBe(1);
     expect(await page.locator('[data-lesson]').count()).toBe(6);
   } finally { await input.close(); }

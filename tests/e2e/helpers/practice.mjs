@@ -8,7 +8,7 @@ export const readPractice = page => page.evaluate(() => {
   const mode = window.game.currentGameMode, manager = mode.multiplayerManager, state = manager.getState(), p = manager.getLocalPlayer(), v = state.practice;
   const t = state.players.get(v.targetId);
   return { ...v.toJSON(), room: manager.getRoom().id, time: state.time, worldWidth: state.worldWidth, worldHeight: state.worldHeight, relic: state.relic.toJSON(),
-    me: { x: p.x + p.width / 2, y: p.y + p.height / 2, gems: p.gems, width: p.width, facing: p.facing, inhaling: p.inhaling, gulping: p.gulping,
+    me: { x: p.x + p.width / 2, y: p.y + p.height / 2, gems: p.gems, width: p.width, facing: p.facing, inhaling: p.inhaling, gulping: p.gulping, mouth: p.mouth,
       injured: p.breathingBlocked, injuryEnds: p.injuredUntil, state: p.state, stamina: mode.stamina, protected: p.spawnProtected, relicCometReady: p.relicCometReady },
     target: t ? { x: t.x + t.width / 2, y: t.y + t.height / 2, width: t.width, gems: t.gems, injured: t.breathingBlocked } : null };
 });
@@ -148,11 +148,26 @@ export async function playPractice(page, input, { until = v => v.phase === 'comp
     if (!['waiting', 'resolving'].includes(v.phase)) { await input.stop(); await page.waitForTimeout(60); continue; }
     const dx = v.target ? v.target.x - v.me.x : 0, dy = v.target ? v.target.y - v.me.y : 0, distance = Math.max(1, Math.hypot(dx, dy));
     if (v.lesson === 'basics') {
-      if (v.stage === 'grow') await input.move(1, 0);
-      else { await input.move(); await input.hold(); }
+      if (v.stage === 'grow') {
+        const x = v.objectiveX - v.me.x, y = v.objectiveY - v.me.y, length = Math.max(1, Math.hypot(x, y));
+        await input.move(x / length, y / length);
+      } else if (v.stage === 'snatch' && v.cue !== 'loaded') {
+        fired = '';
+        const x = v.objectiveX - v.me.x, y = v.objectiveY - v.me.y, length = Math.max(1, Math.hypot(x, y));
+        if (Math.abs(Math.atan2(Math.sin(Math.atan2(y, x) - v.me.facing), Math.cos(Math.atan2(y, x) - v.me.facing))) > .3) await input.move(x / length * .4, y / length * .4);
+        else { await input.move(); await input.hold(); }
+      } else if (v.stage === 'bonk' || v.stage === 'snatch') {
+        // Face the giant with an ordinary push, then a fresh tap spits the critter.
+        await input.releaseAction();
+        const error = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - v.me.facing), Math.cos(Math.atan2(dy, dx) - v.me.facing)));
+        if (v.me.mouth && error > .2) await input.move(dx / distance * .4, dy / distance * .4);
+        else if (v.me.mouth && fired !== key) { await input.stop(); await page.waitForTimeout(75); await input.tap(); fired = key; }
+      } else {
+        const error = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - v.me.facing), Math.cos(Math.atan2(dy, dx) - v.me.facing)));
+        await input.move(...(v.target && !v.me.gulping && error > .3 ? [dx / distance * .4, dy / distance * .4] : [0, 0])); await input.hold();
+      }
     } else if (v.lesson === 'combat') {
-      if (v.stage === 'aim') await input.aim(dx / distance, dy / distance);
-      else if (v.stage === 'lead') {
+      if (v.stage === 'lead') {
         // Look straight up and tap just before the crossing rival reaches that line.
         if (v.me.gulping && fired !== key && dx > -52 && dx < 0) {
           await input.stop(); await input.tap(); fired = key;
@@ -163,9 +178,8 @@ export async function playPractice(page, input, { until = v => v.phase === 'comp
         if (v.me.gulping && error > .08) await input.aim(dx / distance, dy / distance);
         else if (v.me.gulping && fired !== key) { await input.stop(); await page.waitForTimeout(75); await input.tap(); fired = key; }
       } else {
-        if (v.stage === 'approach') await input.releaseAction();
-        else await input.hold();
-        if (v.stage !== 'steal' || distance > 200) await input.move(dx / distance, dy / distance); else await input.move();
+        if (v.cue === 'close') await input.hold(); else await input.releaseAction();
+        await input.move(dx / distance, dy / distance);
       }
     } else if (v.lesson === 'defense') {
       await input.move(1, 0);

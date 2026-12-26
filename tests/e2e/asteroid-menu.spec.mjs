@@ -63,7 +63,7 @@ test('asteroid practice requires hooking and dragging the relic across the map b
   await expect(picker.locator('[data-lesson]')).toHaveCount(6);
   const lesson = picker.locator('[data-lesson="asteroid"]');
   await lesson.scrollIntoViewIfNeeded();
-  await expect(lesson).toContainText('drag it across the map');
+  await expect(lesson).toContainText('Tow the relic');
   await page.screenshot({ path: test.info().outputPath('asteroid-picker.png'), scale: 'css' });
   await lesson.click();
   await expect(page.getByRole('button', { name: 'Ready', exact: true })).toBeVisible();

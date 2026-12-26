@@ -169,7 +169,8 @@ export class JoinUI {
         this.mouse.checked = mouseControlEnabled();
         this.keyboard.checked = !this.mouse.checked;
         this.play.textContent = this.invited ? 'Join arena' : returning ? 'Play' : 'Play now';
-        this.tutorial.hidden = returning;
+        // Everyone can reach the tutorial from here, without entering a live arena to find it.
+        this.tutorial.hidden = false;
         this.status.textContent = '';
         const book = stickerBook();
         this.stickers.textContent = `Stickers ${book.count}/${book.total}`;

@@ -198,9 +198,9 @@ test('local arena preview waits for Play and remembers the chosen name and steer
   await expect(nameField(page)).toHaveValue('Ridge Runner');
   if (desktopSteering) await expect(steering(page, 'Mouse')).toBeChecked();
   await expect(play(page, true)).toBeVisible();
-  await expect(joinScreen(page).locator('.join-actions').getByRole('button')).toHaveCount(1);
+  await expect(joinScreen(page).locator('.join-actions').getByRole('button')).toHaveCount(2);
   await expect(joinScreen(page).getByRole('button', { name: 'Safe names' })).toBeVisible();
-  await expect(tutorial(page)).toHaveCount(0);
+  await expect(tutorial(page)).toBeVisible();
   await play(page, true).click();
   await expect.poll(async () => (await arena(page)).player?.name).toBe('Ridge Runner');
   expect(errors).toEqual([]);
@@ -248,16 +248,18 @@ test('Tutorial enters the first private lesson directly from a fresh preview', a
   await expect.poll(async () => (await arena(page)).lesson).toBe('basics');
   await expect.poll(async () => (await arena(page)).player?.name).toBe('First Lesson');
   expect((await arena(page)).sequence).toBe(true);
-  await expect(page.getByRole('button', { name: 'Ready', exact: true })).toBeVisible();
+  // The first tap already plays: no Ready step stands in front of it.
+  await expect(page.locator('.practice-instruction')).toContainText('Bonk the giant!');
+  await expect(page.getByRole('button', { name: 'Ready', exact: true })).toHaveCount(0);
 });
 
-test('leaving the initial preview without choosing still returns to Play only', async ({ page }) => {
+test('leaving the initial preview without choosing still offers Play and the tutorial', async ({ page }) => {
   await page.goto('/');
   await expect(tutorial(page)).toBeVisible();
   await page.reload();
   await seeLocalPreview(page);
   await expect(play(page, true)).toBeVisible();
-  await expect(tutorial(page)).toHaveCount(0);
+  await expect(tutorial(page)).toBeVisible();
 });
 
 test('the phone join screen leads to ordinary joystick movement', async ({ page, browserName, hasTouch }) => {

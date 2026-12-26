@@ -31,7 +31,7 @@ test('old completions are retained while new combat and rear-cover mastery remai
   const picker=page.getByRole('dialog',{name:'Practice / Tutorials'});
   for(const id of ['basics','weapon','blackhole'])await expect(picker.locator(`[data-lesson="${id}"]`)).toContainText('Completed');
   await expect(picker.locator('[data-lesson="combat"]')).toContainText('Ready to try');
-  await expect(picker.locator('[data-lesson="defense"]')).toContainText('Updated — try the escape gust');
+  await expect(picker.locator('[data-lesson="defense"]')).toContainText('Updated: try the escape puff');
   expect(await picker.locator('[data-lesson]').count()).toBe(6);
   await page.screenshot({path:test.info().outputPath('five-lesson-picker.png'),scale:'css'});
 });
@@ -84,7 +84,7 @@ test('a real practice knockout uses the shared safe respawn before restoring its
   }finally{await input.close();}
 });
 
-test('a missed shatter shot restores ammunition and the proven aim without repeating the aim step',async({page,browserName,hasTouch})=>{
+test('a missed shatter shot restores ammunition and turns back toward the rival in the same step',async({page,browserName,hasTouch})=>{
   test.setTimeout(45000);await openLesson(page,'combat');const input=await practiceInput(page,browserName,hasTouch);
   try{
     const aimed=await playPractice(page,input,{until:v=>v.stage==='shatter'&&v.phase==='waiting'});
@@ -92,9 +92,9 @@ test('a missed shatter shot restores ammunition and the proven aim without repea
     await input.stop();await input.tap();
     await page.waitForFunction(a=>window.game.currentGameMode.multiplayerManager.getState().practice.attempt>a,aimed.attempt);
     await input.stop();await settled(page);const restored=await readPractice(page);
-    expect(restored.stage).toBe('shatter');expect(restored.passed).toBe(1);expect(restored.me.gulping).toBeTruthy();
+    expect(restored.stage).toBe('shatter');expect(restored.passed).toBe(0);expect(restored.me.gulping).toBeTruthy();
     const targetAngle = Math.atan2(restored.target.y - restored.me.y, restored.target.x - restored.me.x);
-    expect(Math.abs(Math.atan2(Math.sin(restored.me.facing - targetAngle), Math.cos(restored.me.facing - targetAngle)))).toBeLessThan(.1);
+    expect(Math.abs(Math.atan2(Math.sin(restored.me.facing - targetAngle), Math.cos(restored.me.facing - targetAngle)))).toBeLessThan(.4);
     await expect(page.locator('.practice-feedback')).toContainText('restored');
     const result=await playPractice(page,input);expect(result.completed).toContain('combat');
   }finally{await input.close();}

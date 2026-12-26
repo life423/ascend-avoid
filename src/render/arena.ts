@@ -1,8 +1,8 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
-import { MOVING_SHOT } from '../../server/practice/definitions'
+import { drawPracticeObjective } from '../practice/objective'
 import { drawCannonHits } from './cannonHits'
 import { drawCombatRewards } from './combatRewards'
-import { BOMBS, RELIC } from '../../server/constants/gameConstants'
+import { BOMBS } from '../../server/constants/gameConstants'
 import { drawSurge } from './surge'
 import { traceArena } from './arenaBoundary'
 import { bounce } from './creatures'
@@ -47,31 +47,7 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
     const top = view.y - view.height / 2 - margin
     const bottom = view.y + view.height / 2 + margin
     drawBlackHoles(mode, ctx, state, timestamp)
-    if (mode.isPractice && state.practice?.objectiveKind && state.practice.objectiveKind !== 'placement') {
-        const objective = state.practice
-        const target = state.players.get(objective.targetId)
-        const x = target ? target.x + target.width / 2 : objective.objectiveX
-        const y = target ? target.y + target.height / 2 : objective.objectiveY
-        const radius = target ? target.width / 2 + 14 : objective.objectiveKind === 'hole' ? 80 : objective.objectiveKind === 'relic' ? RELIC.RADIUS + 14 : objective.objectiveKind === 'relay' ? RELIC.RELAY_RADIUS + 14 : 24
-        ctx.save(); ctx.strokeStyle = objective.lesson === 'defense' ? '#ff9b88' : '#ffe3a3'; ctx.lineWidth = 2 / view.scale
-        ctx.setLineDash([8 / view.scale, 5 / view.scale]); ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke(); ctx.restore()
-        if (objective.stage === 'lead' && objective.failures && objective.phase === 'waiting' && me?.gulping && target) {
-            // Only coach the middle of a pass. At a turn the old direction would mislead.
-            const ahead = Math.sign(target.movementVx) * (radius + 5)
-            if (ahead && Math.abs(x + ahead - objective.objectiveX) < MOVING_SHOT.halfSpan) {
-                ctx.save()
-                ctx.beginPath()
-                ctx.arc(x + ahead, y, 6 / view.scale, 0, Math.PI * 2)
-                ctx.lineWidth = 5 / view.scale
-                ctx.strokeStyle = '#07121f'
-                ctx.stroke()
-                ctx.lineWidth = 2.5 / view.scale
-                ctx.strokeStyle = '#ffd166'
-                ctx.stroke()
-                ctx.restore()
-            }
-        }
-    }
+    if (mode.isPractice) drawPracticeObjective(ctx, state, view, me, mode.localFacing, timestamp, REDUCED_MOTION.matches)
     drawTurbines(mode, ctx, state, timestamp)
     drawCannon(mode, ctx, state, timestamp)
     mode.gems.draw(mode, ctx, state, left, right, top, bottom, timestamp)
