@@ -161,6 +161,10 @@ class PlayerSchema extends Schema {
     this.rushEndsAt = Math.max(this.rushEndsAt, now + ms);
   }
   private endRush(): void { this.rushing = false; this.rushEndsAt = 0; }
+  /** Server-only: this round's moments, for the awards on the results screen */
+  roundCatches = 0;
+  roundHits = 0;
+  roundEscapes = 0;
   /** Server-only: when the last counted wriggle landed */
   struggledAt = 0;
   captureRatio = 0;
@@ -690,7 +694,7 @@ class PlayerSchema extends Schema {
    * (eased, so starts and stops are smooth). No steering while recovering.
    * Protection and recovery wear off here too.
    */
-  updateMovement(worldWidth: number, worldHeight: number, now: number, deltaTime: number): void {
+  updateMovement(worldWidth: number, worldHeight: number, now: number, deltaTime: number, pace = 1): void {
     if (this.state !== PLAYER_STATE.ALIVE) return;
     if (this.loadedTurn && (this.loadedTurn.captive !== this.gulping || this.loadedTurn.startedAt !== this.captureStartedAt || this.flying || this.capturedBy)) {
       this.clearLoadedTurn();
@@ -725,7 +729,7 @@ class PlayerSchema extends Schema {
     const steer = this.recovering || this.stunned || this.flying || this.capturedBy ? { x: 0, y: 0 } : { x: this.steerX, y: this.steerY };
     const box = { x: this.x, y: this.y, width: this.width, height: this.height };
     const velocity = { x: this.walkX, y: this.walkY };
-    walk(box, velocity, steer, deltaTime, worldWidth, worldHeight, this.rushing ? RUSH.SPEED : 1);
+    walk(box, velocity, steer, deltaTime, worldWidth, worldHeight, pace * (this.rushing ? RUSH.SPEED : 1));
     this.walkX = velocity.x;
     this.walkY = velocity.y;
     // Facing: toward the aim while inhaling, otherwise where you steer

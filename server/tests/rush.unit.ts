@@ -35,7 +35,8 @@ for (const bots of [false, true]) for (const gems of [0, 2000]) {
 for (const gems of [0, 400]) {
   const { state, me, other } = arena(gems);
   enableCritters(state);
-  const critter = state.critters[0]!;
+  const critter = state.critters[0];
+  assert(critter);
   critter.launch(other.x - 30, other.y + other.height / 2, 1, 0, 'me', state.time);
   for (let i = 1; i <= 20 && critter.flying; i++) { state.time += 16; updateCritters(state, NOW + i * 16, .016); }
   assert(me.rushing); assert.equal(other.stunned, other.width >= me.width * CRITTERS.DAZE_RATIO);

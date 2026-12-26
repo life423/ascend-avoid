@@ -1,3 +1,4 @@
+import { gemFactor } from '../game/roundTwist.js';
 import type { Box } from "../game/movement.js";
 import type { GameState } from "../schema/GameState.js";
 import { arenaClearance, arenaCornerRadius, constrainArenaPoint } from '../game/arenaBoundary.js';
@@ -170,11 +171,12 @@ export function collectGems(state: GameState, player: PlayerSchema, now: number,
         height: player.height + Math.abs(player.y - fromY),
       };
   let collected = 0;
+  const factor = gemFactor(state, state.time);
   const taken: string[] = [];
   const who = player.sessionId;
   const take = (gem: GemSchema, id: string) => {
     if (!gem.touches(path, now, who)) return;
-    collected += gem.value;
+    collected += gem.sprayed ? gem.value : gem.value * factor;
     taken.push(id);
     if (!gem.sprayed) state.fieldGems--;
   };

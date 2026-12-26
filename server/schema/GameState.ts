@@ -41,6 +41,7 @@ import { allWeapons } from '../game/weaponKit.js';
 import { arenaClearance, constrainArenaPoint } from '../game/arenaBoundary.js';
 import { dropRelic, relicReservesHazard, updateRelic } from '../systems/relic.js';
 import { preservesGiantRoutes } from '../game/giantRoutes.js';
+import { roundPace } from '../game/roundTwist.js';
 import { holdForResults, updateRounds } from '../systems/rounds.js';
 
 const { WORLD, GEMS, PLAYER_STATE, PUSH, BOTS, SHIFT, TRAFFIC, BALLS, COMETS, BOMBS, CRITTERS, TURBINE, SURGE } = GAME_CONSTANTS;
@@ -112,6 +113,11 @@ class GameState extends Schema {
   roundPhase = 'playing';
   /** World time (ms) when this round ends, or, during results, when the next one's play begins */
   roundEndsAt = 0;
+  /** The round's featured twist, "" where rounds don't have one (see systems/twists), and when this round's play began (world ms) */
+  roundTwist = '';
+  roundStartedAt = 0;
+  /** Server-only */
+  twistsOn = false;
   /** Server-only: during results, when the round after the pause ends */
   nextRoundEndsAt = 0;
   /** Shared release clock for new/replacement component sets; never an actor-specific cooldown. */
@@ -289,6 +295,7 @@ class GameState extends Schema {
     // Bots wait out the results pause exactly as people do
     if (!holding) updateBots(this, now);
 
+    const pace = roundPace(this.roundTwist);
     // Rim locations and the floor are fixed for the whole movement pass.
     const rims = this.blackHoles.filter(h => this.isFloorAt(h.x, h.y));
     const pickups = this.players.size > 1 ? this.pickupGrid : undefined;
@@ -302,7 +309,7 @@ class GameState extends Schema {
       if (holding) return;
       const fromX = player.x;
       const fromY = player.y;
-      player.updateMovement(this.worldWidth, this.worldHeight, now, deltaTime);
+      player.updateMovement(this.worldWidth, this.worldHeight, now, deltaTime, pace);
       keepApart(this, player);
       if (!player.flying && !player.capturedBy) {
         const routed = slideBlackHoleRims(player, player.tickX - player.width / 2, player.tickY - player.height / 2,
@@ -724,5 +731,7 @@ type("boolean")(GameState.prototype, "roundsOn");
 type("number")(GameState.prototype, "roundNumber");
 type("string")(GameState.prototype, "roundPhase");
 type("number")(GameState.prototype, "roundEndsAt");
+type("string")(GameState.prototype, "roundTwist");
+type("number")(GameState.prototype, "roundStartedAt");
 
 export { GameState };

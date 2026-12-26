@@ -2,14 +2,34 @@ import { PLAYER_STATE, ROUND, SURGE } from '../constants/gameConstants.js';
 import type { GameState } from '../schema/GameState.js';
 import { resetWeaponsForRound } from './weapons.js';
 import { dropRelic, enableRelic } from './relic.js';
+import { applyTwist, twistFor } from './twists.js';
 
 /** One finisher on the results screen. Bots are listed exactly like people, as on the leaderboard. */
 export interface RoundStanding { id: string; name: string; gems: number }
+
+/** A moment worth a mention, whoever won: the most catches, hits or escapes this round */
+export interface RoundAward { kind: 'catches' | 'hits' | 'escapes'; id: string; name: string; count: number }
+
+const AWARDS = [['catches', 'roundCatches'], ['hits', 'roundHits'], ['escapes', 'roundEscapes']] as const;
+
+/** One award of each kind to whoever did it most; nobody gets one for doing nothing. Ties keep join order. */
+export function roundAwards(state: GameState): RoundAward[] {
+  const awards: RoundAward[] = [];
+  for (const [kind, field] of AWARDS) {
+    const best = [...state.players.values()].sort((a, b) => b[field] - a[field] || a.playerIndex - b.playerIndex)[0];
+    if (best && best[field] > 0) awards.push({ kind, id: best.sessionId, name: best.name, count: best[field] });
+  }
+  return awards;
+}
 
 export interface RoundOver {
   round: number;
   /** Everyone in the arena when time ran out, most gems first */
   standings: RoundStanding[];
+  /** Who stood out besides the winner, bots and people alike */
+  awards: RoundAward[];
+  /** The twist of the round about to start, "" when rounds have none */
+  next: string;
   /** When the next round's play begins (world ms), for the "Next round in" countdown */
   nextAt: number;
 }
@@ -27,6 +47,7 @@ export function enableRounds(state: GameState, wallNow: number = Date.now()): vo
   state.roundsOn = true;
   state.roundPhase = 'playing';
   state.roundNumber = 1;
+  state.roundStartedAt = state.time;
   let end = roundSlotEnd(wallNow);
   if (end - wallNow < ROUND.MIN_FIRST_MS) end += ROUND.LENGTH_MS;
   state.roundEndsAt = state.time + (end - wallNow);
@@ -58,11 +79,13 @@ export function endRound(state: GameState, now: number, wallNow: number = now): 
   let end = roundSlotEnd(wallNow + ROUND.RESULTS_MS);
   if (end - wallNow < ROUND.RESULTS_MS + ROUND.MIN_FIRST_MS) end += ROUND.LENGTH_MS;
   state.nextRoundEndsAt = state.time + (end - wallNow);
-  const result: RoundOver = { round: state.roundNumber, standings, nextAt };
+  const next = state.twistsOn ? twistFor(end) : '';
+  const result: RoundOver = { round: state.roundNumber, standings, awards: roundAwards(state), next, nextAt };
   // The pause starts first, so every respawn below is protected until play resumes (see GameState.spawn)
   state.roundPhase = 'results';
   state.roundEndsAt = nextAt;
   resetArena(state, now);
+  if (next) applyTwist(state, next, ROUND.RESULTS_MS);
   state.onEvent?.('roundOver', result as unknown as Record<string, unknown>);
   return result;
 }
@@ -70,9 +93,10 @@ export function endRound(state: GameState, now: number, wallNow: number = now): 
 export function startRound(state: GameState): void {
   state.roundPhase = 'playing';
   state.roundNumber += 1;
+  state.roundStartedAt = state.time;
   state.roundEndsAt = state.nextRoundEndsAt > state.time ? state.nextRoundEndsAt : state.time + ROUND.LENGTH_MS;
   state.nextRoundEndsAt = 0;
-  state.onEvent?.('roundStart', { round: state.roundNumber, endsAt: state.roundEndsAt });
+  state.onEvent?.('roundStart', { round: state.roundNumber, twist: state.roundTwist, endsAt: state.roundEndsAt });
 }
 
 function resetArena(state: GameState, now: number): void {
@@ -115,6 +139,7 @@ function resetArena(state: GameState, now: number): void {
     player.dropLatch();
     player.steer(0, 0);
     player.aimAt(0, 0);
+    player.roundCatches = player.roundHits = player.roundEscapes = 0;
     player.pendingWeaponGems = player.pendingCombatGems = 0;
     player.resetGems(0, worldWidth, worldHeight);
     // Off the board until placed, so old positions don't crowd the new ones; a knocked-out creature comes back now too

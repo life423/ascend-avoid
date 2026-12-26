@@ -2,7 +2,8 @@ import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import type { SyncedGameState } from '../types/synced'
 import { COMPACT, FONT, GOLD, HUD, HUD_FONT, drawCrown, roundedRect } from './style'
 import { visibleName } from '../core/NameSafety'
-import { clockText, resultLines } from '../ui/roundText'
+import { gemFactor } from '../../server/game/roundTwist'
+import { awardLines, clockText, resultLines, twistText } from '../ui/roundText'
 
 export type { RoundResultView } from '../ui/roundText'
 
@@ -46,6 +47,25 @@ export function drawRoundClock(mode: MultiplayerMode, ctx: CanvasRenderingContex
     ctx.textAlign = 'right'
     ctx.fillText(time, x + width - 14 * u, y + height / 2 + 1 * u)
     ctx.restore()
+    // Under the clock: what this round features, and gold while gems count double
+    const twist = twistText(state.roundTwist)
+    if (!twist) return
+    const double = gemFactor(state, mode.worldNow(state, timestamp)) > 1
+    const lines = double && state.roundTwist !== 'gems' ? [twist.name, 'Double gems!'] : [twist.name]
+    ctx.save()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.font = `700 ${(compact ? 12.5 : 15) * u}px ${HUD_FONT}`
+    ctx.lineWidth = 3.5 * u
+    ctx.strokeStyle = 'rgba(5, 12, 24, 0.85)'
+    lines.forEach((line, index) => {
+        const lineY = y + height + (13 + index * 17) * u
+        ctx.strokeText(line, canvas.width / 2, lineY)
+        ctx.fillStyle = index === 1 || state.roundTwist === 'gems' ? GOLD : '#ffffff'
+        ctx.fillText(line, canvas.width / 2, lineY)
+    })
+    ctx.restore()
 }
 
 /** "Round 4 · Go!" for a moment when play resumes */
@@ -53,11 +73,15 @@ export function drawRoundGo(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     const go = mode.roundGo
     if (!go) return
     const age = performance.now() - go.at
-    if (age > 1600) { mode.roundGo = null; return }
+    const twist = twistText(go.twist)
+    const showMs = twist ? 3200 : 1600
+    if (age > showMs) { mode.roundGo = null; return }
+    const title = twist ? `${twist.name}!` : 'Go!'
+    const hint = twist ? twist.hint : `Round ${go.round} · most gems at the buzzer wins`
     const pop = age < 180 ? 1.4 - (age / 180) * 0.4 : 1
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.globalAlpha = age > 1200 ? Math.max(0, 1 - (age - 1200) / 400) : 1
+    ctx.globalAlpha = Math.max(0, Math.min(1, (showMs - age) / 400))
     ctx.translate(canvas.width / 2, canvas.height * 0.32)
     ctx.scale(pop, pop)
     ctx.textAlign = 'center'
@@ -67,14 +91,14 @@ export function drawRoundGo(mode: MultiplayerMode, ctx: CanvasRenderingContext2D
     ctx.font = `700 ${size}px ${HUD_FONT}`
     ctx.lineWidth = Math.max(4, size * 0.14)
     ctx.strokeStyle = 'rgba(5, 12, 24, 0.85)'
-    ctx.strokeText('Go!', 0, 0)
+    ctx.strokeText(title, 0, 0, canvas.width * 0.92)
     ctx.fillStyle = GOLD
-    ctx.fillText('Go!', 0, 0)
+    ctx.fillText(title, 0, 0, canvas.width * 0.92)
     ctx.font = `800 ${Math.round(size * 0.34)}px ${FONT}`
     ctx.lineWidth = Math.max(3, size * 0.08)
-    ctx.strokeText(`Round ${go.round} · most gems at the buzzer wins`, 0, size * 0.78, canvas.width * 0.9)
+    ctx.strokeText(hint, 0, size * 0.78, canvas.width * 0.9)
     ctx.fillStyle = '#ffffff'
-    ctx.fillText(`Round ${go.round} · most gems at the buzzer wins`, 0, size * 0.78, canvas.width * 0.9)
+    ctx.fillText(hint, 0, size * 0.78, canvas.width * 0.9)
     ctx.restore()
 }
 
@@ -83,8 +107,11 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
     if (!state.roundsOn || state.roundPhase !== 'results') return
     const cached = mode.roundResult && mode.roundResult.nextAt === state.roundEndsAt ? mode.roundResult : null
     // Filtered every frame like the leaderboard, so safe names or a newly hidden name apply immediately
-    const result = cached && { ...cached, standings: cached.standings.map(entry => ({ ...entry, name: visibleName(entry.id, entry.name, entry.id === localId) })) }
+    const result = cached && { ...cached, standings: cached.standings.map(entry => ({ ...entry, name: visibleName(entry.id, entry.name, entry.id === localId) })),
+        awards: cached.awards?.map(entry => ({ ...entry, name: visibleName(entry.id, entry.name, entry.id === localId) })) }
     const lines = resultLines(result, localId)
+    const awards = lines.winnerGems ? awardLines(result?.awards, localId) : []
+    const next = twistText(state.roundTwist)
     const seconds = Math.max(1, Math.ceil((state.roundEndsAt - mode.worldNow(state, timestamp)) / 1000))
     const w = canvas.width, h = canvas.height
     const unit = Math.min(w / 360, h / 640, 2.2 * Math.max(1, mode.cssScale))
@@ -95,9 +122,9 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const fit = w * 0.88
-    let y = h * 0.3
+    let y = h * (awards.length ? 0.2 : 0.3)
     // A solid card behind the result, so creatures and names underneath never show through the text
-    const contentHeight = 56 * unit + (lines.winnerGems ? 44 * unit : 0) + 22 * unit + lines.places.length * 26 * unit + (lines.you ? 36 * unit : 0)
+    const contentHeight = 56 * unit + (lines.winnerGems ? 44 * unit : 0) + 22 * unit + lines.places.length * 26 * unit + (lines.you ? 36 * unit : 0) + (awards.length ? 16 * unit + awards.length * 26 * unit : 0)
     const nextY = y + contentHeight + 46 * unit
     const cardWidth = Math.min(w - 24 * unit, 340 * unit)
     roundedRect(ctx, (w - cardWidth) / 2, y - 30 * unit, cardWidth, nextY - y + 70 * unit, 18 * unit)
@@ -144,12 +171,26 @@ export function drawRoundResults(mode: MultiplayerMode, ctx: CanvasRenderingCont
         ctx.font = `700 ${14 * unit}px ${FONT}`
         ctx.fillText(lines.you, w / 2, y, fit)
     }
+    if (awards.length) y += 16 * unit
+    for (const award of awards) {
+        y += 26 * unit
+        const rowWidth = Math.min(fit, 290 * unit), rowX = (w - rowWidth) / 2
+        ctx.font = `700 ${13 * unit}px ${HUD_FONT}`
+        ctx.textAlign = 'left'
+        ctx.fillStyle = '#9df5ff'
+        ctx.fillText(award.title, rowX, y)
+        ctx.font = `700 ${12.5 * unit}px ${FONT}`
+        ctx.textAlign = 'right'
+        ctx.fillStyle = award.you ? HUD.you : '#ffffff'
+        ctx.fillText(award.text, rowX + rowWidth, y, rowWidth - 120 * unit)
+        ctx.textAlign = 'center'
+    }
     y = nextY
     ctx.fillStyle = '#ffffff'
     ctx.font = `800 ${18 * unit}px ${FONT}`
-    ctx.fillText(`Next round in ${seconds}`, w / 2, y, fit)
+    ctx.fillText(next ? `${next.name} in ${seconds}` : `Next round in ${seconds}`, w / 2, y, fit)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'
     ctx.font = `500 ${12.5 * unit}px ${FONT}`
-    ctx.fillText('Everyone starts again from zero', w / 2, y + 26 * unit, fit)
+    ctx.fillText(next ? next.hint : 'Everyone starts again from zero', w / 2, y + 26 * unit, fit)
     ctx.restore()
 }

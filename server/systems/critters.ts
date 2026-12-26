@@ -53,6 +53,18 @@ export function enableCritters(state: GameState): void {
   }
 }
 
+/** More critters for a round that features them, fewer again after. Only free ones are taken away. */
+export function setCritterCount(state: GameState, count: number): void {
+  for (let i = state.critters.length - 1; i >= 0 && state.critters.length > count; i--) {
+    if (!state.critters[i]?.heldBy && !state.critters[i]?.flying) state.critters.splice(i, 1);
+  }
+  while (state.critters.length < count) {
+    const spot = openSpot(state), critter = new CritterSchema(spot.x, spot.y, state.critters.length % 6);
+    critter.turnAt = state.time + Math.random() * CRITTERS.TURN_MS_MAX;
+    state.critters.push(critter);
+  }
+}
+
 /** Pull critters in an inhaler's cone toward its mouth; one that reaches the mouth is held there. */
 export function inhaleCritters(state: GameState, eater: PlayerSchema, mouthX: number, mouthY: number,
   inCone: (x: number, y: number) => number, deltaTime: number): void {

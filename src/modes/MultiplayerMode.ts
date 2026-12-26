@@ -104,6 +104,7 @@ export class MultiplayerMode {
         if (!this.isPractice) window.dispatchEvent(new CustomEvent('ascend:activity', { detail: text }))
     }
     private wasLoaded = false
+    private saidTwist = false
     private wasRushing = false
     /** When you last wriggled while caught, for the escape meter's bounce */
     wriggledAt = 0
@@ -215,7 +216,7 @@ export class MultiplayerMode {
     banner: { title: string; sub: string; at: number } | null = null
     /** The last round's result, for the results pause, and the "Go!" when the next round starts */
     roundResult: RoundResultView | null = null
-    roundGo: { round: number; at: number } | null = null
+    roundGo: { round: number; twist?: string; at: number } | null = null
     private hitShake = { until: 0, strength: 0 }
     private facing = { x: 0, y: -1 }
     /** The steering last sent to the server */
@@ -431,9 +432,9 @@ export class MultiplayerMode {
             this.banner = null
             if (!this.showingPreview) sound.play('surge')
         })
-        eventBus.on('multiplayer:roundStart', (data: { round: number }) => {
+        eventBus.on('multiplayer:roundStart', (data: { round: number; twist?: string }) => {
             if (this.showingPreview) return
-            this.roundGo = { round: data.round, at: performance.now() }
+            this.roundGo = { round: data.round, twist: data.twist, at: performance.now() }
             sound.play('ready')
         })
         eventBus.on('multiplayer:serverUpdating', () => {
@@ -913,6 +914,11 @@ export class MultiplayerMode {
             const roundResults = !this.isPractice && state.roundsOn && state.roundPhase === 'results'
             if (roundResults) drawRoundResults(this, ctx, canvas, state, timestamp, localId)
             else if (me && me.state !== 'alive') drawKnockedOut(this, ctx, canvas)
+            // Joining partway through a round: say what this one is about, once
+            if (!this.saidTwist && hud >= 1 && !this.isPractice && !roundResults && me?.state === 'alive' && !this.game.joinUI?.isOpen) {
+                this.saidTwist = true
+                if (state.roundTwist && !this.roundGo) this.roundGo = { round: state.roundNumber, twist: state.roundTwist, at: performance.now() }
+            }
             if (!this.isPractice && !roundResults) drawRoundGo(this, ctx, canvas)
             ctx.globalAlpha = 1
         }
@@ -1324,7 +1330,8 @@ export class MultiplayerMode {
             if (this.knockedOutAt === null) {
                 this.knockedOutAt = performance.now()
                 // The arena's natural pause: a quiet, once-per-visit pointer to the Android app (Android browsers only)
-                if (!this.isPractice && !this.showingPreview) this.appCard.knockedOut()
+                // (never over a round's results, which put everyone out for an instant)
+                if (!this.isPractice && !this.showingPreview && this.worldState()?.roundPhase !== 'results') this.appCard.knockedOut()
             }
         } else {
             if (this.knockedOutAt !== null) {

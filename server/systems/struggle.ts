@@ -35,6 +35,7 @@ export function wriggle(state: GameState, captive: PlayerSchema, now: number): b
     captor.setGems(captor.gems - spill, state.worldWidth, state.worldHeight);
     sprayGems(state, x, y, spill, now, captor.sessionId);
   }
+  captive.roundEscapes++;
   captive.rush(now, RUSH.ESCAPE_MS);
   captor.stun(now, STRUGGLE.CAPTOR_DAZE_MS);
   state.onEvent?.('breakout', { id: captive.sessionId, name: captive.name, captorId: captor.sessionId, captor: captor.name, gems: spill, x, y, size: captor.width });

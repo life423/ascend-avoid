@@ -1,13 +1,41 @@
 /** What the round clock and results screen say, kept apart from drawing (and the DOM) so it can be tested. */
 import { formatGems } from '../utils/score'
+import { ROUND_TWISTS, type RoundTwist } from '../../server/constants/world'
 
 /** One finisher, with the name already made safe to show on this device */
 export interface RoundFinisher { id: string; name: string; gems: number }
+
+/** A mention for something other than winning */
+export interface RoundAwardView { kind: string; id: string; name: string; count: number }
+
+/** The name and one-line hint of a round's twist, or null when the round has none */
+export function twistText(twist: string | undefined): { name: string; hint: string } | null {
+    return twist && twist in ROUND_TWISTS.TEXT ? ROUND_TWISTS.TEXT[twist as RoundTwist] : null
+}
+
+const AWARD_TEXT: Record<string, [string, string, string]> = {
+    catches: ['Big Mouth', 'catch', 'catches'],
+    hits: ['Sharpshooter', 'hit', 'hits'],
+    escapes: ['Escape Artist', 'escape', 'escapes'],
+}
+
+/** "Sharpshooter" / "Nova · 6 hits" for each award this device knows how to show */
+export function awardLines(awards: RoundAwardView[] | undefined, localId: string | null): { title: string; text: string; you: boolean }[] {
+    return (awards ?? []).flatMap(award => {
+        const text = AWARD_TEXT[award.kind]
+        if (!text || award.count <= 0) return []
+        const you = award.id === localId
+        return [{ title: text[0], text: `${you ? 'You' : award.name} · ${award.count} ${award.count === 1 ? text[1] : text[2]}`, you }]
+    })
+}
 
 /** The last round's result as this device shows it */
 export interface RoundResultView {
     round: number
     standings: RoundFinisher[]
+    awards?: RoundAwardView[]
+    /** The twist of the round about to start */
+    next?: string
     /** World time (ms) when the next round's play begins */
     nextAt: number
 }

@@ -254,3 +254,24 @@ export const ROUND = {
   /** How many finishers the results screen names */
   PODIUM: 3,
 } as const;
+
+/**
+ * Every public round features one thing, in this order, so there is less to learn at once and each
+ * round plays differently. Weapons and the comet relic appear only in their own rounds.
+ */
+export const ROUND_TWISTS = {
+  ORDER: ['critters', 'weapons', 'gems', 'comet', 'zoom'],
+  TEXT: {
+    critters: { name: 'Critter Party', hint: 'Inhale a critter, spit it at a giant' },
+    weapons: { name: 'Weapon Workshop', hint: 'Collect 3 matching parts to build a weapon' },
+    gems: { name: 'Gem Rush', hint: 'Every gem on the ground counts double' },
+    comet: { name: 'Comet Hunt', hint: 'Tow the relic to the middle, then drop a comet' },
+    zoom: { name: 'Zoomies', hint: 'Everybody moves faster' },
+  },
+  CRITTERS: 40, // critters in the arena during a Critter Party (otherwise CRITTERS.COUNT)
+  ZOOM_SPEED: 1.25,
+  /** Gems lying in the field count double at the start of every round, for a quick start, and in the last stretch, so nothing is settled early */
+  FAST_START_MS: 40_000,
+  FINAL_MS: 60_000,
+} as const;
+export type RoundTwist = typeof ROUND_TWISTS.ORDER[number];

@@ -117,6 +117,8 @@ export interface SyncedGameState {
     roundNumber: number
     roundPhase: string
     roundEndsAt: number
+    roundTwist: string
+    roundStartedAt: number
 }
 
 /** GemSchema, as synced to the browser */

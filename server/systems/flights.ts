@@ -123,7 +123,8 @@ function impact(state: GameState, flier: PlayerSchema, target: PlayerSchema, spe
     x: hitX, y: hitY, size: hitSize, gems: spill, out,
     kind: deliberate ? 'cannon' : 'turbine', angle: Math.atan2(uy, ux) + Math.PI,
   });
-  if (deliberate && (out || spill > 0)) state.players.get(launcher)?.rush(now, RUSH.HIT_MS);
+  const shooter = deliberate && (out || spill > 0) ? state.players.get(launcher) : undefined;
+  if (shooter) { shooter.rush(now, RUSH.HIT_MS); shooter.roundHits++; }
   state.credit(target, "cannon", now, launcher, { gems: spill, earned, projectileId: flier.sessionId, out });
   spendMissileMass(state, flier, now, target);
   if (!out && !target.spawnProtected && now >= target.stunImmuneUntil) target.stun(now, CANNON.IMPACT_STUN_MS, deliberate);

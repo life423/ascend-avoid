@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clockText, ordinal, resultLines } from '../src/ui/roundText';
+import { awardLines, clockText, ordinal, resultLines, twistText } from '../src/ui/roundText';
 
 assert.equal(clockText(245_000), '4:05');
 assert.equal(clockText(9_200), '0:10', 'whole seconds round up, so 0:00 shows only at the buzzer');
@@ -30,4 +30,7 @@ const standings = [
 assert.equal(resultLines({ round: 3, nextAt: 1, standings }, 'b').places[0].name, 'You');
 assert.equal(resultLines({ round: 2, nextAt: 1, standings: [{ id: 'x', name: 'X', gems: 0 }] }, 'x').winner, 'No winner this time');
 assert.equal(resultLines(null, 'x').heading, 'New round', 'joining during the pause still explains what is happening');
+assert.deepEqual(awardLines([{ kind: 'hits', id: 'b', name: 'Pip', count: 6 }, { kind: 'escapes', id: 'me', name: 'Andy', count: 1 }, { kind: 'later', id: 'b', name: 'Pip', count: 2 }], 'me'),
+  [{ title: 'Sharpshooter', text: 'Pip · 6 hits', you: false }, { title: 'Escape Artist', text: 'You · 1 escape', you: true }], 'an award this version does not know is left out');
+assert.equal(twistText('zoom')?.name, 'Zoomies'); assert.equal(twistText(''), null); assert.equal(twistText('later'), null);
 console.log('round results: ok');

@@ -240,16 +240,19 @@ export class MultiplayerManager {
         onMessage('blast', (data) => this.eventBus.emit('multiplayer:blast', data));
         onMessage('exhale', (data) => this.eventBus.emit('multiplayer:exhale', data));
         onMessage('wallSlip', (data) => this.eventBus.emit('multiplayer:wallSlip', data));
-        onMessage('roundOver', (data: { round?: unknown; nextAt?: unknown; standings?: { id?: unknown; name?: unknown; gems?: unknown }[] }) => this.eventBus.emit('multiplayer:roundOver', {
+        onMessage('roundOver', (data: { round?: unknown; nextAt?: unknown; standings?: { id?: unknown; name?: unknown; gems?: unknown }[]; awards?: { kind?: unknown; id?: unknown; name?: unknown; count?: unknown }[]; next?: unknown }) => this.eventBus.emit('multiplayer:roundOver', {
             round: Number(data?.round) || 0,
             nextAt: Number(data?.nextAt) || 0,
+            next: String(data?.next ?? ''),
+            awards: (Array.isArray(data?.awards) ? data.awards : []).map(award => ({ kind: String(award?.kind ?? ''), id: String(award?.id ?? ''),
+                name: String(award?.name ?? 'Someone'), count: Math.max(0, Number(award?.count) || 0) })),
             standings: (Array.isArray(data?.standings) ? data.standings : []).map(entry => {
                 const id = String(entry?.id ?? '')
                 // Names stay raw here: the results card filters them every frame, so a later visibility change applies at once
                 return { id, name: String(entry?.name ?? 'Someone'), gems: Math.max(0, Number(entry?.gems) || 0) }
             }),
         }));
-        onMessage('roundStart', (data: { round?: unknown }) => this.eventBus.emit('multiplayer:roundStart', { round: Number(data?.round) || 0 }));
+        onMessage('roundStart', (data: { round?: unknown; twist?: unknown }) => this.eventBus.emit('multiplayer:roundStart', { round: Number(data?.round) || 0, twist: String(data?.twist ?? '') }));
         // A deploy is replacing the server; the disconnect that follows is not the player's fault.
         onMessage('serverUpdating', () => {
             // The arena is closing for good, so there is no creature to take back: join the new server directly.

@@ -1,3 +1,4 @@
+import { enableTwists } from "../systems/twists.js";
 import { wriggle } from "../systems/struggle.js";
 import { syncInjuryState } from '../systems/inhale.js';
 import { Room, Client } from "colyseus";
@@ -376,7 +377,11 @@ export class GameRoom extends Room<GameState> {
     }
     if (!testRoom || options.testRelic === true) enableRelic(this.state);
     // Rounds on the clock in every public arena; a test world asks for them (testRounds: true)
-    if (!testRoom || options.testRounds === true) enableRounds(this.state);
+    if (!testRoom || options.testRounds === true) {
+      enableRounds(this.state);
+      // Each public round features one thing; a test world can ask for that too
+      if (!testRoom || options.testTwists === true) enableTwists(this.state, Date.now() + this.state.roundEndsAt - this.state.time);
+    }
   }
   protected stepArena(deltaMs: number): void { this.state.update(deltaMs / 1000); }
   protected observeEvent(_type: string, _data: Record<string, unknown>): void {}

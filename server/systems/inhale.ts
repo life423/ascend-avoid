@@ -194,6 +194,7 @@ export function updateInhales(state: GameState, now: number, deltaTime: number) 
       eater.gulpEndsAt = state.time + caught.captureHoldMs;
       eater.captureNeedsRelease = true;
       caught.capturedBy = eater.sessionId;
+      eater.roundCatches++;
       caught.struggle = 0; caught.struggledAt = now;
       caught.weaponInjury.clear();
       state.clearTheftFor(caught.sessionId); state.clearTheftFor(eater.sessionId);
