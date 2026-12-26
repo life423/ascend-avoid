@@ -1,7 +1,8 @@
 import type { MultiplayerMode } from '../modes/MultiplayerMode'
 import { GEMS, TURBINE } from '../../server/constants/gameConstants'
 import { exhaustAngle } from '../../server/game/turbine'
-import { drawExhaustWind, drawGem, drawIntakeWind, drawTurbineBody, drawTurbineWarning } from './world'
+import { drawExhaustWind, drawGem, drawIntakeWind, drawTurbineWarning } from './world'
+import { drawTurbineBody } from './turbineArt'
 import type { SyncedGameState, SyncedTurbine, SyncedTurbineFlight } from '../types/synced'
 import { inView } from './shared'
 

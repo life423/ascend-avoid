@@ -8,6 +8,7 @@ const bundle = buildSync({
       export { drawGem } from './src/render/world';
       export { drawFloor } from './src/render/floor';
       export { SPECIES } from './src/render/species';
+      export { drawTurbineBody } from './src/render/turbineArt';
       export { drawPartArt, drawPartBubble, drawWeaponBody, drawWeaponPlate } from './src/render/weaponArt';
     `,
     resolveDir: process.cwd(),
@@ -89,10 +90,10 @@ test('the ready-sized planet floor matches the resampled one without seams', asy
   }
 });
 
-test('weapon art is baked once per size and never clipped by its sprite', async ({ page }) => {
+test('weapon and turbine art is baked once per size and never clipped by its sprite', async ({ page }) => {
   await page.addScriptTag({ content: bundle });
   const result = await page.evaluate(() => {
-    const { drawPartArt, drawPartBubble, drawWeaponBody, drawWeaponPlate } = window.art;
+    const { drawPartArt, drawPartBubble, drawTurbineBody, drawWeaponBody, drawWeaponPlate } = window.art;
     const ctx = document.createElement('canvas').getContext('2d');
     const sources = new Set(), clipped = [];
     let name = '', draws = 0;
@@ -115,6 +116,7 @@ test('weapon art is baked once per size and never clipped by its sprite', async 
       for (const body of ['pinwheel-face', 'pulsar', 'pulsar-claw', 'sentinel', 'ricochet', 'ion', 'comet']) { name = body; drawWeaponBody(ctx, body); }
       for (const slot of [0, 1, 2]) { name = `bubble ${slot}`; drawPartBubble(ctx, slot); }
       name = 'plate'; drawWeaponPlate(ctx);
+      for (const power of [1, .3]) { name = `turbine at power ${power}`; drawTurbineBody(ctx, 0, 0, 1, 4, power, 500); }
     };
     ctx.scale(2, 2);
     all();
@@ -124,6 +126,6 @@ test('weapon art is baked once per size and never clipped by its sprite', async 
     return { baked, first, reused: sources.size === baked, clipped };
   });
   expect(result.clipped).toEqual([]);
-  expect(result.baked).toBe(result.first);
+  expect(result.baked).toBe(result.first - 2); // both turbine poses share one horn and one fan
   expect(result.reused).toBe(true);
 });

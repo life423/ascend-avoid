@@ -100,61 +100,6 @@ export function drawExhaustWind(ctx: CanvasRenderingContext2D, x: number, y: num
     ctx.restore()
 }
 
-/** The machine: a fixed intake funnel, a nozzle that turns with the exhaust, and a fan that spins (slowing as it powers down) */
-export function drawTurbineBody(ctx: CanvasRenderingContext2D, x: number, y: number, intake: number, exhaust: number, power: number, timestamp: number): void {
-    const r = TURBINE.BODY_RADIUS
-    const halfOpening = TURBINE.OPENING_WIDTH / 2
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.save()
-    ctx.rotate(exhaust)
-    ctx.fillStyle = '#3a4a5c'
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
-    ctx.lineWidth = 2
-    ctx.fillRect(r * 0.55, -halfOpening, r * 0.72, halfOpening * 2)
-    ctx.strokeRect(r * 0.55, -halfOpening, r * 0.72, halfOpening * 2)
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + 0.45 * power})`
-    ctx.fillRect(r * 1.22, -halfOpening, 5, halfOpening * 2)
-    ctx.restore()
-    ctx.save()
-    ctx.rotate(intake)
-    ctx.fillStyle = '#2b3846'
-    ctx.strokeStyle = 'rgba(160, 220, 255, 0.85)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(r * 0.6, -halfOpening)
-    ctx.lineTo(r * 1.15, -r * 0.8)
-    ctx.lineTo(r * 1.15, r * 0.8)
-    ctx.lineTo(r * 0.6, halfOpening)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-    ctx.restore()
-    const body = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r)
-    body.addColorStop(0, '#5a6f84')
-    body.addColorStop(1, '#1e2833')
-    ctx.fillStyle = body
-    ctx.beginPath()
-    ctx.arc(0, 0, r, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(79, 209, 197, 0.85)'
-    ctx.lineWidth = 3
-    ctx.stroke()
-    ctx.rotate((timestamp / 90) * power)
-    ctx.fillStyle = 'rgba(200, 225, 240, 0.85)'
-    for (let i = 0; i < 5; i++) {
-        ctx.rotate((Math.PI * 2) / 5)
-        ctx.beginPath()
-        ctx.ellipse(r * 0.38, 0, r * 0.36, r * 0.12, 0.5, 0, Math.PI * 2)
-        ctx.fill()
-    }
-    ctx.fillStyle = '#1e2833'
-    ctx.beginPath()
-    ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-}
-
 /** A puff of air where a turbine just fired a gem (k: 0 to 1 over the puff) */
 export function drawLaunchPuff(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, k: number): void {
     ctx.save()
