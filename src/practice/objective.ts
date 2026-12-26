@@ -14,6 +14,18 @@ function chevron(ctx: CanvasRenderingContext2D, x: number, y: number, angle: num
   ctx.strokeStyle = color; ctx.lineWidth = size * .5; ctx.stroke(); ctx.restore();
 }
 
+/** Clip ray (ox, oy) + t * (dx, dy) for t in [from, to] to the visible world bounds. */
+function clipRay(ox: number, oy: number, dx: number, dy: number, from: number, to: number, minX: number, maxX: number, minY: number, maxY: number): [number, number] | null {
+  let lo = from, hi = to;
+  for (const [o, d, min, max] of [[ox, dx, minX, maxX], [oy, dy, minY, maxY]] as const) {
+    if (Math.abs(d) < 1e-6) { if (o < min || o > max) return null; continue; }
+    const t1 = (min - o) / d, t2 = (max - o) / d;
+    lo = Math.max(lo, Math.min(t1, t2));
+    hi = Math.min(hi, Math.max(t1, t2));
+  }
+  return hi > lo ? [lo, hi] : null;
+}
+
 /** A row of chevrons marching the way the learner should go. */
 function trail(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, from: number, to: number, px: number, color: string, march: number): void {
   const gap = 24 * px, count = Math.min(5, Math.floor((to - from) / gap));
@@ -62,8 +74,31 @@ export function drawPracticeObjective(ctx: CanvasRenderingContext2D, state: Sync
     if (chased) trail(ctx, mx, my, 0, start, start + 100 * px, px, SAFE, march);
     else if (kind === 'relay') {
       // The ring starts off screen, so point the way from the relic itself in marks too big to miss.
-      const { x: rx, y: ry } = state.relic, from = RELIC.RADIUS + 26 * px;
-      trail(ctx, rx, ry, Math.atan2(y - ry, x - rx), from, Math.hypot(x - rx, y - ry) - radius, px * 1.6, GOLD, march);
+      const { x: rx, y: ry } = state.relic, relicAngle = Math.atan2(y - ry, x - rx);
+      if (ctx.canvas.clientWidth > 0 && ctx.canvas.clientWidth <= 560) {
+        // On narrow phones keep directional marks on screen near both the giant and the relic.
+        const pad = 22 * px, halfW = ctx.canvas.width / view.scale / 2 - pad, halfH = ctx.canvas.height / view.scale / 2 - pad;
+        const minX = view.x - halfW, maxX = view.x + halfW, minY = view.y - halfH, maxY = view.y + halfH;
+        const markPx = px * 1.15, gap = 24 * markPx;
+        const onScreenTrail = (ox: number, oy: number, dir: number, from: number, to: number) => {
+          if (to <= 0) return;
+          const seg = clipRay(ox, oy, Math.cos(dir), Math.sin(dir), 0, to, minX, maxX, minY, maxY);
+          if (!seg) return;
+          let lo = Math.max(seg[0], from);
+          if (seg[1] - lo < gap) lo = Math.max(seg[0], seg[1] - gap * 2);
+          if (seg[1] - lo >= gap) trail(ctx, ox, oy, dir, lo, Math.min(seg[1], lo + gap * 4), markPx, GOLD, march);
+          else if (seg[1] - seg[0] > 4 * px) {
+            const at = (seg[0] + seg[1]) / 2;
+            chevron(ctx, ox + Math.cos(dir) * at, oy + Math.sin(dir) * at, dir, 6 * markPx, GOLD);
+          }
+        };
+        const giantDist = Math.hypot(x - mx, y - my), pastRing = giantDist <= me.width / 2 + radius;
+        onScreenTrail(mx, my, pastRing ? relicAngle : angle, me.width / 2 + 14 * px, pastRing ? me.width / 2 + 14 * px + gap * 3 : giantDist - radius);
+        onScreenTrail(rx, ry, relicAngle, RELIC.RADIUS + 14 * px, Math.hypot(x - rx, y - ry));
+      } else {
+        const from = RELIC.RADIUS + 26 * px;
+        trail(ctx, rx, ry, relicAngle, from, Math.hypot(x - rx, y - ry) - radius, px * 1.6, GOLD, march);
+      }
     } else if (goal.stage === 'grow' || goal.stage === 'collect' || goal.stage === 'finish' && goal.cue !== 'close') trail(ctx, mx, my, angle, start, reach, px, GOLD, march);
     else if (me.mouth) {
       // The same promise as the cannon's guide: this is where it flies if you let go now.

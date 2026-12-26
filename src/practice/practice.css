@@ -106,6 +106,8 @@ body.practice-mode .app-header,body.practice-mode .bar-tab,body.practice-mode .h
 .practice-ui[data-touch="true"] .practice-actions { position:fixed; bottom:auto; transform:none; width:max-content; box-sizing:border-box; justify-content:center; gap:4px 8px; margin:0; padding:6px 10px; border:1.5px solid var(--practice-rim); border-radius:20px; background:var(--practice-bg); }
 .practice-ui[data-touch="true"] .practice-actions button { white-space:nowrap; flex-shrink:0; }
 .practice-ui[data-touch="true"] .practice-actions[data-scroll="true"] { flex-wrap:nowrap; overflow:auto; justify-content:flex-start; }
+.practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] > .practice-actions { position:static; width:auto; max-width:none; margin-top:6px; padding:0; border:0; border-radius:0; background:transparent; justify-content:flex-start; }
+.practice-ui[data-touch="true"] .practice-panel[data-dock-actions="true"] .practice-primary { flex:1 0 100%; }
 
 /* Keep the shooting controls on one row on short, narrow phones. */
 @media (max-width: 355px) {
