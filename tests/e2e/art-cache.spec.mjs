@@ -8,6 +8,7 @@ const bundle = buildSync({
       export { drawGem } from './src/render/world';
       export { drawFloor } from './src/render/floor';
       export { SPECIES } from './src/render/species';
+      export { drawPartArt, drawPartBubble, drawWeaponBody, drawWeaponPlate } from './src/render/weaponArt';
     `,
     resolveDir: process.cwd(),
   },
@@ -86,4 +87,43 @@ test('the ready-sized planet floor matches the resampled one without seams', asy
     expect(result.gaps).toBe(0);
     expect(result.average).toBeLessThan(2);
   }
+});
+
+test('weapon art is baked once per size and never clipped by its sprite', async ({ page }) => {
+  await page.addScriptTag({ content: bundle });
+  const result = await page.evaluate(() => {
+    const { drawPartArt, drawPartBubble, drawWeaponBody, drawWeaponPlate } = window.art;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const sources = new Set(), clipped = [];
+    let name = '', draws = 0;
+    ctx.drawImage = (image) => {
+      draws++;
+      if (sources.has(image)) return;
+      sources.add(image);
+      const { width, height } = image, data = image.getContext('2d').getImageData(0, 0, width, height).data;
+      let edge = 0, painted = 0;
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const alpha = data[(y * width + x) * 4 + 3];
+        if (alpha > 8) painted++;
+        if (alpha > 8 && (!x || !y || x === width - 1 || y === height - 1)) edge++;
+      }
+      if (edge || !painted) clipped.push(name);
+    };
+    const all = () => {
+      for (const kind of ['pinwheel', 'pulsar', 'sentinel', 'ricochet', 'ion', 'comet'])
+        for (const slot of [0, 1, 2]) { name = `${kind} part ${slot}`; drawPartArt(ctx, kind, slot); }
+      for (const body of ['pinwheel-face', 'pulsar', 'pulsar-claw', 'sentinel', 'ricochet', 'ion', 'comet']) { name = body; drawWeaponBody(ctx, body); }
+      for (const slot of [0, 1, 2]) { name = `bubble ${slot}`; drawPartBubble(ctx, slot); }
+      name = 'plate'; drawWeaponPlate(ctx);
+    };
+    ctx.scale(2, 2);
+    all();
+    const baked = sources.size, first = draws;
+    ctx.rotate(1);
+    all();
+    return { baked, first, reused: sources.size === baked, clipped };
+  });
+  expect(result.clipped).toEqual([]);
+  expect(result.baked).toBe(result.first);
+  expect(result.reused).toBe(true);
 });
