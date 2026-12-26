@@ -188,7 +188,7 @@ export class PracticeController {
     const side = giant && giant.x + giant.width / 2 < x ? 1 : -1;
     critter.place(x + side * (p.width / 2 + CRITTER_LESSON.critterGap), p.y + p.height / 2);
     this.critterRest = { x: critter.x, y: critter.y };
-    this.objective('critter', '', critter.x, critter.y);
+    this.objective('critter', '', critter.x, critter.y, this.targetId);
   }
   private giant(p: PlayerSchema): void {
     const giant = this.npc('giant', CRITTER_LESSON.giantGems, p.x + p.width / 2 + this.openSide(p) * CRITTER_LESSON.giantX, p.y + p.height / 2);
@@ -521,7 +521,7 @@ export class PracticeController {
       let nearest = Infinity;
       for (const gem of this.state.gems.values()) {
         const d = Math.hypot(gem.x - p.x - p.width / 2, gem.y - p.y - p.height / 2);
-        if (d < nearest) { nearest = d; this.objective('gem', '', gem.x, gem.y); }
+        if (d < nearest) { nearest = d; this.objective('gem', '', gem.x, gem.y, this.targetId); }
       }
     } else if (stage === 'bonk') {
       const critter = this.state.critters[0];
@@ -536,7 +536,7 @@ export class PracticeController {
         if (this.view.cue === 'loaded') { this.view.feedback = 'Missed! Catch it and try again.'; this.offerCritter(critter, p); }
         this.view.cue = '';
         if (!p.inhaling) critter.place(this.critterRest.x, this.critterRest.y);
-        this.objective('critter', '', critter.x, critter.y);
+        this.objective('critter', '', critter.x, critter.y, this.targetId);
       }
     } else if (stage === 'capture') {
       if (!ammo || ammo.state !== 'alive') this.fail(now, 'Nibble got away. Here comes another.');

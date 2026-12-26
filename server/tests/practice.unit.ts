@@ -245,7 +245,9 @@ for (const lesson of PRACTICE_LESSONS) {
   assert.deepEqual({ x: critter.x, y: critter.y }, rest, 'the critter waits while the learner reads');
   play(() => s.practice.cue === 'loaded'); assert.equal(p.mouth, 'critter');
   const attempt = s.practice.attempt; p.stopInhale(now());
-  s.spit(p, 0, 1, now()); until(() => s.practice.cue === '' && !s.critters[0]?.flying);
+  // The learner ends up on any side of the giant after gathering scattered gems, so miss by firing away from it.
+  s.spit(p, p.x + p.width / 2 - giant.x - giant.width / 2, p.y + p.height / 2 - giant.y - giant.height / 2, now());
+  until(() => s.practice.cue === '' && !s.critters[0]?.flying);
   assert.equal(s.practice.attempt, attempt, 'a miss is simply caught again'); assert(s.practice.feedback.includes('Missed'));
   play(() => s.practice.stage === 'capture');
   assert.equal(events.filter(e => e.type === 'critterHit').length, 2);
