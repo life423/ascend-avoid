@@ -396,6 +396,20 @@ export class MultiplayerMode {
             if (data.id === localId) this.banner = { title: 'Critter hit!', sub: loose ? `${loose} ${loose === 1 ? 'GEM' : 'GEMS'} TO GRAB` : 'NO GEMS DROPPED', at: performance.now(), onPhones: true, high: true }
             else if (data.targetId === localId && gems) this.addNotice(`A critter knocked ${gems} of your gems loose!`)
         })
+        eventBus.on('multiplayer:critterCaught', (data: { id?: string; byId?: string; x?: number; y?: number }) => {
+            const localId = this.multiplayerManager?.localSessionId, x = Number(data?.x), y = Number(data?.y)
+            if (!localId || this.showingPreview || !Number.isFinite(x) || !Number.isFinite(y)) return
+            this.impacts.push({ x, y, size: 40, at: performance.now() })
+            if (this.impacts.length > 12) this.impacts.shift()
+            if (data.id === localId) {
+                this.taughtCritter = true
+                this.preyHint.noteAction(performance.now())
+                this.banner = { title: 'Caught their shot!', sub: this.controls?.touchDevice ? 'TAP TO SPIT IT BACK' : 'PRESS SPACE TO SPIT IT BACK', at: performance.now(), onPhones: true, high: true }
+                sound.play('parry')
+                buzz([20, 30, 40])
+                this.addShake(5)
+            } else if (data.byId === localId) this.addNotice(`${this.multiplayerManager?.getState()?.players.get(data.id ?? '')?.name || 'Someone'} caught your shot!`)
+        })
         eventBus.on('multiplayer:launch', (data: { byId?: string; id?: string; x?: number; y?: number }) => {
             noteIncomingLaunch(this, data)
             const id = this.multiplayerManager?.localSessionId

@@ -113,6 +113,26 @@ for (const isBot of [false, true]) for (const [degrees, opening, hits] of [[50, 
   assert.equal(hit, hits, `${degrees} degrees off, ${opening ? 'opening' : 'later'} shot`);
 }
 
+// Inhale while facing a shot and you catch it, bots and people alike; from the side, not inhaling, or with a full mouth it's a hit
+for (const isBot of [false, true]) for (const [facing, inhaling, full, caught] of [[0, true, false, true], [50, true, false, true], [90, true, false, false], [0, false, false, false], [0, true, true, false]] as const) {
+  const s = arena(); s.critters.clear();
+  const p = s.addPlayer('p', 'P', NOW), q = s.addPlayer('q', 'Q', NOW); q.isBot = isBot;
+  p.placeAt(1800, 1500); q.placeAt(1500, 1500); q.dropProtection();
+  if (!full) { q.mouth = ''; for (let i = s.critters.length - 1; i >= 0; i--) if (s.critters[i]?.heldBy === 'q') s.critters.splice(i, 1); }
+  q.facing = facing * Math.PI / 180;
+  if (inhaling) q.startInhale(NOW);
+  const events: string[] = [];
+  s.onEvent = (name: string, data: Record<string, unknown>) => { if (name === 'critterHit' || name === 'critterCaught') events.push(`${name} ${data.id}`); };
+  s.spit(p, -1, 0, NOW);
+  for (let i = 0; i < 26; i++) updateCritters(s, NOW, 1 / 30);
+  assert.deepEqual(events, [caught ? 'critterCaught q' : 'critterHit p'], `${facing} degrees off, ${inhaling ? '' : 'not '}inhaling, ${full ? 'full' : 'empty'}`);
+  if (!caught) continue;
+  assert.equal(q.mouth, 'critter'); assert.equal(q.inhaling, false);
+  s.spit(q, 1, 0, NOW);
+  for (let i = 0; i < 26; i++) updateCritters(s, NOW, 1 / 30);
+  assert.equal(events[1], 'critterHit q', 'and it goes back');
+}
+
 // The public arena is smaller, and everything in it, bots included, stays inside
 {
   const size = WORLD.PUBLIC_SIZE, s = new GameState(undefined, size); enableCritters(s);

@@ -154,6 +154,21 @@ export function spitCritter(state: GameState, player: PlayerSchema, dx: number, 
   return true;
 }
 
+/** Facing a spat critter with an open, empty mouth: it goes in, and it's yours to spit back. The same for bots and people. */
+function catchShot(state: GameState, critter: CritterSchema, target: PlayerSchema, now: number): boolean {
+  if (!state.loadedLandings || !target.inhaling || target.mouth || target.gulping || target.stunned || target.breathingBlocked) return false;
+  // Where it came from, not where it touches: a shot bending round your side is still a shot from the front
+  const toward = Math.atan2(-critter.vy, -critter.vx) - target.facing;
+  if (Math.cos(toward) < Math.cos(CRITTERS.CATCH_ARC * Math.PI / 180)) return false;
+  const by = critter.thrownBy, x = Math.round(critter.x), y = Math.round(critter.y);
+  critter.land(state.time);
+  critter.hold(target.sessionId);
+  target.mouth = "critter";
+  target.stopInhale(now);
+  state.onEvent?.("critterCaught", { id: target.sessionId, byId: by, x, y });
+  return true;
+}
+
 /** A spat critter reached someone: gems knocked loose (never a knockout), then it scampers off. */
 function hit(state: GameState, critter: CritterSchema, target: PlayerSchema, now: number): void {
   const by = critter.thrownBy;
@@ -237,7 +252,7 @@ export function updateCritters(state: GameState, now: number, deltaTime: number)
         const along = sweepAlong(fromX, fromY, critter.x, critter.y, player.x + player.width / 2, player.y + player.height / 2, player.width / 2 + critter.radius);
         if (along < firstAlong) { firstAlong = along; target = player; }
       }
-      if (target) hit(state, critter, target, now);
+      if (target) { if (!catchShot(state, critter, target, now)) hit(state, critter, target, now); }
       else if (state.time >= critter.flightEndsAt || before.x !== critter.x || before.y !== critter.y) critter.land(state.time);
       continue;
     }
