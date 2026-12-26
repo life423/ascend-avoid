@@ -1,12 +1,15 @@
 import { test, expect } from '@playwright/test';
 import { enterGame } from './helpers/enter-game.mjs';
 
+// The panels' colour, HUD.glass in src/render/style.ts
+const GLASS = 'rgba(20, 12, 40, 0.82)';
+
 test.skip(process.env.E2E_TEST_HOOKS !== '1', 'isolated local render checks');
 
 test('giant face overlap softens HUD glass, keeps glyphs opaque and leaves readable crown-clear pickups', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
+  await page.addInitScript(glass => {
     localStorage.setItem('ascend.guideSeen', 'true');
     localStorage.setItem('ascend.mouseFollow', 'off');
     const proto = CanvasRenderingContext2D.prototype, begin = proto.beginPath, round = proto.roundRect, rect = proto.rect, fill = proto.fill, text = proto.fillText;
@@ -21,7 +24,7 @@ test('giant face overlap softens HUD glass, keeps glyphs opaque and leaves reada
     };
     proto.fill = function(...args) {
       const rect = paths.get(this), pixel = this.canvas.width / this.canvas.getBoundingClientRect().width;
-      if (rect && this.getTransform().a === 1 && this.fillStyle === 'rgba(6, 16, 30, 0.8)' && rect.x < 30 * pixel) {
+      if (rect && this.getTransform().a === 1 && this.fillStyle === glass && rect.x < 30 * pixel) {
         window.hudReadability.panels[rect.y < 45 * pixel ? 'score' : 'leaderboard'] = { ...rect, alpha: this.globalAlpha, at: performance.now() };
       }
       return fill.apply(this, args);
@@ -38,7 +41,7 @@ test('giant face overlap softens HUD glass, keeps glyphs opaque and leaves reada
       }
       return text.call(this, value, x, y, ...args);
     };
-  });
+  }, GLASS);
   await page.route('**/matchmake/joinOrCreate/game_room', route => route.continue({
     url: route.request().url().replace('/joinOrCreate/', '/create/'),
     postData: JSON.stringify({ ...route.request().postDataJSON(), name: 'HUD reviewer', testBots: 0, testFieldGems: 0, testCalm: true }),
@@ -58,6 +61,7 @@ test('giant face overlap softens HUD glass, keeps glyphs opaque and leaves reada
     await page.keyboard.down('ArrowLeft'); await page.keyboard.down('ArrowUp');
     await page.waitForTimeout(650);
     await page.keyboard.up('ArrowLeft'); await page.keyboard.up('ArrowUp');
+    expect(await page.evaluate(() => Object.keys(window.hudReadability.panels).sort()), 'both panels found by colour').toEqual(['leaderboard', 'score']);
     await expect.poll(() => page.evaluate(() => {
       const p = window.hudReadability.panels;
       return p.score?.alpha < .3 && p.leaderboard?.alpha < .3;
