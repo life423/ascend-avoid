@@ -15,6 +15,7 @@ import { drawBlackHoles } from './blackHoles'
 import { drawTurbines, drawTurbineFlights } from './turbines'
 import { drawFloor, drawShiftFloor, drawJackpot } from './floor'
 import { captorOf, drawPlayer, drawShotGuide } from './players'
+import { paintOrder } from './hudReadability'
 import { drawObstacle } from './obstacles'
 import { drawPickups } from './pickups'
 import type { SyncedGameState, SyncedObstacle, SyncedPlayer } from '../types/synced'
@@ -101,11 +102,11 @@ export function drawArena(mode: MultiplayerMode, ctx: CanvasRenderingContext2D, 
         drawShotGuide(mode, ctx, me, view.scale)
     }
     const present = new Set<string>()
-    state.players.forEach((player: SyncedPlayer, sessionId: string) => {
+    for (const [sessionId, player] of paintOrder(state.players, localId)) {
         present.add(sessionId)
-        if (captorOf(state, player, sessionId)) return // held in a mouth: its captor draws it there (see drawPlayer)
+        if (captorOf(state, player, sessionId)) continue // held in a mouth: its captor draws it there (see drawPlayer)
         drawPlayer(mode, ctx, player, sessionId, sessionId === localId, sessionId === leaderId, timestamp)
-    })
+    }
     // Display only: mark creatures wide enough to catch you (the server's own canCatch rule).
     drawPredatorRings(mode, ctx, state, me, localId, view.scale, timestamp, REDUCED_MOTION.matches)
     if (!mode.isPractice || state.practice?.lesson === 'asteroid') drawRelicComet(mode, ctx, state, timestamp)

@@ -7,7 +7,7 @@ const ARROW_TIP = 'A red arrow beside you means a shot is coming. Dodge sideways
 const AIRFLOW_TIP = 'Swim sideways out of an inhaling creature’s airflow.'
 
 export function knockoutText(cause: KnockoutCause | null, credited: boolean): KnockoutText {
-  if (!credited || !cause) return { title: 'Hit!' }
+  if (!credited || !cause) return { title: 'Knocked out' }
   const by = cause.by
   switch (cause.how) {
     case 'cannonImpact': {
@@ -21,7 +21,7 @@ export function knockoutText(cause: KnockoutCause | null, credited: boolean): Kn
     case 'pulsar': return { title: `Blasted by ${by}`, tip: ARROW_TIP }
     case 'mouth': return { title: `Finished by ${by}`, tip: AIRFLOW_TIP }
     case 'drain': return { title: `Drained by ${by}`, tip: AIRFLOW_TIP }
-    case 'burnup': return { title: 'Burned up in flight' }
+    case 'burnup': return { title: `Caught and fired by ${by}`, detail: 'You burned up in flight', tip: RING_TIP }
     case 'turbine': return { title: `Fed to a turbine by ${by}` }
     case 'bomb': return { title: `Blown up by ${by}` }
     case 'edge': return { title: `Shoved off by ${by}` }

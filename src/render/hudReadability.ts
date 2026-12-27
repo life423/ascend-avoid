@@ -40,3 +40,10 @@ export class HudBackingFade {
         return this.alpha
     }
 }
+
+/** Biggest creatures go down first and you go on top, so a giant never hides anyone smaller, least of all you. */
+export function paintOrder<T extends { width: number }>(players: { forEach(each: (player: T, id: string) => void): void }, localId: string | null | undefined): [string, T][] {
+    const order: [string, T][] = []
+    players.forEach((player, id) => { order.push([id, player]) })
+    return order.sort((a, b) => Number(a[0] === localId) - Number(b[0] === localId) || b[1].width - a[1].width)
+}
