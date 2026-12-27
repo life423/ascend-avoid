@@ -26,7 +26,7 @@ import { Airflow } from '../render/airflow'
 import { INTRO, IntroSpark, drawIntro, makeIntroSparks } from '../render/intro'
 import { COMPACT, GOLD } from '../render/style'
 import { View } from '../render/shared'
-import { LifeRecord } from '../core/LifeRecord'
+import { LifeRecord, loadBest } from '../core/LifeRecord'
 import { stickerBook, type Sticker } from '../core/StickerBook'
 import { drawTopBar, drawLeaderboard, drawBanner, drawShiftChip, drawTrafficChip, drawNotices, drawKnockedOut, drawMessage, drawCapturePrompt } from '../render/hud'
 import { GemHint } from '../render/gemHint'
@@ -201,7 +201,7 @@ export class MultiplayerMode {
     /** Gem bursts and hard hits to draw, the banner for hits you cause, and the shake they bring */
     gemBursts: { x: number; y: number; count: number; at: number }[] = []
     impacts: { x: number; y: number; size: number; at: number }[] = []
-    banner: { title: string; sub: string; at: number } | null = null
+    banner: { title: string; sub: string; at: number; onPhones?: boolean } | null = null
     private hitShake = { until: 0, strength: 0 }
     private facing = { x: 0, y: -1 }
     /** The steering last sent to the server */
@@ -246,9 +246,9 @@ export class MultiplayerMode {
     /** First-life hint to chase gems, until you hold a few (see GemHint) */
     private readonly gemHint = new GemHint()
     private hurtFlashUntil = 0
-    /** Gems shown in the header (as Score), and the most you've held this visit (as High Score) */
+    /** Gems shown in the header (as Score), and the most this device has ever held (as High Score) */
     private shownGems = -1
-    private bestGems = 0
+    private bestGems = loadBest()
 
     async initialize(): Promise<void> {
         // Let a superseding session dispose this one before attaching any listeners.
@@ -281,9 +281,9 @@ export class MultiplayerMode {
         document.body.classList.add('online-mode')
         const inputManager = this.game.inputManager
         if (inputManager) inputManager.swipesEnabled = false
-        // Online, the header shows your gems and the most you've held this visit
+        // Online, the header shows your gems and the most you've ever held on this device
         this.game.uiManager?.updateScore(0)
-        if (!this.isPractice) this.game.uiManager?.updateHighScore(0)
+        if (!this.isPractice) this.game.uiManager?.updateHighScore(this.bestGems)
 
         const { MultiplayerManager } = await import('../managers/MultiplayerManager')
         if (this.disposed) return
@@ -300,7 +300,7 @@ export class MultiplayerMode {
         })
         eventBus.on(GameEvents.PLAYER_JOINED, (data: { id: string; name: string }) => {
             if (data?.id && data.id !== this.multiplayerManager?.localSessionId) {
-                this.addNotice(`${String(data.name ?? 'Someone')} joined`)
+                this.publishActivity(`${String(data.name ?? 'Someone')} joined`)
             }
         })
         eventBus.on(GameEvents.MULTIPLAYER_DISCONNECTED, (data: { code?: number }) => {
@@ -326,9 +326,15 @@ export class MultiplayerMode {
             if (!this.isPractice && !this.showingPreview && state.relic?.phase !== 'disabled') {
                 this.relicUnlock.update(me, performance.now())
             }
+            if (me?.gulping && !this.wasGulping) {
+                if (this.countsForStickers) this.stickers.noteGulp()
+                // Your own catch is news; tapping fires it
+                if (!this.isPractice && !this.showingPreview) {
+                    this.banner = { title: `You caught ${this.shownName(me.gulping)}!`, sub: 'NOW AIM AND FIRE', at: performance.now(), onPhones: true }
+                }
+            }
+            this.wasGulping = Boolean(me?.gulping)
             if (this.countsForStickers) {
-                if (me?.gulping && !this.wasGulping) this.stickers.noteGulp()
-                this.wasGulping = Boolean(me?.gulping)
                 this.lastSizes.clear()
                 state.players?.forEach((player: SyncedPlayer, id: string) => this.lastSizes.set(id, Number(player.gems) || 0))
             }
@@ -357,7 +363,9 @@ export class MultiplayerMode {
         eventBus.on('multiplayer:critterHit', (data: { id?: string; targetId?: string; gems?: number }) => {
             const localId = this.multiplayerManager?.localSessionId, gems = Math.max(0, Math.round(Number(data?.gems) || 0))
             if (!localId || this.showingPreview) return
-            if (data.id === localId) this.addNotice(gems ? `Critter hit! ${gems} gems knocked loose. Grab them!` : 'Critter hit!', gems > 0)
+            if (data.id === localId && !this.isPractice) {
+                this.banner = { title: `You hit ${this.shownName(data.targetId)}!`, sub: gems ? `${gems} ${gems === 1 ? 'GEM' : 'GEMS'} KNOCKED LOOSE` : 'NO GEMS TO DROP', at: performance.now(), onPhones: true }
+            } else if (data.id === localId) this.addNotice(gems ? `Critter hit! ${gems} gems knocked loose. Grab them!` : 'Critter hit!', gems > 0)
             else if (data.targetId === localId && gems) this.addNotice(`A critter knocked ${gems} of your gems loose!`)
         })
         eventBus.on('multiplayer:launch', (data: { byId?: string; id?: string; x?: number; y?: number }) => {
@@ -533,7 +541,7 @@ export class MultiplayerMode {
         this.multiplayerManager?.sendMessage('turnLoaded', turn)
     }
 
-    /** Keep the header's Score (your gems) and High Score (your most this visit) current */
+    /** Keep the header's Score (your gems) and High Score (your most on this device) current */
     private showGems(): void {
         const state = this.worldState()
         const localId = this.multiplayerManager?.localSessionId
@@ -772,6 +780,7 @@ export class MultiplayerMode {
         this.drawHurtFlash(ctx, canvas, timestamp)
         const chrome = document.querySelector<HTMLElement>(document.body.classList.contains('bar-hidden') ? '.bar-tab' : '.app-header')?.getBoundingClientRect()
         this.chromeBottom = chrome && chrome.width > 0 ? Math.max(this.hudInsets.top, (chrome.bottom - canvasBox.top) * this.cssScale) : this.hudInsets.top
+        this.fadeHeader(canvas, view, chrome, canvasBox, me)
         this.chromeLeft = chrome && chrome.width > 0 ? (chrome.left - canvasBox.left) * this.cssScale : canvas.width
         const hud = this.isPractice ? 1 : this.runIntro(ctx, canvas, timestamp)
         this.weaponPlacement?.update(state, localId, hud <= 0 || !!this.relicCometAim?.isOpen)
@@ -826,7 +835,7 @@ export class MultiplayerMode {
                 drawBanner(this, ctx, canvas)
                 drawCapturePrompt(this, ctx, canvas, state, me, timestamp)
                 this.gemHint.observe(me)
-                if (me && this.gemHint.active && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && !this.game.joinUI?.isOpen)
+                if (me && this.gemHint.active && !this.banner?.onPhones && !this.showingPreview && me.state === 'alive' && !me.capturedBy && !me.flying && !me.gulping && !this.game.joinUI?.isOpen)
                     this.gemHint.draw(ctx, canvas, view, state, me, this.predicted ?? me, this.cssScale, timestamp, 1)
             }
             const loaded = Boolean(me?.gulping)
@@ -888,11 +897,11 @@ export class MultiplayerMode {
     }
 
     /**
-     * News about other players. A newcomer's screen keeps only what involves them; the text still goes
+     * News from the arena. The screen keeps only what involves you; the rest goes
      * to the activity log, so nothing is hidden from anyone who looks for it.
      */
     private feedNotice(text: string, strong: boolean, involvesYou: boolean): void {
-        if (this.newcomer && !involvesYou) { this.publishActivity(text); return }
+        if (!involvesYou) { this.publishActivity(text); return }
         this.addNotice(text, strong)
     }
 
@@ -901,6 +910,25 @@ export class MultiplayerMode {
         if (category) this.notices = this.notices.filter(notice => notice.category !== category)
         this.notices.push({ text, at: performance.now(), strong, category })
         if (this.notices.length > 3) this.notices.shift()
+    }
+
+    private headerFaded = false
+    /** Desktop: the top bar turns see-through while your creature is behind it */
+    private fadeHeader(canvas: HTMLCanvasElement, view: View, bar: DOMRect | undefined, box: DOMRect, me: SyncedPlayer | undefined): void {
+        const at = this.predicted ?? me
+        let faded = false
+        if (bar && bar.width > 0 && me?.state === 'alive' && at && !this.isPractice) {
+            const u = this.cssScale, x = canvas.width / 2 + (at.x - view.x) * view.scale, y = canvas.height / 2 + (at.y - view.y) * view.scale, size = me.width * view.scale
+            faded = y < (bar.bottom - box.top) * u && x < (bar.right - box.left) * u && x + size > (bar.left - box.left) * u
+        }
+        if (faded === this.headerFaded) return
+        this.headerFaded = faded
+        document.body.classList.toggle('header-see-through', faded)
+    }
+
+    /** Another creature's name for a banner, with the family filter applied like its label */
+    private shownName(id: string | undefined, fallback = 'someone'): string {
+        return visibleName(id, String(this.multiplayerManager?.getState()?.players.get(id ?? '')?.name ?? fallback))
     }
 
     /** "You" for your own player, their name for anyone else */
@@ -994,10 +1022,11 @@ export class MultiplayerMode {
                 return
             }
             if (targetIsYou && data?.out) this.knockoutCause = { how: 'cannon', by: String(data?.by ?? 'Someone'), at: performance.now() }
+            if (!data?.byId) return // nobody's shot: the knockout card says it all
             const shotByYou = data?.byId === localId
             const flownByYou = data?.projectileId === localId
             // The celebration belongs to the shooter. The creature that was fired is the victim, not the winner.
-            if (shotByYou) this.banner = { title: data?.out ? 'Cannonball knockout!' : 'Cannonball hit!', sub: data?.out ? `+${Number(data?.earned) || 0} GEMS EARNED` : `${Number(data?.gems) || 0} GEMS SPILLED`, at: performance.now() }
+            if (shotByYou && !targetIsYou) this.banner = { title: `You ${data?.out ? 'knocked out' : 'hit'} ${this.shownName(data?.targetId, data?.target)}!`, sub: data?.out ? `+${Number(data?.earned) || 0} GEMS EARNED` : `${Number(data?.gems) || 0} GEMS KNOCKED LOOSE`, at: performance.now(), onPhones: !this.isPractice }
             else if (flownByYou) this.addNotice(`${String(data?.by ?? 'Someone')} fired you into ${target}`)
             else this.feedNotice(`${String(data?.by ?? 'Someone')} landed a cannonball hit on ${target}!`, false, involvesYou)
             return
@@ -1011,25 +1040,27 @@ export class MultiplayerMode {
             const weapon = weaponRecipe(how).name
             if (targetIsYou && data?.out) this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now(), title: `Hit by ${String(data?.by ?? 'Someone')}’s ${weapon}` }
             if (data?.byId === localId) {
-                this.banner = { title: `${weapon} ${data?.out ? 'knockout!' : 'hit!'}`, sub: `+${Number(data?.earned) || 0} GEMS EARNED`, at: performance.now() }
+                this.banner = { title: `You ${data?.out ? 'knocked out' : 'hit'} ${this.shownName(data?.targetId, data?.target)}!`, sub: `${weapon} · +${Number(data?.earned) || 0} gems earned`.toUpperCase(), at: performance.now(), onPhones: !this.isPractice }
                 this.publishActivity(`${weapon}: +${Number(data?.earned) || 0} gems${data?.out ? ' · knockout' : ''}`)
             }
             else this.feedNotice(`${this.nameOf(data?.byId, data?.by)} blasted ${target} with ${weapon}!`, data?.out === true, involvesYou)
             return
         }
-        if (targetIsYou && how !== 'stole') {
+        if (targetIsYou && how !== 'stole' && data?.out) {
             this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now() }
         }
+        // Nobody did it: the knockout card says what happened, and it's no news to anyone else
+        if (!data?.byId) return
         const verb = how === 'stole' ? 'robbed' : how === 'turbine' ? 'fed' : how === 'bomb' ? 'blew up' : 'shoved'
         const where = how === 'stole' ? `of ${Number(data?.gems) || 0} gems` : how === 'turbine' ? 'to a turbine' : how === 'edge' ? 'off the edge' : how === 'traffic' ? 'into traffic' : ''
         if (data?.byId === localId) {
-            const name = String(data?.target ?? 'someone')
+            const name = this.shownName(data?.targetId, data?.target)
             const title = how === 'stole' ? `You stole ${Number(data?.gems) || 0} gems from ${name}!` : how === 'turbine' ? `You fed ${name} to a turbine!` : how === 'bomb' ? `You blew up ${name}!` : `You wrecked ${name}!`
             const parts =
                 how === 'stole' ? []
                 : how === 'bomb' ? [data?.out ? 'knocked out' : `${Number(data?.gems) || 0} gems knocked loose`]
                 : [where, data?.out ? 'knocked out' : '']
-            this.banner = { title, sub: parts.filter(Boolean).join(' · ').toUpperCase(), at: performance.now() }
+            this.banner = { title, sub: parts.filter(Boolean).join(' · ').toUpperCase(), at: performance.now(), onPhones: !this.isPractice }
             return
         }
         const out = how !== 'turbine' && data?.out ? (targetIsYou ? ' and knocked you out' : ' and knocked them out') : ''
@@ -1267,6 +1298,7 @@ export class MultiplayerMode {
     }
 
     dispose(): void {
+        document.body.classList.remove('header-see-through')
         if (this.disposed) return
         this.appCard.dispose()
         this.cancelInput()

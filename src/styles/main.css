@@ -505,6 +505,10 @@ body.online-mode .touch-controls-area {
     }
 }
 
+/* Your creature is behind the top bar: let it show through. Pointing at the bar brings it back. */
+.app-header { transition: opacity .15s; }
+body.header-see-through.online-mode .app-header:not(:hover):not(:focus-within) { opacity: .3; }
+
 /* ============================================
    PHONES AND TABLETS, ONLINE: the arena fills the screen. Score, players, leaderboard, minimap
    and controls are drawn over it (see MultiplayerMode); the menu button floats top right.

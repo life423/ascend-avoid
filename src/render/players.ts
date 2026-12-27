@@ -268,7 +268,14 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
     }
     if (labelVisible) {
         const space = isLocal && holding ? GUIDE_CLEARANCE / ctx.getTransform().a : 0
-        drawPlayerLabel(ctx, player, centerX, drawn.y - space, isLocal, isLeader, mode.isPractice)
+        // Your own name moves under you when the top bar or the screen's edge would hide it
+        const mine = isLocal ? mode.renderView : null
+        const top = mine ? Math.max(mode.chromeBottom, mode.hudInsets.top) : 0
+        const under = mine && ctx.canvas.height / 2 + (drawn.y - space - 26 - mine.y) * mine.scale < top
+        const clear = mine ? mine.y + (top - ctx.canvas.height / 2) / mine.scale + 26 : 0
+        // ...and below the FIRE countdown while you're holding someone
+        const below = isLocal && holding ? 20 + (GUIDE_CLEARANCE + 48) / ctx.getTransform().a : 34
+        drawPlayerLabel(ctx, player, centerX, under ? Math.max(drawn.y + player.height + below, clear) : drawn.y - space, isLocal, isLeader && !under, mode.isPractice)
     }
     ctx.restore()
 }

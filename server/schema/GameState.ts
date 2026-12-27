@@ -333,7 +333,7 @@ class GameState extends Schema {
         if (!hit.push && comet.checkCollision(path)) hit.push = { x: comet.vx, y: comet.vy };
       });
       if (hit.push) {
-        this.credit(player, "traffic", now);
+        this.credit(player, "traffic", now, undefined, { out: player.gems < GEMS.SURVIVE_AT });
         this.hitPlayer(player, now, hit.push);
       }
     });
@@ -493,15 +493,17 @@ class GameState extends Schema {
   credit(target: PlayerSchema, how: string, now: number, byId?: string, extra: Record<string, unknown> = {}): void {
     const who = byId ?? target.shovedBy(now, SHIFT.CREDIT_MS);
     const by = who ? this.players.get(who) : undefined;
-    if (!this.onEvent || (!by && how !== 'burnup' && !(byId && (how === 'cannon' || how === 'blackhole')))) return;
+    // With nobody to credit, only a knockout is worth telling: whoever it happened to should still see what did it
+    const out = 'out' in extra ? extra.out === true : target.gems <= 0;
+    if (!this.onEvent || (!by && !out && how !== 'burnup' && !(byId && (how === 'cannon' || how === 'blackhole')))) return;
     this.onEvent("credit", {
       byId: who,
-      by: by?.name ?? 'Someone',
+      by: by?.name ?? (who ? 'Someone' : ''),
       targetId: target.sessionId,
       target: target.name,
       how,
       kind: target.lastShoveKind,
-      out: target.gems <= 0,
+      out,
       ...extra,
     });
   }

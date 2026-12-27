@@ -44,12 +44,16 @@ export function drawBanner(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         mode.banner = null
         return
     }
-    if (COMPACT.matches || mode.controls?.touchDevice) return
+    const phone = COMPACT.matches || mode.controls?.touchDevice
+    // Lessons keep their hit banners off phones, where the steps need the room
+    if (phone && !mode.banner.onPhones) return
+    const u = phone ? mode.cssScale : 1
     const pop = age < 160 ? 1.35 - (age / 160) * 0.35 : 1
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = age > 1350 ? Math.max(0, 1 - (age - 1350) / 350) : 1
-    ctx.translate(canvas.width / 2, Math.max(mode.hudInsets.top + 24, mode.chromeBottom + 24))
+    // On a phone it stays up out of the way of who you hit
+    ctx.translate(canvas.width / 2, phone ? canvas.height * .3 : Math.max(mode.hudInsets.top, mode.chromeBottom) + 24)
     ctx.scale(pop, pop)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -59,18 +63,18 @@ export function drawBanner(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         const scale = Math.min(1, (canvas.width - 32) / (Math.max(1, ctx.measureText(text).width) * pop))
         ctx.font = `${weight} ${size * scale}px ${FONT}`
     }
-    fit(mode.banner.title, 900, Math.round(Math.min(34, canvas.width / 14)))
-    ctx.lineWidth = 6
+    fit(mode.banner.title, 900, Math.round(phone ? 25 * u : Math.min(34, canvas.width / 14)))
+    ctx.lineWidth = 6 * u
     ctx.strokeStyle = 'rgba(5, 12, 24, 0.85)'
     ctx.strokeText(mode.banner.title, 0, 0)
     ctx.fillStyle = GOLD
     ctx.fillText(mode.banner.title, 0, 0)
     if (mode.banner.sub) {
-        fit(mode.banner.sub, 800, Math.round(Math.min(15, canvas.width / 28)))
-        ctx.lineWidth = 4
-        ctx.strokeText(mode.banner.sub, 0, 30)
+        fit(mode.banner.sub, 800, Math.round(phone ? 13 * u : Math.min(15, canvas.width / 28)))
+        ctx.lineWidth = 4 * u
+        ctx.strokeText(mode.banner.sub, 0, (phone ? 23 : 30) * u)
         ctx.fillStyle = '#ffffff'
-        ctx.fillText(mode.banner.sub, 0, 30)
+        ctx.fillText(mode.banner.sub, 0, (phone ? 23 : 30) * u)
     }
     ctx.restore()
 }

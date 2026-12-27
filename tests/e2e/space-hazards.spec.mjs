@@ -16,9 +16,9 @@ async function start(page, options = {}) {
 const send = (page, type, data) => page.evaluate(({ type, data }) => window.game.currentGameMode.multiplayerManager.room.send(type, data), { type, data });
 
 for (const [outcome, title] of [
-  ['miss', 'Burned up in flight'],
-  ['player', 'Crashed into Gizmo'],
-  ['wall', 'Crashed into the arena wall'],
+  ['miss', 'You burned up in flight'],
+  ['player', 'You crashed into Gizmo'],
+  ['wall', 'You hit the arena wall'],
 ]) test(`a fired captive sees the actual knockout cause after a ${outcome} and respawns`, async ({ page, baseURL }) => {
   await start(page, { testCalm: true });
   const id = await page.evaluate(() => window.game.currentGameMode.multiplayerManager.room.id);
@@ -49,11 +49,12 @@ for (const [outcome, title] of [
     captor.send('exhale'); captor.send('tap');
     await page.waitForFunction(() => window.game.currentGameMode.multiplayerManager.getLocalPlayer().flying);
     await page.waitForFunction(title => window.flightTitles.includes(title), title);
+    expect(await page.evaluate(() => window.flightTitles)).toContain('Caught and fired by Launcher');
     await page.screenshot({ path: test.info().outputPath(`captive-${outcome}.png`) });
     await page.waitForFunction(() => { const p = window.game.currentGameMode.multiplayerManager.getLocalPlayer(); return p.state === 'alive' && p.spawnProtected; });
     const outside = await page.evaluate(() => { const m = window.game.currentGameMode, s = m.multiplayerManager.room.state, v = m.lastView; return Math.max(0, v.width / 2 - v.x, v.height / 2 - v.y, v.x + v.width / 2 - s.worldWidth, v.y + v.height / 2 - s.worldHeight); });
     expect(outside).toBeLessThan(.1);
-    if (outcome !== 'miss') expect(await page.evaluate(() => window.flightTitles)).not.toContain('Burned up in flight');
+    if (outcome !== 'miss') expect(await page.evaluate(() => window.flightTitles)).not.toContain('You burned up in flight');
   } finally { await Promise.all([captor.leave(), rival?.leave()]); }
 });
 

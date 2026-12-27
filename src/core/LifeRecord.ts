@@ -6,7 +6,7 @@ const KEY = 'ascend.bestGems'
 const LIVES_KEY = 'ascend.arenaLives'
 
 /**
- * A newcomer sees a quieter screen (fewer map symbols, a feed about only them, plain button labels)
+ * A newcomer sees a quieter screen (fewer map symbols, plain button labels)
  * until either is reached on this device. Display only: the arena's rules are the same for everyone.
  */
 export const NEWCOMER = { LIVES: 5, GEMS: 40 } as const
@@ -14,7 +14,7 @@ export const NEWCOMER = { LIVES: 5, GEMS: 40 } as const
 export interface LifeSummary { seconds: number; peak: number; best: number; newBest: boolean }
 
 function loadCount(key: string): number {
-    try { return Math.max(0, Math.floor(Number(localStorage.getItem(key)) || 0)) } catch { return 0 }
+    try { const count = Math.floor(Number(localStorage.getItem(key))); return Number.isFinite(count) ? Math.max(0, count) : 0 } catch { return 0 }
 }
 /** The most gems this device has ever held in one life. */
 export const loadBest = (): number => loadCount(KEY)
