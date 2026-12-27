@@ -308,7 +308,9 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         const top = mine ? Math.max(mode.chromeBottom, mode.hudInsets.top) : 0
         const under = mine && ctx.canvas.height / 2 + (drawn.y - space - 26 - mine.y) * mine.scale < top
         const clear = mine ? mine.y + (top - ctx.canvas.height / 2) / mine.scale + 26 : 0
-        drawPlayerLabel(ctx, player, centerX, under ? Math.max(drawn.y + player.height + 34, clear) : drawn.y - space, isLocal, isLeader && !under, mode.isPractice)
+        // ...and below the FIRE countdown while you're holding someone
+        const below = isLocal && holding ? 20 + (GUIDE_CLEARANCE + 48) / ctx.getTransform().a : 34
+        drawPlayerLabel(ctx, player, centerX, under ? Math.max(drawn.y + player.height + below, clear) : drawn.y - space, isLocal, isLeader && !under, mode.isPractice)
     }
     ctx.restore()
 }

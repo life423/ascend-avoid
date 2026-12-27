@@ -123,8 +123,8 @@ function shootingCandidate(state: GameState, player: PlayerSchema, candidates: C
       if (d - other.width / 2 > SHOT.RANGE) continue;
       const danger = couldSwallow(state, other, player);
       if (danger) dangers++;
-      // A giant is a target too, just not the first choice, and neither is someone still protected
-      shot = Math.max(shot, Math.min(other.width, player.width * 2) / d * (danger ? 1 : 3) * (Math.max(Math.abs(dx), Math.abs(dy)) - other.width / 2 < SHOT.IN_VIEW ? 3 : 1) * (other.spawnProtected ? .5 : 1));
+      // A minnow strolls past while you line it up, so it's the best company. A giant is a target too, just not the first choice, and neither is someone still protected
+      shot = Math.max(shot, Math.min(other.width, player.width * 2) / d * (danger ? 1 : state.brains.get(other.sessionId)?.minnow ? 6 : 3) * (Math.max(Math.abs(dx), Math.abs(dy)) - other.width / 2 < SHOT.IN_VIEW ? 3 : 1) * (other.spawnProtected ? .5 : 1));
     }
     shot /= 1 + 2 * dangers;
     if (dangers > SHOT.DANGERS || shot <= score || !hasEscapeRoutes(state, player, candidate.x, candidate.y)) continue;

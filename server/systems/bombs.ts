@@ -91,7 +91,7 @@ function explode(state: GameState, bomb: BombSchema, now: number) : void {
     const credited = by !== "" && by !== target.sessionId;
     if (target.gems < GEMS.SURVIVE_AT) {
       knockOutWithGems(state, target, now);
-      if (credited) state.credit(target, "bomb", now, by, { gems: 0 });
+      state.credit(target, "bomb", now, by, { gems: 0, out: true });
       return;
     }
     const share = BOMBS.SHARE_MIN + (BOMBS.SHARE_MAX - BOMBS.SHARE_MIN) * strength;
@@ -99,7 +99,7 @@ function explode(state: GameState, bomb: BombSchema, now: number) : void {
     target.injure(state.time);
     target.setGems(target.gems - loose, state.worldWidth, state.worldHeight);
     sprayGems(state, tx, ty, loose, now, target.sessionId);
-    if (credited) state.credit(target, "bomb", now, by, { gems: loose });
+    if (credited) state.credit(target, "bomb", now, by, { gems: loose, out: false });
   });
   state.bombs.forEach((other) => {
     if (other === bomb || other.respawnAt || other.heldBy) return;

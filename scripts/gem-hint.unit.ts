@@ -35,7 +35,7 @@ const critterHint = new CritterHint(storage), small = body(0, 20), full = body(0
 assert.equal(critterHint.pick(world([{ x: 900, y: 0 }]), small, 0, 0, 500, true), null, 'too far off to mention')
 assert.equal(critterHint.pick(world([{ x: -500, y: -500 }, { x: 50, y: 0, flying: true }]), small, 0, 0, 900, true), null, 'held, parked and flying critters are not on offer')
 assert.deepEqual(critterHint.pick(world([{ x: 300, y: 0 }, { x: 100, y: 0 }]), small, 0, 0, 500, true)?.target, { x: 100, y: 0 })
-assert.deepEqual(critterHint.pick(world([], [body(100, 15), body(300, 90), body(200, 90, { spawnProtected: true })]), full, 0, 0, 500, true)?.target, { x: 300, y: 0 }, 'points at someone bigger who can be hit')
+assert.deepEqual(critterHint.pick(world([], [body(100, 15), body(300, 30), body(150, 90), body(200, 30, { spawnProtected: true })]), full, 0, 0, 500, true)?.target, { x: 300, y: 0 }, 'points at someone a bit bigger who can be hit, not at a giant')
 assert.equal(critterHint.pick(world([], [body(900, 90)]), full, 0, 0, 500, true)?.target, null)
 critterHint.finish(storage)
 assert.equal(critterHint.pick(world([{ x: 100, y: 0 }]), small, 0, 0, 500, true), null, 'done after the first hit')

@@ -370,6 +370,9 @@ export class BotBrain {
       }
       return { x: cx + (cx - threat.x) * 3, y: cy + (cy - threat.y) * 3 };
     }
+    // Any minnow strolls past someone who has just landed with a shot to take
+    const crossing = this.minnow ? this.crossing(bot, world, now) : null;
+    if (crossing) return crossing;
     // A full minnow gathers and hunts nothing: it drifts to a quiet spot nearby and waits there
     if (this.isFullMinnow(bot)) return this.minnowSpot(bot, world, now);
     // Low on gems (or just reckless): go for the jackpot
@@ -445,8 +448,6 @@ export class BotBrain {
 
   /** A spot a short drift away with as few gems on the way as can be found, re-picked every few seconds */
   private minnowSpot(bot: PlayerSchema, world: GameState, now: number): { x: number; y: number } {
-    const crossing = this.crossing(bot, world, now);
-    if (crossing) return crossing;
     if (this.goal && !this.goal.gemId && now < this.goal.until) return this.goal;
     const [lo, hi] = BOTS.MINNOW.DRIFT_MS;
     const spot = this.quietRoute(bot, world, Math.random() * Math.PI * 2, Math.PI, BOTS.MINNOW.DRIFT, 8, true);
