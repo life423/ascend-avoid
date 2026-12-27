@@ -6,7 +6,7 @@ const KEY = 'ascend.bestGems'
 const LIVES_KEY = 'ascend.arenaLives'
 
 /**
- * A newcomer sees a quieter screen (fewer map symbols, a feed about only them, plain button labels)
+ * A newcomer sees a quieter screen (fewer map symbols, plain button labels)
  * until either is reached on this device. Display only: the arena's rules are the same for everyone.
  */
 export const NEWCOMER = { LIVES: 5, GEMS: 40 } as const

@@ -39,6 +39,9 @@ export const STICKERS: readonly Sticker[] = [
     { id: 'gems1000', icon: '👑', name: 'Colossal', goal: 'Hold 1,000 gems at once' },
 ]
 
+/** Weapons and the comet sit out of the rounds for now (see ROUND_TWISTS), so nobody is sent after these. Anyone who has one keeps it. */
+const RESTING = new Set<StickerId>(['smith', 'comet', 'partThief'])
+
 const SIZE: [StickerId, number][] = [['gems50', 50], ['gems150', 150], ['gems300', 300], ['gems600', 600], ['gems1000', 1000]]
 const LIFE: [StickerId, number][] = [['life1', 60], ['life3', 180], ['life6', 360]]
 const ids = new Set<string>(STICKERS.map(s => s.id))
@@ -76,9 +79,11 @@ export class StickerBook {
 
     has(id: StickerId): boolean { return id in this.earned }
     get count(): number { return Object.keys(this.earned).length }
-    get total(): number { return STICKERS.length }
+    /** The stickers to show: everything on offer, plus any earned earlier. */
+    get offered(): readonly Sticker[] { return STICKERS.filter(s => this.has(s.id) || !RESTING.has(s.id)) }
+    get total(): number { return this.offered.length }
     /** The first sticker not yet earned, easiest first. */
-    get next(): Sticker | null { return STICKERS.find(s => !this.has(s.id)) ?? null }
+    get next(): Sticker | null { return this.offered.find(s => !this.has(s.id)) ?? null }
 
     /** Call every frame with the local player's state and gems. */
     observe(alive: boolean, gems: number, now: number): void {

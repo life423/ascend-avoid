@@ -267,8 +267,8 @@ export const ROUND = {
  * round plays differently. Weapons and the comet relic appear only in their own rounds.
  */
 export const ROUND_TWISTS = {
-  // Weapon Workshop is ready to use but sits out: three matching parts is a lot to ask while you're still learning to survive
-  ORDER: ['critters', 'gems', 'comet', 'zoom'] as RoundTwist[],
+  // Weapon Workshop and Comet Hunt are ready to use but sit out while the core of the game is catching, spitting and getting away
+  ORDER: ['critters', 'gems', 'zoom'] as RoundTwist[],
   TEXT: {
     critters: { name: 'Critter Party', hint: 'Inhale a critter, spit it at a giant' },
     weapons: { name: 'Weapon Workshop', hint: 'Collect 3 matching parts to build a weapon' },

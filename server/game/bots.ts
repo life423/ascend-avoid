@@ -445,12 +445,38 @@ export class BotBrain {
 
   /** A spot a short drift away with as few gems on the way as can be found, re-picked every few seconds */
   private minnowSpot(bot: PlayerSchema, world: GameState, now: number): { x: number; y: number } {
+    const crossing = this.crossing(bot, world, now);
+    if (crossing) return crossing;
     if (this.goal && !this.goal.gemId && now < this.goal.until) return this.goal;
     const [lo, hi] = BOTS.MINNOW.DRIFT_MS;
     const spot = this.quietRoute(bot, world, Math.random() * Math.PI * 2, Math.PI, BOTS.MINNOW.DRIFT, 8, true);
     this.goal = { ...spot, until: now + lo + Math.random() * (hi - lo) };
     return this.goal;
   }
+
+  /** Someone landed nearby with a shot to take, bot or person: stroll back and forth ahead of them, so there's somebody to aim at. */
+  private crossing(bot: PlayerSchema, world: GameState, now: number): { x: number; y: number } | null {
+    const { CROSS_RANGE, CROSS_AHEAD, CROSS_WIDTH } = BOTS.MINNOW;
+    const cx = bot.x + bot.width / 2, cy = bot.y + bot.height / 2;
+    let found: PlayerSchema | null = null, nearest: number = CROSS_RANGE;
+    for (const other of world.players.values()) {
+      if (other === bot || !other.openingShotLoaded || other.mouth !== 'critter' || other.state !== PLAYER_STATE.ALIVE || other.capturedBy) continue;
+      const d = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy);
+      if (d < nearest) { nearest = d; found = other; }
+    }
+    if (!found) { this.crossSide = 0; return null; }
+    const fx = Math.cos(found.facing), fy = Math.sin(found.facing), ahead = found.width / 2 + CROSS_AHEAD;
+    const ox = found.x + found.width / 2 + fx * ahead, oy = found.y + found.height / 2 + fy * ahead;
+    const across = (cx - ox) * -fy + (cy - oy) * fx;
+    if (!this.crossSide) this.crossSide = across > 0 ? -1 : 1;
+    else if (across * this.crossSide > CROSS_WIDTH * .7) this.crossSide *= -1;
+    const margin = bot.width / 2 + 60;
+    this.goal = { until: now + 400,
+      x: Math.max(margin, Math.min(world.worldWidth - margin, ox - fy * this.crossSide * CROSS_WIDTH)),
+      y: Math.max(margin, Math.min(world.worldHeight - margin, oy + fx * this.crossSide * CROSS_WIDTH)) };
+    return this.goal;
+  }
+  private crossSide = 0;
 
   /**
    * Of `tries` headings within `spread` either side of `toward`, the end point `distance` away whose

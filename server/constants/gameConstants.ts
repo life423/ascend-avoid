@@ -88,6 +88,7 @@ export const BOTS = {
   SHUN_MS: 5000, // ...and that creature left alone for this long
   MAX_ROBBERS: 2, // including this bot: at most two attackers per victim
   CRITTER_RANGE: 430, // holding a critter, a bot spits it at the biggest creature within this far of its edge, so a giant never gets to relax
+  PILE_ON_MS: 5000, // once somebody has been shot at, or hit, bots shoot at others for this long: one fight at a time, whoever it is
   FIRE_RANGE: 1100, // holding someone, a bot looks for another creature within this far to fire them at...
   FIRE_MIN_CAPTURE_MS: 1600, // AI planning only: never immediately fire a newly caught captive
   FIRE_SETTLE_MS: 450, // keep the mouth aligned continuously before choosing to shoot
@@ -132,7 +133,7 @@ export const BOTS = {
   // Minnows: about three bots in ten play small and skittish. Once a minnow holds FULL_GEMS it stops gathering,
   // hunting and inhaling, and idles in quiet spots, so every arena keeps a few creatures small enough to catch.
   // Only its choices differ: it moves, grows, flees and is caught under exactly the same rules as everyone.
-  MINNOW: { SHARE: 0.3, FULL_GEMS: 8, DRIFT: 120, DRIFT_MS: [4000, 9000], WARY: 120 },
+  MINNOW: { SHARE: 0.3, FULL_GEMS: 8, DRIFT: 120, DRIFT_MS: [4000, 9000], WARY: 120, CROSS_RANGE: 800, CROSS_AHEAD: 230, CROSS_WIDTH: 130 }, // (one near somebody who has just landed strolls back and forth ahead of them)
 } as const;
 
 /**

@@ -1,6 +1,6 @@
 import type { GameState } from "../schema/GameState.js";
 import type { PlayerSchema } from "../schema/PlayerSchema.js";
-import { CANNON, GAME_CONSTANTS, RUSH } from "../constants/gameConstants.js";
+import { BOTS, CANNON, GAME_CONSTANTS, RUSH } from "../constants/gameConstants.js";
 import { circleEntry, blackHoleIsLethal } from "../game/blackHole.js";
 import { arenaExit } from '../game/arenaBoundary.js';
 import { cannonImpactSpeed, flightStep, impactGems, missileMassAfterImpact, sweptHit, lethalPlayerImpact } from "../game/cannon.js";
@@ -114,6 +114,7 @@ function impact(state: GameState, flier: PlayerSchema, target: PlayerSchema, spe
   // The heavier the target than the flier, the less it's knocked back
   if (!out) target.skid(ux, uy, CANNON.TARGET_SHOVE * Math.max(0.15, Math.min(1, payload / Math.max(GAME_CONSTANTS.ARENA_RULES.PLAYER_SIZE, target.width))));
   target.impactImmuneUntil = now + CANNON.IMPACT_IMMUNE_MS;
+  target.shotAtUntil = now + BOTS.PILE_ON_MS;
   if (!out && deliberate && spill > 0) {
     target.suctionSafeUntil = Math.max(target.suctionSafeUntil, now + CANNON.IMPACT_SUCTION_SAFE_MS);
     target.launchSafeUntil = Math.max(target.launchSafeUntil, state.time + CANNON.IMPACT_SUCTION_SAFE_MS);

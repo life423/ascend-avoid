@@ -43,7 +43,7 @@ assert.deepEqual(book.records, { longestLife: 0, mostKnockouts: 5, totalKnockout
 // Ending the life records it; the knocked-out line names what that life earned.
 book.observe(false, 0, 95_000)
 assert.equal(book.records.longestLife, 95)
-assert.match(stickerLine(book) ?? '', /stickers earned! \(\d+\/21\)/)
+assert.match(stickerLine(book) ?? '', /stickers earned! \(\d+\/19\)/)
 
 // A new life starts a fresh knockout count and suggests the next goal.
 book.observe(true, 0, 100_000)
@@ -66,6 +66,10 @@ assert.ok(!fresh.has('life6') && !fresh.has('life1'), 'a new arena starts a new 
 for (let i = 0; i < 2; i++) fresh.noteCredit({ how: 'mouth', byId: me, targetId: `b${i}`, out: true }, me)
 assert.ok(!fresh.has('five'), 'knockouts from separate lives are not combined')
 assert.deepEqual(fresh.records, { longestLife: 30, mostKnockouts: 3, totalKnockouts: 5 })
+
+// Weapons and the comet are out of the rounds, so their stickers aren't offered, but an earned one stays in the book
+assert.ok(!fresh.offered.some(s => s.id === 'smith' || s.id === 'comet' || s.id === 'partThief'))
+assert.ok(book.offered.some(s => s.id === 'comet') && !book.offered.some(s => s.id === 'smith'))
 
 // Everything survives a reload; corrupt storage starts empty instead of breaking the game.
 const again = new StickerBook(storage)

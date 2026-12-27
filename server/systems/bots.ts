@@ -47,7 +47,7 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     let target: PlayerSchema | null = null;
     let best = -Infinity;
     state.players.forEach((other) => {
-      if (other === bot || other.state !== PLAYER_STATE.ALIVE || other.spawnProtected) return;
+      if (other === bot || other.state !== PLAYER_STATE.ALIVE || other.spawnProtected || now < other.shotAtUntil) return;
       const d = Math.hypot(other.x + other.width / 2 - cx, other.y + other.height / 2 - cy);
       if (d < 140 || d > (bot.mouth === 'critter' ? BOTS.CRITTER_RANGE + other.width / 2 : 360)) return;
       const score = other.width + (other.inhaling ? 60 : 0) - d * 0.1;
@@ -59,7 +59,10 @@ export function botMouth(state: GameState, bot: PlayerSchema, now: number) : voi
     const aim = target as PlayerSchema | null;
     if (bot.mouth === "critter") {
       // Same spit as a person's; a bot lines it up a little before letting go
-      if (aim && Math.random() < 0.06) state.spit(bot, aim.x + aim.width / 2 - cx + (Math.random() - 0.5) * 60, aim.y + aim.height / 2 - cy + (Math.random() - 0.5) * 60, now);
+      if (aim && Math.random() < 0.06) {
+        aim.shotAtUntil = now + BOTS.PILE_ON_MS;
+        state.spit(bot, aim.x + aim.width / 2 - cx + (Math.random() - 0.5) * 60, aim.y + aim.height / 2 - cy + (Math.random() - 0.5) * 60, now);
+      }
     } else if (bot.mouth === "lit") {
       state.spit(bot, aim ? aim.x + aim.width / 2 - cx : Math.cos(bot.facing), aim ? aim.y + aim.height / 2 - cy : Math.sin(bot.facing), now);
     } else if (aim && Math.random() < 0.03) {
@@ -246,8 +249,9 @@ function botFire(state: GameState, bot: PlayerSchema, cx: number, cy: number, no
     if (leaderShot) return leaderShot;
     let target: { id: string; angle: number } | null = null;
     let best = -Infinity;
+    // Not at somebody who has just been shot at: there are others
     state.players.forEach((other, id) => {
-      if (!valid(id)) return;
+      if (!valid(id) || now < other.shotAtUntil) return;
       const dx = other.x + other.width / 2 - cx, dy = other.y + other.height / 2 - cy, d = Math.hypot(dx, dy);
       const score = cannonTargetAppeal(other.gems, other.width, CANNON.PAYLOAD_SIZE, cannonImpactSpeed(launchSpeed(bot.width), bot.width), d, bot.width)
         + (id === brain.grudgeAgainst(now) ? BOTS.GRUDGE_SHOT : 0);
@@ -263,6 +267,8 @@ function botFire(state: GameState, bot: PlayerSchema, cx: number, cy: number, no
   }, valid);
   // Use the same independent loaded aim as a human; preserve the brain's movement/repositioning.
   bot.aimAt(shot.hasTarget ? Math.cos(shot.angle) : 0, shot.hasTarget ? Math.sin(shot.angle) : 0);
+  const target = shot.ready ? state.players.get(brain.cannonAim.targetId ?? '') : null;
+  if (target) target.shotAtUntil = now + BOTS.PILE_ON_MS;
   if (shot.ready) fireCaptive(state, bot, now);
 }
 

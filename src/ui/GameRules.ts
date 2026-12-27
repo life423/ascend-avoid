@@ -9,6 +9,4 @@ export const GAME_RULES = `
 <h4>Escape &amp; recover</h4>
 <p><b>Caught? Tap fast to break free.</b> Otherwise, tap to push rivals back (${Math.round(EXHALE.BREATH_COST * 100)}% breath). If injured, move until you can inhale again.</p>
 <h4>Black holes</h4>
-<p>Gold rings mark new holes. Fire a captive into a dark core to claim their gems.</p>
-<h4>Build a weapon</h4>
-<p>In Weapon Workshop, collect three matching parts. Press <kbd>E</kbd> or tap <b>Place weapon</b>. Mint shields mark safe shots.</p>`;
+<p>Gold rings mark new holes. Fire a captive into a dark core to claim their gems.</p>`;

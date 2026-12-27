@@ -131,7 +131,7 @@ export class DrawerUI {
                     <div class="instructions">${GAME_RULES}</div>
                 </section>
                 <div class="menu-match">
-                    <section>
+                    <section class="menu-weapons" hidden>
                         <h3>Weapon record</h3>
                         <p class="weapon-record">
                             <span><strong>0</strong> damage</span>

@@ -105,31 +105,37 @@ function preferOpeningCandidate(state: GameState, player: PlayerSchema, safest: 
   return best;
 }
 
-/** How far a landing with a loaded critter may be from somebody bigger to shoot at: on a phone's screen, but no closer than the clearance allows. */
-const SHOT = { RANGE: 640, CROWD: 2, NEAREST: 200, FARTHEST: 420, SPREAD: 160, SWAY: .5, TRIES: 3, IN_VIEW: 230 } as const;
+/** How far a landing with a loaded critter may be from somebody to shoot at: on a phone's screen, but no closer than the clearance allows. */
+const SHOT = { RANGE: 640, DANGERS: 1, NEAREST: 200, FARTHEST: 420, SPREAD: 160, SWAY: .5, TRIES: 3, IN_VIEW: 230 } as const;
 
 /**
- * Everyone lands holding a critter, so among the spots with full clearance take the one with the best shot
- * at somebody bigger, passing over spots where a crowd of bigger creatures would be waiting.
+ * Everyone lands holding a critter, so among the spots with full clearance take the one with the best shot at
+ * somebody who can't swallow them. Each creature nearby that could makes a spot worse, and more than one rules it out.
  */
 function shootingCandidate(state: GameState, player: PlayerSchema, candidates: Candidate[], clearance: number): Candidate | null {
   const others = [...state.players.values()].filter(other => other !== player && other.state === PLAYER_STATE.ALIVE && !other.capturedBy && !other.flying);
   let best: Candidate | null = null, score = 0;
   for (const candidate of candidates) {
     if (candidate.score < clearance) break; // sorted, safest first
-    let shot = 0, near = 0;
+    let shot = 0, dangers = 0;
     for (const other of others) {
       const dx = other.x + other.width / 2 - candidate.x - player.width / 2, dy = other.y + other.height / 2 - candidate.y - player.width / 2, d = Math.hypot(dx, dy);
       if (d - other.width / 2 > SHOT.RANGE) continue;
-      const bigger = other.width > player.width;
-      if (bigger) near++;
-      // Somebody your own size is a target too, just not the first choice, and neither is someone still protected
-      shot = Math.max(shot, other.width / d * (bigger ? 3 : 1) * (Math.max(Math.abs(dx), Math.abs(dy)) - other.width / 2 < SHOT.IN_VIEW ? 3 : 1) * (other.spawnProtected ? .5 : 1));
+      const danger = couldSwallow(state, other, player);
+      if (danger) dangers++;
+      // A giant is a target too, just not the first choice, and neither is someone still protected
+      shot = Math.max(shot, Math.min(other.width, player.width * 2) / d * (danger ? 1 : 3) * (Math.max(Math.abs(dx), Math.abs(dy)) - other.width / 2 < SHOT.IN_VIEW ? 3 : 1) * (other.spawnProtected ? .5 : 1));
     }
-    if (near > SHOT.CROWD || shot <= score || !hasEscapeRoutes(state, player, candidate.x, candidate.y)) continue;
+    shot /= 1 + 2 * dangers;
+    if (dangers > SHOT.DANGERS || shot <= score || !hasEscapeRoutes(state, player, candidate.x, candidate.y)) continue;
     best = candidate; score = shot;
   }
   return best;
+}
+
+/** Big enough to swallow them, and willing: a full minnow keeps its mouth shut, whoever is near. */
+function couldSwallow(state: GameState, other: PlayerSchema, player: PlayerSchema): boolean {
+  return canCatch(other.width, player.width) && !state.brains.get(other.sessionId)?.isFullMinnow(other);
 }
 
 export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpening = false, waitedMs = 0): {
@@ -159,7 +165,7 @@ export function chooseSpawn(state: GameState, player: PlayerSchema, preferOpenin
     if (other === player || other.state !== PLAYER_STATE.ALIVE || other.capturedBy || other.flying) continue;
     for (let i = 0; i < SHOT.TRIES; i++) {
       // On a diagonal, somebody shows on a tall phone and a wide desktop screen alike
-      const angle = (Math.floor(Math.random() * 4) + .5) * Math.PI / 2 + (Math.random() - .5) * SHOT.SWAY, danger = canCatch(other.width, size);
+      const angle = (Math.floor(Math.random() * 4) + .5) * Math.PI / 2 + (Math.random() - .5) * SHOT.SWAY, danger = couldSwallow(state, other, player);
       // Outside the reach of anyone who could swallow you, though a giant's reach is longer than a phone is wide
       const near = Math.max(WORLD.SPAWN_CLEARANCE * (danger ? 2 : 1) + 5, other.width / 2 + (danger ? Math.min(SHOT.FARTHEST, INHALE.REACH + other.width * INHALE.REACH_PER_SIZE) : SHOT.NEAREST)), far = near + SHOT.SPREAD;
       const d = near + Math.random() * (far - near);

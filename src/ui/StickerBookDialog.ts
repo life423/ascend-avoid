@@ -1,4 +1,4 @@
-import { STICKERS, formatDuration, stickerBook } from '../core/StickerBook';
+import { formatDuration, stickerBook } from '../core/StickerBook';
 import { loadBest } from '../core/LifeRecord';
 import './sticker-book.css';
 
@@ -38,7 +38,7 @@ export function openStickerBook(): void {
 
     const grid = document.createElement('ul');
     grid.className = 'sticker-grid';
-    for (const sticker of STICKERS) {
+    for (const sticker of book.offered) {
         const earned = book.has(sticker.id);
         const item = document.createElement('li');
         item.className = earned ? 'sticker earned' : 'sticker';

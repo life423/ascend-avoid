@@ -6,7 +6,7 @@ import { constrainArenaPoint } from "../game/arenaBoundary.js";
 import { gemClearOfHoles } from "../game/arenaPlacement.js";
 import { sprayGems } from "./gems.js";
 
-const { CRITTERS, GEMS, INHALE, PLAYER_STATE } = GAME_CONSTANTS;
+const { BOTS, CRITTERS, GEMS, INHALE, PLAYER_STATE } = GAME_CONSTANTS;
 
 
 /** How far (0..1) along the segment a→b first comes within radius of c, or Infinity if it never does. */
@@ -76,14 +76,14 @@ export function loadCritter(state: GameState, player: PlayerSchema): void {
   faceSomebody(state, player);
 }
 
-/** Turn toward the nearest creature in range, someone bigger first. */
+/** Turn toward the nearest creature in range, someone a bit bigger first and giants last. */
 export function faceSomebody(state: GameState, player: PlayerSchema): void {
   const cx = player.x + player.width / 2, cy = player.y + player.height / 2;
   let nearest = Infinity;
   for (const other of state.players.values()) {
     if (other === player || other.state !== PLAYER_STATE.ALIVE || other.capturedBy || other.flying) continue;
     const dx = other.x + other.width / 2 - cx, dy = other.y + other.height / 2 - cy, d = Math.hypot(dx, dy) - other.width / 2;
-    const rank = d + (other.width > player.width ? 0 : CRITTERS.START_AIM_RANGE);
+    const rank = d + CRITTERS.START_AIM_RANGE * (other.width >= player.width * 2 ? 2 : other.width > player.width ? 0 : 1);
     if (d < CRITTERS.START_AIM_RANGE && rank < nearest) { nearest = rank; player.facing = Math.atan2(dy, dx); }
   }
 }
@@ -167,6 +167,7 @@ function hit(state: GameState, critter: CritterSchema, target: PlayerSchema, now
   // A good shot always pays a little, even at someone with nothing to lose yet
   const bonus = lost === 0 && state.loadedLandings ? CRITTERS.HIT_MIN : 0;
   if (bonus > 0) sprayGems(state, tx, ty, bonus, now, target.sessionId);
+  target.shotAtUntil = now + BOTS.PILE_ON_MS;
   const speed = Math.hypot(critter.vx, critter.vy) || 1;
   target.pushWithControl(critter.vx / speed, critter.vy / speed, 160);
   const thrower = state.players.get(by);

@@ -172,6 +172,8 @@ class PlayerSchema extends Schema {
   /** Server-only: gems picked up toward the next critter, and the earliest it can turn up (see earnCritter) */
   critterGems = 0;
   critterEarnAt = 0;
+  /** Somebody has just shot at this creature: until then bots pick someone else to shoot, so shots don't pile up */
+  shotAtUntil = 0;
   captureRatio = 0;
   captureHoldMs = 0;
   /** Server-only: smoothed airflow quality on each creature, when the latch began and when it last slipped, its score, whether it owns the focused connection, and the aim it adds */
