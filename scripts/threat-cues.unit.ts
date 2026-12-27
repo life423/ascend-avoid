@@ -49,6 +49,11 @@ assert.equal(burnt.title, 'Caught and fired by Scoot');
 assert.equal(burnt.detail, 'You burned up in flight');
 assert.equal(knockoutText({ how: 'pinwheel', by: 'Rex', at: when, title: 'Hit by Rex’s Pinwheel' }, true).title, 'Hit by Rex’s Pinwheel');
 
+// Nobody to blame: the card still says what did it, and names no one
+for (const [how, title] of [['traffic', 'Hit by traffic'], ['bomb', 'Caught in a bomb blast'], ['edge', 'You went over the edge'], ['cannon', 'Hit by a flying creature']]) {
+  assert.deepEqual(knockoutText({ how, by: '', at: when }, true), { title });
+}
+
 // Tips wrap on a narrow phone instead of being squashed.
 const measure = (t: string) => t.length * 8;
 const lines = wrapText(fired.tip!, 300, measure);

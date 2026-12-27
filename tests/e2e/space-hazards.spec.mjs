@@ -49,6 +49,7 @@ for (const [outcome, title] of [
     captor.send('exhale'); captor.send('tap');
     await page.waitForFunction(() => window.game.currentGameMode.multiplayerManager.getLocalPlayer().flying);
     await page.waitForFunction(title => window.flightTitles.includes(title), title);
+    expect(await page.evaluate(() => window.flightTitles)).toContain('Caught and fired by Launcher');
     await page.screenshot({ path: test.info().outputPath(`captive-${outcome}.png`) });
     await page.waitForFunction(() => { const p = window.game.currentGameMode.multiplayerManager.getLocalPlayer(); return p.state === 'alive' && p.spawnProtected; });
     const outside = await page.evaluate(() => { const m = window.game.currentGameMode, s = m.multiplayerManager.room.state, v = m.lastView; return Math.max(0, v.width / 2 - v.x, v.height / 2 - v.y, v.x + v.width / 2 - s.worldWidth, v.y + v.height / 2 - s.worldHeight); });

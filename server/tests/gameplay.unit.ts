@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { GameState } from '../schema/GameState.js';
+import { ObstacleSchema } from '../schema/ObstacleSchema.js';
 import { CoreSchema } from '../schema/CoreSchema.js';
 import { CANNON, EXHALE, GEMS, SURGE } from '../constants/gameConstants.js';
 import { exhale, fireCaptive, stealWeight, updateHolds, updateInhales } from '../systems/inhale.js';
@@ -376,6 +377,18 @@ for (const gems of [0, 300, 500, 1000]) {
   assert(state.surgeAt >= state.time + SURGE.GAP_MIN_MS);
   assert(state.gems.size <= GEMS.MAX_GEMS);
 }
+// Traffic nobody pushed them into: a knockout still says what did it, a survived hit stays quiet
+for (const [gems, out] of [[0, true], [GEMS.SURVIVE_AT - 1, true], [40, false]] as const) {
+  const state = world(), p = player(state, 'walker', gems), events: Record<string, unknown>[] = [];
+  state.obstacles.clear();
+  const car = new ObstacleSchema(); car.x = p.x - 10; car.y = p.y - 10; car.width = car.height = p.width + 20;
+  state.obstacles.push(car);
+  state.onEvent = (type, data) => { if (type === 'credit') events.push(data); };
+  state.update(1 / 30, NOW + 33);
+  assert.equal(p.state !== 'alive', out);
+  assert.deepEqual(events.map(e => [e.how, e.by, !!e.byId, e.out]), out ? [['traffic', '', false, true]] : []);
+}
+
 console.log('Gameplay regressions passed: growth, keyboard/stick escapes, firing, impact credit, defense, protection and gem surges.');
 
 {

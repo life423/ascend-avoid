@@ -14,7 +14,7 @@ export const NEWCOMER = { LIVES: 5, GEMS: 40 } as const
 export interface LifeSummary { seconds: number; peak: number; best: number; newBest: boolean }
 
 function loadCount(key: string): number {
-    try { return Math.max(0, Math.floor(Number(localStorage.getItem(key)) || 0)) } catch { return 0 }
+    try { const count = Math.floor(Number(localStorage.getItem(key))); return Number.isFinite(count) ? Math.max(0, count) : 0 } catch { return 0 }
 }
 /** The most gems this device has ever held in one life. */
 export const loadBest = (): number => loadCount(KEY)

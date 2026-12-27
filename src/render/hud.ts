@@ -45,7 +45,7 @@ export function drawBanner(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         return
     }
     const phone = COMPACT.matches || mode.controls?.touchDevice
-    // Phones show only your hits and catches, not every banner
+    // Lessons keep their hit banners off phones, where the steps need the room
     if (phone && !mode.banner.onPhones) return
     const u = phone ? mode.cssScale : 1
     const pop = age < 160 ? 1.35 - (age / 160) * 0.35 : 1

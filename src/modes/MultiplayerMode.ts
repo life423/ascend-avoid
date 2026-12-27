@@ -281,9 +281,9 @@ export class MultiplayerMode {
         document.body.classList.add('online-mode')
         const inputManager = this.game.inputManager
         if (inputManager) inputManager.swipesEnabled = false
-        // Online, the header shows your gems and the most you've held this visit
+        // Online, the header shows your gems and the most you've ever held on this device
         this.game.uiManager?.updateScore(0)
-        if (!this.isPractice) this.game.uiManager?.updateHighScore(0)
+        if (!this.isPractice) this.game.uiManager?.updateHighScore(this.bestGems)
 
         const { MultiplayerManager } = await import('../managers/MultiplayerManager')
         if (this.disposed) return
@@ -300,7 +300,7 @@ export class MultiplayerMode {
         })
         eventBus.on(GameEvents.PLAYER_JOINED, (data: { id: string; name: string }) => {
             if (data?.id && data.id !== this.multiplayerManager?.localSessionId) {
-                this.addNotice(`${String(data.name ?? 'Someone')} joined`)
+                this.publishActivity(`${String(data.name ?? 'Someone')} joined`)
             }
         })
         eventBus.on(GameEvents.MULTIPLAYER_DISCONNECTED, (data: { code?: number }) => {
@@ -912,7 +912,6 @@ export class MultiplayerMode {
         if (this.notices.length > 3) this.notices.shift()
     }
 
-    /** "You" for your own player, their name for anyone else */
     private headerFaded = false
     /** Desktop: the top bar turns see-through while your creature is behind it */
     private fadeHeader(canvas: HTMLCanvasElement, view: View, bar: DOMRect | undefined, box: DOMRect, me: SyncedPlayer | undefined): void {
@@ -932,6 +931,7 @@ export class MultiplayerMode {
         return visibleName(id, String(this.multiplayerManager?.getState()?.players.get(id ?? '')?.name ?? fallback))
     }
 
+    /** "You" for your own player, their name for anyone else */
     private nameOf(id: string | undefined, name: string | undefined): string {
         return id && id === this.multiplayerManager?.localSessionId ? 'You' : String(name ?? 'Someone')
     }
@@ -1022,10 +1022,11 @@ export class MultiplayerMode {
                 return
             }
             if (targetIsYou && data?.out) this.knockoutCause = { how: 'cannon', by: String(data?.by ?? 'Someone'), at: performance.now() }
+            if (!data?.byId) return // nobody's shot: the knockout card says it all
             const shotByYou = data?.byId === localId
             const flownByYou = data?.projectileId === localId
             // The celebration belongs to the shooter. The creature that was fired is the victim, not the winner.
-            if (shotByYou) this.banner = { title: `You ${data?.out ? 'knocked out' : 'hit'} ${this.shownName(data?.targetId, data?.target)}!`, sub: data?.out ? `+${Number(data?.earned) || 0} GEMS EARNED` : `${Number(data?.gems) || 0} GEMS KNOCKED LOOSE`, at: performance.now(), onPhones: !this.isPractice }
+            if (shotByYou && !targetIsYou) this.banner = { title: `You ${data?.out ? 'knocked out' : 'hit'} ${this.shownName(data?.targetId, data?.target)}!`, sub: data?.out ? `+${Number(data?.earned) || 0} GEMS EARNED` : `${Number(data?.gems) || 0} GEMS KNOCKED LOOSE`, at: performance.now(), onPhones: !this.isPractice }
             else if (flownByYou) this.addNotice(`${String(data?.by ?? 'Someone')} fired you into ${target}`)
             else this.feedNotice(`${String(data?.by ?? 'Someone')} landed a cannonball hit on ${target}!`, false, involvesYou)
             return
@@ -1039,25 +1040,27 @@ export class MultiplayerMode {
             const weapon = weaponRecipe(how).name
             if (targetIsYou && data?.out) this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now(), title: `Hit by ${String(data?.by ?? 'Someone')}’s ${weapon}` }
             if (data?.byId === localId) {
-                this.banner = { title: `${weapon} ${data?.out ? 'knockout!' : 'hit!'}`, sub: `+${Number(data?.earned) || 0} GEMS EARNED`, at: performance.now() }
+                this.banner = { title: `You ${data?.out ? 'knocked out' : 'hit'} ${this.shownName(data?.targetId, data?.target)}!`, sub: `${weapon} · +${Number(data?.earned) || 0} gems earned`.toUpperCase(), at: performance.now(), onPhones: !this.isPractice }
                 this.publishActivity(`${weapon}: +${Number(data?.earned) || 0} gems${data?.out ? ' · knockout' : ''}`)
             }
             else this.feedNotice(`${this.nameOf(data?.byId, data?.by)} blasted ${target} with ${weapon}!`, data?.out === true, involvesYou)
             return
         }
-        if (targetIsYou && how !== 'stole') {
+        if (targetIsYou && how !== 'stole' && data?.out) {
             this.knockoutCause = { how, by: String(data?.by ?? 'Someone'), at: performance.now() }
         }
+        // Nobody did it: the knockout card says what happened, and it's no news to anyone else
+        if (!data?.byId) return
         const verb = how === 'stole' ? 'robbed' : how === 'turbine' ? 'fed' : how === 'bomb' ? 'blew up' : 'shoved'
         const where = how === 'stole' ? `of ${Number(data?.gems) || 0} gems` : how === 'turbine' ? 'to a turbine' : how === 'edge' ? 'off the edge' : how === 'traffic' ? 'into traffic' : ''
         if (data?.byId === localId) {
-            const name = String(data?.target ?? 'someone')
+            const name = this.shownName(data?.targetId, data?.target)
             const title = how === 'stole' ? `You stole ${Number(data?.gems) || 0} gems from ${name}!` : how === 'turbine' ? `You fed ${name} to a turbine!` : how === 'bomb' ? `You blew up ${name}!` : `You wrecked ${name}!`
             const parts =
                 how === 'stole' ? []
                 : how === 'bomb' ? [data?.out ? 'knocked out' : `${Number(data?.gems) || 0} gems knocked loose`]
                 : [where, data?.out ? 'knocked out' : '']
-            this.banner = { title, sub: parts.filter(Boolean).join(' · ').toUpperCase(), at: performance.now() }
+            this.banner = { title, sub: parts.filter(Boolean).join(' · ').toUpperCase(), at: performance.now(), onPhones: !this.isPractice }
             return
         }
         const out = how !== 'turbine' && data?.out ? (targetIsYou ? ' and knocked you out' : ' and knocked them out') : ''
