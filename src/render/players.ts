@@ -70,6 +70,7 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         mode.drawnPositions.set(sessionId, drawn)
     } else if (justLaunched || !drawn || Math.hypot(player.x - drawn.x, player.y - drawn.y) > SNAP_DISTANCE) {
         drawn = { x: player.x, y: player.y }
+        followRemote(drawn, player, timestamp)
         mode.drawnPositions.set(sessionId, drawn)
     } else {
         followRemote(drawn, player, timestamp)
