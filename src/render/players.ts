@@ -4,7 +4,8 @@ import { CANNON, GEMS, INHALE, PLAYER_COLORS } from '../../server/constants/game
 import { drawBreath, drawCreature, drawDizzy, drawProjectile, mouthOf } from './creatures'
 import { speciesFor } from './species'
 import { FONT, GOLD, drawCrown, roundedRect } from './style'
-import { inView, segmentInView, SMOOTHING, SNAP_DISTANCE } from './shared'
+import { inView, segmentInView, SNAP_DISTANCE } from './shared'
+import { followRemote } from './remoteMotion'
 import { drawAirflow } from './stream'
 import type { SyncedGameState, SyncedPlayer } from '../types/synced'
 import { formatGems } from '../utils/score'
@@ -71,8 +72,7 @@ export function drawPlayer(mode: MultiplayerMode, ctx: CanvasRenderingContext2D,
         drawn = { x: player.x, y: player.y }
         mode.drawnPositions.set(sessionId, drawn)
     } else {
-        drawn.x += (player.x - drawn.x) * SMOOTHING
-        drawn.y += (player.y - drawn.y) * SMOOTHING
+        followRemote(drawn, player, timestamp)
     }
 
     // Size changes pop: a quick overshoot and settle, centered on where the player is

@@ -446,7 +446,7 @@ export class MultiplayerMode {
         return this.status === 'connected' ? this.multiplayerManager?.getState() : null
     }
 
-    update(inputState: InputState, _deltaTime: number, _timestamp: number): void {
+    update(inputState: InputState, _deltaTime: number, timestamp: number): void {
         if (this.showingPreview) return
         const practice = this.multiplayerManager?.getState()?.practice
         if (this.isPractice && practice?.enabled) {
@@ -463,7 +463,7 @@ export class MultiplayerMode {
             }
             this.game.practiceUI?.update(practice)
         }
-        this.moveLocalPlayer(inputState)
+        this.moveLocalPlayer(inputState, timestamp)
         this.showGems()
     }
 
@@ -558,8 +558,7 @@ export class MultiplayerMode {
      * each hop. The server applies the same hops and decides hits; once you stop, your player
      * settles onto the server's position, and a big difference (a respawn) snaps to it.
      */
-    private moveLocalPlayer(input: InputState): void {
-        const now = performance.now()
+    private moveLocalPlayer(input: InputState, now: number): void {
         // The button: hold to inhale (taken every frame, so nothing waits for later)
         const events = this.controls?.takeEvents() ?? []
         const editing = !!this.relicCometAim?.isOpen || !!document.activeElement?.matches('input, textarea, [contenteditable="true"]') || !!document.querySelector('.drawer.active') || !!this.game.practiceUI?.modalOpen || !!this.game.joinUI?.isOpen

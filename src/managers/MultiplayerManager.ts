@@ -32,6 +32,7 @@ export class MultiplayerManager {
      * monotonic clock that performance.now() follows, which would make a long-expired hold look fresh.
      */
     private lastHeard = 0;
+    snapshotAt = 0;
     private client: Client | null = null;
     private room: Room | null = null;
     private eventBus: EventBus;
@@ -196,6 +197,7 @@ export class MultiplayerManager {
         this.lastHeard = Date.now();
         this.room.onStateChange((state) => {
             if (!current()) return;
+            this.snapshotAt = performance.now();
             this.lastHeard = Date.now();
             this.eventBus.emit(GameEvents.MULTIPLAYER_STATE_UPDATE, state);
         });
