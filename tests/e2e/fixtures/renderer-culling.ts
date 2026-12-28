@@ -3,7 +3,6 @@ import { pulsarRadius } from '../../../server/game/pulsar';
 import { orbitalPosition } from '../../../server/game/weaponKit';
 import { ANDROID_FIREFOX_RENDERING } from '../../../src/render/browserRendering';
 import { drawPlayer } from '../../../src/render/players';
-import { SMOOTHING } from '../../../src/render/shared';
 import { drawWeapons } from '../../../src/render/weapons';
 
 type Attack = 'bolt' | 'ion warning' | 'ion firing' | 'pulsar';
@@ -71,9 +70,9 @@ export function renderMovingRival() {
     const ctx = canvas.getContext('2d')!;
     const id = 'rival';
     const startX = 650;
-    const player = { state: 'alive', playerIndex: 1, name: 'Rival', width: 20, height: 20, x: 700, y: 90 };
+    const player = { state: 'alive', playerIndex: 1, name: 'Rival', width: 20, height: 20, x: startX, y: 90 };
     const mode = {
-        drawnPositions: new Map([[id, { x: startX, y: player.y }]]), drawnSizes: new Map(),
+        drawnPositions: new Map<string, { x: number; y: number }>(), drawnSizes: new Map(),
         contactShapes: new Map(), captures: new Map(), emerges: new Map(), gemPops: new Map(), flows: new Map(), puffs: [],
         renderView: { x: 100, y: 90, width: 200, height: 180, scale: 1 },
     };
@@ -89,15 +88,20 @@ export function renderMovingRival() {
             centerAlpha: ctx.getImageData(80, 90, 50, 20).data.filter((_, i) => i % 4 === 3).some(alpha => alpha > 0) };
     };
 
+    // Start from a real first sighting. Superpose the two position steps using
+    // the closed-form response of the pair of 20 ms filters.
+    frame(983);
+    const step = (ms: number) => 1 - (1 + ms / 20) * Math.exp(-ms / 20);
+    player.x = 700;
     const first = frame(1_000);
-    const expectedFirst = startX + (player.x - startX) * SMOOTHING;
+    const expectedFirst = startX + 50 * step(17);
     player.x = 720;
     const second = frame(1_017);
-    const expectedSecond = expectedFirst + (player.x - expectedFirst) * SMOOTHING;
+    const expectedSecond = startX + 50 * step(34) + 20 * step(17);
     mode.renderView.x = 720;
     ctx.setTransform(1, 0, 0, 1, 100 - mode.renderView.x, 0);
     const visible = frame(1_034);
-    const expectedVisible = expectedSecond + (player.x - expectedSecond) * SMOOTHING;
+    const expectedVisible = startX + 50 * step(51) + 20 * step(34);
 
     return { first, second, visible, expectedFirst, expectedSecond, expectedVisible };
 }

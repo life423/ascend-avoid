@@ -90,17 +90,27 @@ export class MovementPrediction {
         this.history.push({ at: now, x: box.x, y: box.y })
         while (this.history.length > 1 && now - this.history[0].at > 1000) this.history.shift()
         const lag = (mode.multiplayerManager?.roundTripMs ?? 0) + 50
-        const then = this.history.find((entry) => entry.at >= now - lag) ?? this.history[0]
-        const driftX = me.x - then.x
-        const driftY = me.y - then.y
+        // A patch describes one instant. Advancing the comparison on every render
+        // makes even a perfectly steady walk brake until the next patch arrives.
+        // After two missed patch intervals fall back to a moving comparison
+        // so a stalled connection can't let the camera run away indefinitely.
+        const received = Math.max(now - 100, mode.multiplayerManager?.snapshotAt || now)
+        const target = received - lag
+        const index = this.history.findIndex(entry => entry.at >= target)
+        const after = this.history[index < 0 ? this.history.length - 1 : index]
+        const before = index > 0 ? this.history[index - 1] : after
+        const t = after.at > before.at ? (target - before.at) / (after.at - before.at) : 0
+        const driftX = me.x - (before.x + (after.x - before.x) * t)
+        const driftY = me.y - (before.y + (after.y - before.y) * t)
         const drift = Math.hypot(driftX, driftY)
         if (drift > PREDICTION_SNAP) {
             box.x = me.x
             box.y = me.y
             this.history = []
         } else if (drift > 1) {
-            const fixX = driftX * 0.1
-            const fixY = driftY * 0.1
+            const gain = 1 - Math.pow(0.9, deltaTime * 60)
+            const fixX = driftX * gain
+            const fixY = driftY * gain
             box.x += fixX
             box.y += fixY
             for (const entry of this.history) {
